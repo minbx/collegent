@@ -48,7 +48,7 @@ func TestSkillLifecycleLive(t *testing.T) {
 	})
 	lesson := func(title string, reviewed bool) string {
 		rec, _, err := st.InsertEntry(ctx, NewKBEntry{Scope: KBScopeProject, Kind: KBKindLesson, ProjectID: proj,
-			Title: title, Body: "# " + title + "\n\n## 1. a\n## 2. b\n", Meta: []byte(`{"lessons":[{},{}]}`), Topics: []string{"ACM-10003123"}})
+			Title: title, Body: "# " + title + "\n\n## 1. a\n## 2. b\n", Meta: []byte(`{"lessons":[{},{}]}`), Topics: []string{"CWE-411"}})
 		must(err)
 		if reviewed {
 			_, err = st.MarkKBReviewed(ctx, rec.Ref, "")

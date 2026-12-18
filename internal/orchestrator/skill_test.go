@@ -46,13 +46,13 @@ func TestBuildSkillDraft(t *testing.T) {
 		},
 		Avoid:  []skillStep{{Do: "只凭肉眼判断", Basis: []string{"kb_bbbb"}}},
 		NotFor: []string{"品牌已定死配色的项目"},
-		Topics: []string{"交互设计", "ACM-10011738", "bogus"},
+		Topics: []string{"资源加锁问题", "CWE-840", "bogus"},
 	}
 	d, checks, skip := buildSkillDraft("01234567-89ab-cdef-0123-456789abcdef", "界面设计", reply, skillTestLessons())
 	if skip != "" {
 		t.Fatal(skip)
 	}
-	if d.Name != "ui-contrast-check" || d.Title != "界面对比度检查" || strings.Join(d.Topics, ",") != "ACM-10003123,ACM-10011738" {
+	if d.Name != "ui-contrast-check" || d.Title != "界面对比度检查" || strings.Join(d.Topics, ",") != "CWE-411,CWE-840" {
 		t.Fatalf("draft: %+v", d)
 	}
 	for _, want := range []string{
@@ -82,9 +82,9 @@ func TestBuildSkillDraft(t *testing.T) {
 
 func TestSkillMDAndFiles(t *testing.T) {
 	k := store.Skill{Name: "ui-contrast-check", Title: "界面：对比度", Description: "做界面时用。\"引号\" 和 #号", Version: 2, Origin: "internal",
-		Topics: []string{"ACM-10003123"}, Body: "# 界面\n", ReferencesMD: "# 依据\n"}
+		Topics: []string{"CWE-411"}, Body: "# 界面\n", ReferencesMD: "# 依据\n"}
 	md := SkillMD(k)
-	want := "---\nname: ui-contrast-check\ndescription: \"做界面时用。\\\"引号\\\" 和 #号\"\nmetadata:\n  title: \"界面：对比度\"\n  version: \"2\"\n  origin: \"internal\"\n  topics: \"ACM-10003123\"\n---\n\n# 界面\n"
+	want := "---\nname: ui-contrast-check\ndescription: \"做界面时用。\\\"引号\\\" 和 #号\"\nmetadata:\n  title: \"界面：对比度\"\n  version: \"2\"\n  origin: \"internal\"\n  topics: \"CWE-411\"\n---\n\n# 界面\n"
 	if md != want {
 		t.Fatalf("SKILL.md:\n%s\nwant:\n%s", md, want)
 	}

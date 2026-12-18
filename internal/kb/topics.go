@@ -13,9 +13,8 @@ import (
 // the topics of its own problem. The lists are not ours, so neither side's
 // wording was chosen by whoever wrote the other side:
 //   - MITRE's CWE View-699 (topics_cwe.go), the kinds of software weakness;
-//   - the second level of the 2012 ACM Computing Classification System
-//     (topics_acm.go), for what is not a weakness: interaction design,
-//     accessibility, visualization, computing applied to other fields.
+//   - the second level of the 2012 ACM Computing Classification System, for
+//     what is not a weakness; not distributed with this source (topics_acm.go).
 //
 // One list alone left whole fields without a word: a lesson on contrast and
 // type scale had no CWE topic to go under, so lessons on design could not be
@@ -154,6 +153,9 @@ func TopicList() string {
 	for _, t := range cweTopics {
 		b.WriteString(t.ID + " " + t.Zh + " / " + t.Name + "\n")
 	}
+	if len(acmTopics) == 0 {
+		return b.String()
+	}
 	b.WriteString("\n## 其他计算领域：ACM 计算分类体系 " + ACMVersion + "\n")
 	group := ""
 	for _, t := range acmTopics {
@@ -176,6 +178,9 @@ func TopicHint() string {
 			parts = append(parts, t.Zh)
 		}
 		return strings.Join(parts, "、")
+	}
+	if len(acmTopics) == 0 {
+		return "CWE: " + names(cweTopics)
 	}
 	return "CWE: " + names(cweTopics) + "\nACM: " + names(acmTopics)
 }

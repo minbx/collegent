@@ -273,7 +273,7 @@ func (r *Runner) kbSearchTool(c kbCaller) tools.Tool {
 			"Call kb_read(ref) for the text. Entries of kind note are searched only when kinds names them explicitly. Missions still in progress are never included. "+
 			"Earlier teams wrote in their own words: pass alternatives (synonyms, the general technique, Chinese and English terms) so their entries are found. "+
 			"Results with from_project were written in another project: this field identifies origin, not sharing status. Consider the entry's original domain when applying it. "+
-			"Lessons are tagged with topics from two lists: MITRE's CWE View-699 for kinds of software weakness, and ACM's Computing Classification System for everything else in computing (interaction design, accessibility, visualization, computing applied to other fields). Pass the topics of your problem too, by name or id (e.g. 交互设计, CWE-411):\n"+kbTopicHint+"\n"+
+			"Lessons are tagged with topics from MITRE's CWE View-699, the kinds of software weakness. Pass the topics of your problem too, by name or id (e.g. 资源加锁问题, CWE-411):\n"+kbTopicHint+"\n"+
 			"To cite something you find here, web_fetch its source URL in this run.",
 		func(ctx context.Context, _ tools.Env, in kbSearchInput) (string, error) {
 			q := strings.TrimSpace(in.Query)
