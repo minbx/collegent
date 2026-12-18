@@ -2,6 +2,8 @@
 
 English | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
+**Collegent is under active development and not yet stable. It may contain significant defects, and features and data formats may change at any time.**
+
 Self-hosted teams of AI agents that take on your tasks.
 
 You tell one agent, the Commander, what you want done. It builds a team, hands out the work and reports back. A leader plans and reviews; members search the web, read pages and run code on isolated computers of their own. Every command an agent runs is recorded, and each acceptance criterion of a task is checked against that record, so the report shows what was proven and what was only claimed.
