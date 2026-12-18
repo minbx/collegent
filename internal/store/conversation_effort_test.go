@@ -8,7 +8,7 @@ import (
 )
 
 // A conversation's effort on a real database (opt-in; deleted at the end):
-// new conversations start on the model's own setting (''), the chosen level
+// new conversations start on the model's own setting (”), the chosen level
 // is stored and read back, and an unknown conversation is not found.
 func TestConversationEffortLive(t *testing.T) {
 	if os.Getenv("MULTIAGENT_LIVE_DB") == "" {
