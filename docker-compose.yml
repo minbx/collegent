@@ -1,4 +1,4 @@
-name: multiagent
+name: collegent
 
 x-go-build: &go-build
   context: .

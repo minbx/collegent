@@ -14,15 +14,18 @@
 
 ```bash
 git clone https://github.com/minbx/collegent.git && cd collegent
+cp .env.example .env    # 先把 POSTGRES_PASSWORD 和 SEARXNG_SECRET 改成足够长的随机字符串
 docker compose up -d --build
 docker compose logs server | grep setup_token     # 一次性的初始化口令
 ```
+
+这两个默认值要在第一次启动前改掉：数据库的密码在创建时就定下了，而默认值是公开的。
 
 打开 <http://localhost:8180>，用初始化口令创建管理员账号，然后在「管理 › 模型 › 接入」里填写模型服务商的 API Key。Key 加密保存在数据库里，不写在文件中。
 
 ### 从其他设备访问
 
-默认只能在本机访问。要在局域网里通过 HTTPS 访问，把 `.env.example` 复制成 `.env`，设置：
+默认只能在本机访问。要在局域网里通过 HTTPS 访问，在 `.env` 里设置：
 
 ```bash
 BIND_ADDR=0.0.0.0
@@ -45,6 +48,12 @@ docker compose up -d --build
 ```
 
 数据库迁移在启动时自动执行。更新时正在跑的任务，更新完会接着做。
+
+## 注意事项
+
+- **钱包里是真钱。** 智能体可以申请转账；超过上限、转给新地址或转出原生币的申请，要等人批准。
+- **远程电脑和沙箱的本机模式没有隔离。** 智能体的命令直接在那些机器上执行，拥有你给它的账号的全部权限。请使用专门的机器或虚拟机，以及专用账号。
+- **智能体团队很费 token。** 留意「成本」页，先从便宜的模型用起。
 
 ## 许可证
 
