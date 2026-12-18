@@ -23,7 +23,7 @@ type Topic struct {
 	ID    string // "CWE-411", "ACM-10003123"
 	Name  string // official English name
 	Zh    string // Chinese name (our translation)
-	Group string // ACM: the branch it is in ("Human-centered computing / 以人为中心的计算")
+	Group string // the branch a topic is in, for a vocabulary that has branches
 }
 
 // Topics is the whole vocabulary, CWE first.
