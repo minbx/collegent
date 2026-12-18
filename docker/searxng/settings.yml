@@ -1,0 +1,32 @@
+# SearXNG used as the default search backend. Only reachable inside compose.
+use_default_settings: true
+
+server:
+  # Overridden by the SEARXNG_SECRET environment variable.
+  secret_key: "overridden-by-env"
+  limiter: false
+  image_proxy: false
+  public_instance: false
+
+search:
+  safe_search: 0
+  formats:
+    - html
+    - json
+
+ui:
+  static_use_hash: true
+
+# More web engines than the defaults: the default general ones (Brave,
+# DuckDuckGo, Google CSE) all rate-limit or CAPTCHA a single self-hosted
+# address sooner or later, and then every search comes back empty. On
+# 2026-11-13 these three still answered from this host (Google, Startpage,
+# Qwant, Baidu and Sogou did not). Probe one with
+#   /search?q=test&format=json&engines=<name>
+engines:
+  - name: bing
+    disabled: false
+  - name: 360search
+    disabled: false
+  - name: yahoo
+    disabled: false

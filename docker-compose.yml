@@ -1,0 +1,135 @@
+name: multiagent
+
+x-go-build: &go-build
+  context: .
+  dockerfile: docker/go.Dockerfile
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      TLS_DEFAULT_SNI: ${TLS_DEFAULT_SNI:-localhost}
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${HTTP_PORT:-8180}:80"
+      - "${BIND_ADDR:-127.0.0.1}:${HTTPS_PORT:-8443}:${HTTPS_PORT:-8443}"
+    volumes:
+      - caddy_data:/data
+    depends_on:
+      server: { condition: service_healthy }
+    restart: unless-stopped
+
+  server:
+    # Longer than the server's own shutdown (runs 15s + HTTP 10s): with
+    # Docker's default 10s, some runs were killed mid-way and others had time
+    # to record themselves, so what a restart did depended on luck.
+    stop_grace_period: 30s
+    build:
+      <<: *go-build
+      args:
+        CMD: server
+        GOPROXY: ${GOPROXY:-https://proxy.golang.org,direct}
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-app}@postgres:5432/${POSTGRES_DB:-multiagent}?sslmode=disable
+      SEARXNG_URL: http://searxng:8080
+      FETCHER_URL: http://fetcher:3001
+      SANDBOX_URL: http://sandbox:3002
+      ENDPOINTS_FILE: /config/endpoints.yaml
+    volumes:
+      - ./config:/config:ro
+      - appdata:/data
+    depends_on:
+      postgres: { condition: service_healthy }
+      searxng: { condition: service_started }
+      fetcher: { condition: service_healthy }
+      sandbox: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "/app", "healthcheck"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    restart: unless-stopped
+
+  fetcher:
+    build:
+      <<: *go-build
+      args:
+        CMD: fetcher
+        GOPROXY: ${GOPROXY:-https://proxy.golang.org,direct}
+    healthcheck:
+      test: ["CMD", "/app", "healthcheck"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    restart: unless-stopped
+
+  # Agents' sandboxes. The only service with the Docker socket; it starts
+  # one locked-down container per agent (no network, gVisor if installed).
+  sandbox:
+    build:
+      <<: *go-build
+      args:
+        CMD: sandbox
+        GOPROXY: ${GOPROXY:-https://proxy.golang.org,direct}
+    user: "0:0"
+    environment:
+      SANDBOX_IMAGE: multiagent-sandbox-runtime:1
+      SANDBOX_MODE: ${SANDBOX_MODE:-auto}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - sandboxdata:/data
+    depends_on:
+      sandbox-image: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "/app", "healthcheck"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    restart: unless-stopped
+
+  # Builds the image the sandboxes run; the container itself exits at once.
+  sandbox-image:
+    build:
+      context: .
+      dockerfile: docker/sandbox-runtime.Dockerfile
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+    image: multiagent-sandbox-runtime:1
+    entrypoint: ["true"]
+    restart: "no"
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app}
+      POSTGRES_DB: ${POSTGRES_DB:-multiagent}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  searxng:
+    image: searxng/searxng:2026.11.9-57ff753ad
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-change-me-to-a-long-random-string}
+    volumes:
+      - ./docker/searxng/settings.yml:/etc/searxng/settings.yml:ro
+    restart: unless-stopped
+
+volumes:
+  sandboxdata:
+  pgdata:
+  appdata:
+  caddy_data:

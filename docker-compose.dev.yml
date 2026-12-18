@@ -1,0 +1,58 @@
+# Development overrides: hot reload for Go (air) and the UI (Vite HMR).
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+# UI: http://localhost:5173   Postgres: localhost:5432
+services:
+  server:
+    image: golang:1.26.10-alpine
+    build: !reset null
+    working_dir: /src
+    command: ["go", "run", "github.com/air-verse/air@v1.67.4", "-c", ".air.toml"]
+    environment:
+      GOPROXY: ${GOPROXY:-https://proxy.golang.org,direct}
+      ENDPOINTS_FILE: /src/config/endpoints.yaml
+      APP_SECRET_FILE: /data/app_secret
+    volumes:
+      - appdata:/data
+      - .:/src
+      - gomod:/go/pkg/mod
+      - gocache:/root/.cache/go-build
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
+      start_period: 120s
+
+  fetcher:
+    image: golang:1.26.10-alpine
+    build: !reset null
+    working_dir: /src
+    command: ["go", "run", "./cmd/fetcher"]
+    environment:
+      GOPROXY: ${GOPROXY:-https://proxy.golang.org,direct}
+    volumes:
+      - .:/src
+      - gomod:/go/pkg/mod
+      - gocache:/root/.cache/go-build
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/healthz"]
+      start_period: 120s
+
+  web:
+    image: node:22-alpine
+    build: !reset null
+    working_dir: /web
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npm run dev"]
+    environment:
+      API_TARGET: http://server:8080
+    ports: !override
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./web:/web
+      - webmodules:/web/node_modules
+
+  postgres:
+    ports:
+      - "127.0.0.1:5432:5432"
+
+volumes:
+  gomod:
+  gocache:
+  webmodules:

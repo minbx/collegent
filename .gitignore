@@ -1,0 +1,20 @@
+# Local dev toolchain: downloaded Go/PostgreSQL, database cluster, binaries.
+.local/
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+.tmp/
+runs/
+*.tsbuildinfo
+
+# 验收/取证临时产物：泳道/3D/凳子的只读预览页、事件快照 fixture、几何自检与探针脚本。
+# 这些页面只读渲染，不被 web/src 引用；web/tsconfig.json 只 include "src"，故不参与 typecheck/build。不随仓库分发。
+web/verify/
+web/stool-harness.html
+web/scripts/
+.claude/

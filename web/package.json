@@ -1,0 +1,30 @@
+{
+  "name": "multiagent-web",
+  "private": true,
+  "license": "Apache-2.0",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc -b && vite build",
+    "test": "node --test tests/*.test.cjs",
+    "typecheck": "tsc -b",
+    "i18n": "node tests/i18n-keys.cjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/noto-sans-sc": "5.3.1",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.1.8",
+    "@types/react-dom": "19.1.6",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "4.5.2",
+    "typescript": "5.8.3",
+    "vite": "6.3.5"
+  }
+}

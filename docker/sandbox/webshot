@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""webshot: open a web page in headless Chromium, act on it, take screenshots.
+
+  webshot PAGE OUT.png [--size 1280x800] [--wait MS] [--do STEP]...
+
+PAGE is a local file (index.html) or an http://localhost URL. Steps run in
+order after the page has loaded (and waited --wait ms); then OUT.png is taken.
+
+  click X,Y | click CSS    click at a point or on an element
+  down X,Y  | up           press / release the left mouse button (hold = down, wait, up)
+  move X,Y                 move the mouse
+  key NAME                 press a key (Space, Enter, ArrowLeft, a…)
+  keydown NAME | keyup NAME
+  wait MS                  wait (animations and timers keep running)
+  shot FILE.png            screenshot now
+  burst PREFIX N MS        N screenshots MS apart: PREFIX-1.png, PREFIX-2.png…
+  eval JS                  run JavaScript in the page and print the result
+
+Prints what the page logged (console errors and warnings, uncaught
+exceptions, failed requests) and the files written. Exit code 1 when the page
+threw an uncaught exception. Look at the pictures with the view_image tool.
+
+Example — hold the mouse for 0.4 s in the middle of a 420x760 page and film
+the half second after release:
+  webshot index.html start.png --size 420x760 --wait 800 \\
+    --do "click #start" --do "down 210,500" --do "wait 400" --do "up" \\
+    --do "burst jump 6 90"
+"""
+import argparse
+import json
+import os
+import sys
+
+from playwright.sync_api import sync_playwright
+
+
+def point(s):
+    """X,Y or X Y."""
+    x, y = s.replace(",", " ").split()
+    return float(x), float(y)
+
+
+def is_point(s):
+    try:
+        point(s)
+        return True
+    except ValueError:
+        return False
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="webshot", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("page")
+    ap.add_argument("out")
+    ap.add_argument("--size", default="1280x800", help="viewport WIDTHxHEIGHT (default 1280x800)")
+    ap.add_argument("--scale", type=float, default=1, help="device pixel ratio (default 1)")
+    ap.add_argument("--wait", type=int, default=500, help="ms to wait after load (default 500)")
+    ap.add_argument("--full", action="store_true", help="screenshot the whole scrollable page")
+    ap.add_argument("--do", action="append", default=[], metavar="STEP")
+    a = ap.parse_args()
+
+    url = a.page
+    if "://" not in url:
+        if not os.path.exists(url):
+            sys.exit(f"webshot: no such file: {url}")
+        url = "file://" + os.path.abspath(url)
+    w, h = (int(v) for v in a.size.lower().split("x"))
+
+    logs, errors, written = [], [], []
+    with sync_playwright() as p:
+        b = p.chromium.launch(args=["--disable-dev-shm-usage", "--disable-gpu"])
+        page = b.new_page(viewport={"width": w, "height": h}, device_scale_factor=a.scale)
+        page.on("console", lambda m: m.type in ("error", "warning") and logs.append(f"console.{m.type}: {m.text}"))
+        page.on("pageerror", lambda e: errors.append(f"uncaught: {e}"))
+        page.on("requestfailed", lambda r: logs.append(f"request failed: {r.url} ({r.failure})"))
+        page.goto(url, wait_until="load")
+        page.wait_for_timeout(a.wait)
+
+        def shot(path):
+            page.screenshot(path=path, full_page=a.full)
+            written.append(path)
+
+        for step in a.do:
+            op, _, arg = step.strip().partition(" ")
+            arg = arg.strip()
+            try:
+                if op == "click":
+                    if is_point(arg):
+                        page.mouse.click(*point(arg))
+                    else:
+                        page.click(arg, timeout=3000)
+                elif op == "down":
+                    if arg:
+                        page.mouse.move(*point(arg))
+                    page.mouse.down()
+                elif op == "up":
+                    page.mouse.up()
+                elif op == "move":
+                    page.mouse.move(*point(arg))
+                elif op == "key":
+                    page.keyboard.press(arg)
+                elif op == "keydown":
+                    page.keyboard.down(arg)
+                elif op == "keyup":
+                    page.keyboard.up(arg)
+                elif op == "wait":
+                    page.wait_for_timeout(int(arg))
+                elif op == "shot":
+                    shot(arg)
+                elif op == "burst":
+                    prefix, n, ms = arg.split()
+                    for i in range(int(n)):
+                        if i:
+                            page.wait_for_timeout(int(ms))
+                        shot(f"{prefix}-{i + 1}.png")
+                elif op == "eval":
+                    print("eval:", json.dumps(page.evaluate(arg), ensure_ascii=False, default=str))
+                else:
+                    sys.exit(f"webshot: unknown step {step!r}")
+            except Exception as e:  # report and go on: the screenshots still help
+                print(f"step {step!r} failed: {e}")
+        shot(a.out)
+        b.close()
+
+    for line in logs + errors:
+        print(line)
+    if not logs and not errors:
+        print("no console errors or warnings")
+    print("wrote:", ", ".join(written))
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

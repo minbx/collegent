@@ -1,0 +1,33 @@
+package orchestrator
+
+import (
+	"regexp"
+	"strings"
+)
+
+// On a remote computer every run has its own directory (…/runs/<run>/),
+// and nothing stops an agent from reading the others: they are all under
+// the same login. In run 01a1d34c (and again in 01a1d35e) members went
+// through an earlier run's private workspaces for files that run had not
+// put into its team NAS. Those files were never checked, may be half-done,
+// and are not what the task was given. The platform does not block it (an
+// agent may have a reason), but says so to the agent and in the receipt.
+
+var (
+	runDirRef  = regexp.MustCompile(`runs/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`)
+	runsListed = regexp.MustCompile(`runs/?(?:$|[\s"';|&)*])`)
+)
+
+// otherRunDirs reports whether text (a command or path) reaches into the
+// directory of a run other than runID, or lists the runs directory itself.
+func otherRunDirs(runID, text string) bool {
+	for _, m := range runDirRef.FindAllStringSubmatch(text, -1) {
+		if m[1] != runID {
+			return true
+		}
+	}
+	return runsListed.MatchString(text) && strings.Contains(text, "multiagent/runs")
+}
+
+const otherRunWarning = "这条操作访问了其他任务的目录。那是别的任务的私有工作区：内容没有核对过，可能是半成品，也不是这次任务交给你的材料。" +
+	"需要以前任务的文件，到 /nas（远程电脑上是 $NAS）里找；那里没有，就报阻碍，由队长请派活的人用 continue_from 把它带过来。"

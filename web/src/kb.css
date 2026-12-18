@@ -1,0 +1,435 @@
+/* /kb 结构化浏览页的样式。
+ *
+ * 只新增本页用的类（kb- 前缀，尽量不与 styles.css 里已有的 .kb-* 冲突），
+ * 颜色/圆角/字号全部取自 styles.css 的 :root token（--surface / --border /
+ * --text / --muted / --primary / --primary-soft / --tint / --radius / --fs-*），
+ * 徽标直接用已有的 .kb-chip（styles.css:5819）与 .badge（:416），正文框复用
+ * .kb-body（:5834）→ 视觉语言与其它页面一致，没有引入新的一套设计。
+ * 注意：styles.css 由别的任务在改，本文件独立，不改它。
+ */
+
+.kb-page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  min-width: 0;
+}
+.kb-page-compact {
+  gap: 0.5rem;
+}
+
+.kb-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.kb-head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.kb-h1 {
+  margin: 0;
+  font-size: var(--fs-xl);
+  line-height: 1.25;
+}
+.kb-page-compact .kb-h1 {
+  font-size: var(--fs-lg);
+}
+.kb-sub {
+  margin: 0.125rem 0 0;
+}
+.kb-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.kb-retry {
+  margin-left: 0.5rem;
+}
+.kb-pad {
+  padding: 0.5rem 0.25rem;
+}
+
+/* ---- 左树 + 右列表 ---- */
+.kb-split {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+  min-width: 0;
+}
+.kb-tree {
+  flex: 0 0 20rem;
+  max-width: 20rem;
+  min-width: 13rem;
+  padding: 0.5rem 0.5rem 0.625rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.kb-tree-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.125rem 0.25rem 0.375rem;
+  margin-bottom: 0.25rem;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.kb-tree-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.kb-tree-list .kb-tree-list {
+  margin-left: 0.75rem;
+  padding-left: 0.25rem;
+  border-left: 1px dashed var(--border);
+}
+.kb-branch {
+  min-width: 0;
+}
+.kb-node {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 0.375rem;
+  padding: 0.125rem 0.25rem;
+  border-radius: var(--radius-sm);
+}
+.kb-node:hover {
+  background: var(--surface-2);
+}
+.kb-node.on {
+  background: var(--primary-soft);
+}
+.kb-node-link {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.kb-node-link:hover .kb-node-label {
+  color: var(--primary);
+}
+.kb-node-label {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.kb-caret {
+  flex: 0 0 0.75rem;
+  width: 0.75rem;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.kb-node-count {
+  flex: 0 0 auto;
+  min-width: 1.5rem;
+  padding: 0 0.375rem;
+  text-align: center;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.kb-node.on .kb-node-count {
+  background: var(--surface);
+  color: var(--primary);
+}
+.kb-node-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding-left: 1.25rem;
+}
+
+/* ---- 右侧：当前节点 + 条目列表 ---- */
+.kb-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.kb-node-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+}
+.kb-node-head h2 {
+  margin: 0;
+  font-size: var(--fs-md);
+}
+.kb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+.kb-entries {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.kb-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.5rem 0.25rem;
+  border-top: 1px solid var(--border);
+}
+.kb-entry:first-child {
+  border-top: 0;
+}
+.kb-entry-title {
+  font-weight: 600;
+  color: inherit;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.kb-entry-title:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+.kb-entry-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+/* ---- 详情 ---- */
+.kb-detail-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.75rem 0.875rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.kb-detail-title {
+  margin: 0;
+  font-size: var(--fs-md);
+  overflow-wrap: anywhere;
+}
+.kb-ref {
+  font-family: var(--font-code);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.kb-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+.kb-facts dt {
+  color: var(--muted);
+}
+.kb-facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.375rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.kb-facts code {
+  color: var(--muted);
+  font-family: var(--font-code);
+  font-size: var(--fs-xs);
+}
+.kb-body-detail {
+  max-height: 26rem;
+}
+.kb-body-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+.kb-src-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.kb-src-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.375rem;
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+.kb-src-dead {
+  color: var(--warning);
+  font-size: var(--fs-xs);
+}
+
+/* ---- 总览：横向维度 ---- */
+.kb-dims .kb-dim-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.875rem 1.25rem;
+}
+.kb-dim h3 {
+  margin: 0 0 0.25rem;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.kb-dim ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.kb-dim li {
+  display: grid;
+  grid-template-columns: minmax(4.5rem, 40%) 1fr max-content;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--fs-sm);
+}
+.kb-dim-key {
+  overflow-wrap: anywhere;
+}
+.kb-dim-bar {
+  overflow: hidden;
+  height: 0.5rem;
+  background: var(--tint);
+  border-radius: 999px;
+}
+.kb-dim-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+  border-radius: 999px;
+}
+.kb-dim-n {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.kb-dim-note {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+/* 沙盘里的浮层（onClose 有值 → .kb-page-compact）只有 ~290px 宽：左右两列硬挤会挤成一条，
+   这里在浮层模式下直接改成上下堆叠，并且收窄树的最小宽度。**不影响 /kb 路由页面**。 */
+.kb-page-compact .kb-split {
+  flex-direction: column;
+}
+.kb-page-compact .kb-tree {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  max-height: 18rem;
+  overflow: auto;
+}
+.kb-page-compact .kb-node-chips {
+  display: none; /* 浮层里只留节点名 + 数字，徽标放不下 */
+}
+.kb-page-compact .kb-facts {
+  grid-template-columns: max-content 1fr;
+}
+
+/* 视口很窄时（手机/分屏）同样堆叠。 */
+@media (max-width: 900px) {
+  .kb-split {
+    flex-direction: column;
+  }
+  .kb-tree {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: none;
+  }
+}
+
+/* ---- 活跃 / 已归档 视图切换 ---- */
+.kb-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  padding-bottom: 0.375rem;
+  border-bottom: 1px solid var(--border);
+}
+.kb-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.75rem;
+  padding: 0 0.625rem;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.kb-tab:hover {
+  background: var(--surface-2);
+}
+.kb-tab.on {
+  background: var(--primary-soft);
+  border-color: transparent;
+  color: var(--primary);
+  font-weight: 600;
+}
+.kb-tab:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+.kb-tab-n {
+  min-width: 1.25rem;
+  padding: 0 0.3125rem;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.kb-tab.on .kb-tab-n {
+  background: var(--surface);
+  color: var(--primary);
+}
+.kb-tab-note {
+  margin-left: 0.25rem;
+}
+
+/* 归档条目：灰化 + 「已归档」标签（仍可点开看正文）。 */
+.kb-entry-archived .kb-entry-title {
+  color: var(--muted);
+  font-weight: 500;
+}
+.kb-entry-archived .kb-entry-title:hover {
+  color: var(--primary);
+}
+.kb-chip-archived {
+  background: var(--warning-soft);
+  border-color: transparent;
+  color: var(--warning);
+}

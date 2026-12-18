@@ -1,0 +1,77 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema: db/migrations
+    queries: db/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/store/dbgen
+        sql_package: pgx/v5
+        emit_json_tags: false
+        overrides:
+          - db_type: uuid
+            go_type: string
+          - db_type: uuid
+            nullable: true
+            go_type:
+              type: string
+              pointer: true
+          - db_type: timestamptz
+            go_type:
+              import: time
+              type: Time
+          - db_type: timestamptz
+            nullable: true
+            go_type:
+              import: time
+              type: Time
+              pointer: true
+          - column: runs.usage
+            go_type:
+              import: encoding/json
+              type: RawMessage
+          - column: runs.team_snapshot
+            go_type:
+              import: encoding/json
+              type: RawMessage
+          - column: runs.pause_reason
+            go_type:
+              type: string
+              pointer: true
+          - column: runs.report
+            go_type:
+              import: encoding/json
+              type: RawMessage
+          - column: teams.config
+            go_type:
+              import: encoding/json
+              type: RawMessage
+          - column: endpoints.headers
+            go_type:
+              import: encoding/json
+              type: RawMessage
+          - column: endpoints.models
+            go_type:
+              import: encoding/json
+              type: RawMessage
+          - column: conversations.usage
+            go_type:
+              import: encoding/json
+              type: RawMessage
+          - column: conversations.native_history
+            go_type:
+              import: encoding/json
+              type: RawMessage
+          - column: app_settings.value
+            go_type:
+              import: encoding/json
+              type: RawMessage
+          - column: prompt_default_versions.variants
+            go_type:
+              import: encoding/json
+              type: RawMessage
+          - column: events.payload
+            go_type:
+              import: encoding/json
+              type: RawMessage

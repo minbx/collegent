@@ -1,0 +1,9 @@
+root = "."
+tmp_dir = "/tmp/air"
+
+[build]
+  cmd = "go build -o /tmp/air/server ./cmd/server"
+  entrypoint = ["/tmp/air/server"]
+  include_ext = ["go", "sql"]
+  exclude_dir = ["web", "docs", ".tmp", "analysis", "runs"]
+  delay = 500

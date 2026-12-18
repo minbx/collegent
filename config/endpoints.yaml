@@ -1,0 +1,71 @@
+# Endpoint presets, imported into the database the first time the server
+# starts with an empty endpoint table. After that, manage endpoints and API
+# keys in the Web UI (管理 › 模型端点); this file is not read again.
+#
+# protocol: anthropic-messages | openai-chat | mock
+# price: USD per million tokens (used for the cost display)
+
+endpoints:
+  - id: mock
+    name: 模拟模型（离线测试）
+    protocol: mock
+    models:
+      - id: mock-researcher
+
+  - id: claude
+    name: Claude
+    protocol: anthropic-messages
+    first_party: true
+    refusal_fallback: true # server-side fallback when a request is declined
+    max_concurrency: 4
+    models:
+      - id: claude-opus-5-5
+        effort: high
+        vision: true
+        price: { input: 4, output: 20, cache_read: 0.2 }
+      - id: claude-sonnet-5-5
+        effort: high
+        vision: true
+        price: { input: 2, output: 10, cache_read: 0.1 }
+      - id: claude-haiku-5-5
+        effort: medium
+        vision: true
+        price: { input: 0.1, output: 0.5 }
+
+  - id: openai
+    name: OpenAI
+    protocol: openai-chat
+    base_url: https://api.openai.com/v1
+    max_concurrency: 4
+    models: [] # type any model ID in the UI, or fetch the list from the provider
+
+  - id: deepseek
+    name: DeepSeek
+    protocol: openai-chat
+    base_url: https://api.deepseek.com
+    max_concurrency: 4
+    models:
+      - id: deepseek-chat
+      - id: deepseek-reasoner
+
+  - id: opencode-go
+    name: OpenCode Go
+    protocol: openai-chat
+    base_url: https://opencode.ai/inference/go/openai/v1
+    session_header: x-opencode-session # required by OpenCode Go
+    max_concurrency: 2
+    # Use 管理 › 模型端点 → 从服务商获取模型列表: it reads each model's
+    # protocol, base URL and price from the provider's /models metadata
+    # (models on the Anthropic protocol get an override automatically).
+    models: []
+
+  - id: mistral
+    name: Mistral
+    protocol: openai-chat
+    base_url: https://api.mistral.ai/v1
+    max_concurrency: 2
+    # Fetch the list in the UI: it imports the dated model IDs that support
+    # tool calling and skips aliases (…-latest), embeddings and retired models.
+    # Reasoning models (Large 4, Small 4, Medium 3.5) take 推理强度
+    # (reasoning_effort); their thinking chunks are handled automatically.
+    models: []

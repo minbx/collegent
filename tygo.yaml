@@ -1,0 +1,48 @@
+packages:
+  - path: multiagent/internal/core
+    output_path: web/src/gen/core.ts
+    type_mappings:
+      time.Time: "string /* RFC3339 */"
+      json.RawMessage: "unknown"
+  - path: multiagent/internal/auth
+    output_path: web/src/gen/auth.ts
+  - path: multiagent/internal/api
+    output_path: web/src/gen/api.ts
+    include_files: [dto.go]
+    type_mappings:
+      core.Run: "core.Run"
+      core.Source: "core.Source"
+      core.Event: "core.Event"
+      core.Note: "core.Note"
+      core.Milestone: "core.Milestone"
+      core.TeamConfig: "core.TeamConfig"
+      core.ToolSettings: "core.ToolSettings"
+      core.SearchBackend: "core.SearchBackend"
+      core.ToolInfo: "core.ToolInfo"
+      core.ToolStat: "core.ToolStat"
+      core.Mission: "core.Mission"
+      core.RemoteComputer: "core.RemoteComputer"
+      core.Plugin: "core.Plugin"
+      core.PluginPolicy: "core.PluginPolicy"
+      core.Memo: "core.Memo"
+      core.MissionMessage: "core.MissionMessage"
+      core.KBEntry: "core.KBEntry"
+      core.Chain: "core.Chain"
+      core.VaultRules: "core.VaultRules"
+      core.Wallet: "core.Wallet"
+      core.Balance: "core.Balance"
+      core.WalletTx: "core.WalletTx"
+      core.PromptOverride: "core.PromptOverride"
+      core.PromptVersion: "core.PromptVersion"
+      core.DefaultPromptVersion: "core.DefaultPromptVersion"
+      core.RunKind: "core.RunKind"
+      core.RunStatus: "core.RunStatus"
+      auth.User: "auth.User"
+      auth.Role: "auth.Role"
+    frontmatter: |
+      import type * as auth from "./auth";
+      import type * as core from "./core";
+  - path: multiagent/internal/cost
+    output_path: web/src/gen/cost.ts
+    type_mappings:
+      time.Time: "string /* RFC3339 */"

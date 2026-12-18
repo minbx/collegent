@@ -1,0 +1,45 @@
+{
+	admin off
+	# Clients connecting by IP address send no SNI; this tells Caddy which
+	# certificate to present (set it to the LAN IP used in SITE_ADDRESS).
+	default_sni {$TLS_DEFAULT_SNI:localhost}
+}
+
+# SITE_ADDRESS controls how the UI is served:
+#   :80 (default)                plain HTTP
+#   https://192.168.1.10:8443    HTTPS with Caddy's internal CA (LAN use);
+#                                devices trust it after installing /ca.crt.
+#                                Also set TLS_DEFAULT_SNI=192.168.1.10.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+	}
+
+	handle /api/* {
+		reverse_proxy server:8080 {
+			# Agents stream for minutes; never buffer or time out the WebSocket.
+			flush_interval -1
+		}
+	}
+
+	# Root certificate of Caddy's internal CA, for installing on LAN devices.
+	handle /ca.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		header Content-Disposition "attachment; filename=multiagent-ca.crt"
+		file_server
+	}
+
+	handle {
+		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
+}
