@@ -14,11 +14,11 @@ import (
 
 // DossierRecord is an agent record with the run it came from.
 type DossierRecord struct {
-	core.AgentRecord
-	RunCreatedAt string `json:"run_created_at"`
-	RunLabel     string `json:"run_label"`
-	RunTeam      string `json:"run_team"`
-	RunStatus    string `json:"run_status"`
+	core.AgentRecord `tstype:",extends"`
+	RunCreatedAt     string `json:"run_created_at"`
+	RunLabel         string `json:"run_label"`
+	RunTeam          string `json:"run_team"`
+	RunStatus        string `json:"run_status"`
 }
 
 func (s *Store) UpsertAgentRecord(ctx context.Context, rec core.AgentRecord) error {

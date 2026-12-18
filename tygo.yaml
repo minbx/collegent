@@ -8,7 +8,7 @@ packages:
     output_path: web/src/gen/auth.ts
   - path: github.com/minbx/collegent/internal/api
     output_path: web/src/gen/api.ts
-    include_files: [dto.go]
+    include_files: [dto.go, dossier.go, kb.go, skills.go, skill_import.go]
     type_mappings:
       core.Run: "core.Run"
       core.Source: "core.Source"
@@ -39,10 +39,50 @@ packages:
       core.RunStatus: "core.RunStatus"
       auth.User: "auth.User"
       auth.Role: "auth.Role"
+      core.AgentModelChoice: "core.AgentModelChoice"
+      json.RawMessage: "unknown"
+      dossier.Entry: "dossier.Entry"
+      dossier.Model: "dossier.Model"
+      skillpkg.Flag: "skillpkg.Flag"
+      store.KBUsage: "store.KBUsage"
+      store.Skill: "store.Skill"
+      store.SkillFileInfo: "store.SkillFileInfo"
+      store.SkillLesson: "store.SkillLesson"
     frontmatter: |
       import type * as auth from "./auth";
       import type * as core from "./core";
+      import type * as skillpkg from "./skillpkg";
+      import type * as dossier from "./dossier";
+      import type * as store from "./store";
   - path: github.com/minbx/collegent/internal/cost
     output_path: web/src/gen/cost.ts
     type_mappings:
       time.Time: "string /* RFC3339 */"
+  # The types other packages send through the API as they are.
+  - path: github.com/minbx/collegent/internal/store
+    output_path: web/src/gen/store.ts
+    include_files: [dossier.go, kb.go, skill.go, skill_import.go, startup_notice.go]
+    type_mappings:
+      time.Time: "string /* RFC3339 */"
+      json.RawMessage: "unknown"
+      core.AgentRecord: "core.AgentRecord"
+    frontmatter: |
+      import type * as core from "./core";
+  - path: github.com/minbx/collegent/internal/dossier
+    output_path: web/src/gen/dossier.ts
+    type_mappings:
+      core.AgentScore: "core.AgentScore"
+      core.AuditFinding: "core.AuditFinding"
+      core.DutyKind: "core.DutyKind"
+      store.DossierRecord: "store.DossierRecord"
+    frontmatter: |
+      import type * as core from "./core";
+      import type * as store from "./store";
+  - path: github.com/minbx/collegent/internal/orchestrator
+    output_path: web/src/gen/orchestrator.ts
+    include_files: [skill.go]
+    type_mappings:
+      time.Time: "string /* RFC3339 */"
+  - path: github.com/minbx/collegent/internal/skillpkg
+    output_path: web/src/gen/skillpkg.ts
+    include_files: [skillpkg.go]

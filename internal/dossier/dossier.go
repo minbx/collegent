@@ -120,9 +120,9 @@ type Model struct {
 
 // Entry is one record with its scores and the audit findings about it.
 type Entry struct {
-	store.DossierRecord
-	Scores   []core.AgentScore   `json:"scores"`
-	Findings []core.AuditFinding `json:"findings"`
+	store.DossierRecord `tstype:",extends"`
+	Scores              []core.AgentScore   `json:"scores"`
+	Findings            []core.AuditFinding `json:"findings"`
 }
 
 // Input is everything a dossier is built from.

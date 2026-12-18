@@ -2,8 +2,18 @@ import type * as api from "./gen/api";
 import type * as auth from "./gen/auth";
 import type * as core from "./gen/core";
 import type * as cost from "./gen/cost";
+import type * as dossier from "./gen/dossier";
+import type * as orchestrator from "./gen/orchestrator";
+import type * as skillpkg from "./gen/skillpkg";
+import type * as store from "./gen/store";
 import { tr } from "./i18n";
 import { trServer } from "./i18n/server";
+
+/**
+ * A generated type with some fields narrowed (a union for a Go string, the shape
+ * of a JSON blob). Naming a field the Go type no longer has is a compile error.
+ */
+type Refine<T, R extends { [K in keyof R]: K extends keyof T ? unknown : never }> = Omit<T, keyof R> & R;
 
 export class HttpError extends Error {
   constructor(
@@ -180,73 +190,21 @@ export const getProjectAuditor = (id: string) => request<core.ProjectAuditor>(`/
 export const setProjectAuditor = (id: string, a: core.ProjectAuditor) => put<core.ProjectAuditor>(`/api/projects/${enc(id)}/auditor`, a);
 
 // model dossier (shapes from internal/dossier; not generated)
-export interface DossierEntry extends core.AgentRecord {
-  run_created_at: string;
-  run_label: string;
-  run_team: string;
-  run_status: string;
-  scores: core.AgentScore[];
-  findings: core.AuditFinding[];
-}
-export interface ScoreDist {
-  poor: number;
-  fair: number;
-  good: number;
-}
-export interface DossierFacts {
-  commands: number;
-  failed_commands: number;
-  made_up_tool_calls: number;
-  other_run_visits: number;
-  errors: number;
-  blockers: number;
-  asks: number;
-  replaced_out: number;
-  criteria_met: number;
-  criteria_claimed: number;
-  criteria_unmet: number;
-  criteria_unanswered: number;
-  audit_high: number;
-  audit_medium: number;
-  audit_low: number;
-  cost_usd: number;
-}
-export interface DossierTrack {
-  track: string;
-  duty_kind?: string;
-  records: number;
-  scored: number;
-  dims: Record<string, ScoreDist>;
-  facts: DossierFacts;
-  on_trial: boolean;
-  score?: number;
-}
-export interface DossierModel {
-  model: string;
-  endpoints: string[];
-  runs: number;
-  as_leader: number;
-  tracks: DossierTrack[];
-  scored: number;
-  score?: number;
-  rank?: number;
-  cost_usd: number;
-  last_run_at: string;
-}
-export interface RunScores {
-  entries: DossierEntry[];
-  can_score: boolean;
-  me: string;
-}
+export type DossierEntry = dossier.Entry;
+export type ScoreDist = dossier.Dist;
+export type DossierFacts = dossier.Facts;
+export type DossierTrack = dossier.Track;
+export type DossierModel = Refine<dossier.Model, { tracks: DossierTrack[] }>;
+export type RunScores = api.RunScores;
 export const runScores = (id: string) => request<RunScores>(`/api/runs/${enc(id)}/scores`);
 export const putScore = (id: string, s: api.ScoreRequest) => put<RunScores>(`/api/runs/${enc(id)}/scores`, s);
 export const deleteScore = (id: string, agent: string, model: string) =>
   request<RunScores>(`/api/runs/${enc(id)}/scores?agent_id=${enc(agent)}&model=${enc(model)}`, { method: "DELETE" });
 export const putRecordKind = (id: string, r: api.RecordKindRequest) => put<RunScores>(`/api/runs/${enc(id)}/records/kind`, r);
 const projectQ = (project: string) => (project ? `project=${enc(project)}` : "");
-export const getDossier = (project = "") => request<{ models: DossierModel[] }>(`/api/dossier?${projectQ(project)}`);
+export const getDossier = (project = "") => request<Refine<api.DossierOverview, { models: DossierModel[] }>>(`/api/dossier?${projectQ(project)}`);
 export const getDossierModel = (model: string, project = "") =>
-  request<{ model: DossierModel; entries: DossierEntry[] }>(`/api/dossier/model?model=${enc(model)}&${projectQ(project)}`);
+  request<Refine<api.DossierModelDetail, { model: DossierModel }>>(`/api/dossier/model?model=${enc(model)}&${projectQ(project)}`);
 
 // commander & conversations
 export const getCommander = () => request<api.CommanderStatus>("/api/commander");
@@ -308,21 +266,7 @@ export function wsURL(scope: Scope, id: string, after: number, tail = 0): string
 }
 
 // platform notices
-export type StartupNotice = {
-  id: string;
-  started_at: string;
-  pid: number;
-  reason: "cold" | "restart";
-  recovered: number;
-  /** the Commander's one-line report about this start (empty if disabled or failed) */
-  commander_note?: string;
-  commander_model?: string;
-  commander_tokens?: number;
-  commander_cost_usd?: number;
-  commander_error?: string;
-  commander_at?: string | null;
-  created_at: string;
-};
+export type StartupNotice = Refine<store.StartupNotice, { reason: "cold" | "restart" }>;
 export const startupNotices = () => request<StartupNotice[]>("/api/notices/startup");
 
 
@@ -334,63 +278,16 @@ export type KBKind = "lesson" | "summary" | "progress" | "note" | "detail" | "co
 export type KBScopeName = "project" | "team" | "agent" | "commander";
 
 /** One row of the list: metadata only, no body. */
-export type KBEntrySummary = {
-  ref: string;
-  title: string;
-  kind: KBKind;
-  scope: KBScopeName;
-  project_id: string;
-  team_id?: string;
-  token_count: number;
-  status: string;
-  source_count: number;
-  created_at: string;
-  meta?: unknown;
-  /** How often agents met the entry; absent when nobody has yet. */
-  usage?: KBUsage;
-};
+export type KBEntrySummary = Refine<api.KBEntrySummary, { kind: KBKind; scope: KBScopeName }>;
 
 /** How often agents met an entry (kb_access_log): in kb_search results, read with kb_read, read from another project. */
-export type KBUsage = { search_hits: number; reads: number; cross_project_reads: number };
+export type KBUsage = store.KBUsage;
 
-export type KBEntryList = {
-  entries: KBEntrySummary[];
-  total: number;
-  truncated: boolean;
-  limit: number;
-  offset: number;
-};
+export type KBEntryList = Refine<api.KBEntryList, { entries: KBEntrySummary[] }>;
 
-export type KBEntryFull = {
-  ref: string;
-  id: string;
-  title: string;
-  kind: KBKind;
-  scope: KBScopeName;
-  project_id: string;
-  team_id?: string;
-  agent_id?: string;
-  owner_user_id?: string;
-  run_id?: string;
-  mission_id?: string;
-  body: string;
-  token_count: number;
-  status: string;
-  searchable: boolean;
-  dedupe_key?: string;
-  folded_into?: string;
-  superseded_by?: string;
-  compressed_at?: string;
-  meta?: unknown;
-  created_at: string;
-  updated_at: string;
-  /** Shared with every project by an admin (project-level entries only). */
-  shared_at?: string;
-  /** A person reviewed it: shared it, or kept it in its project. */
-  reviewed_at?: string;
-};
+export type KBEntryFull = Refine<api.KBEntryFull, { kind: KBKind; scope: KBScopeName }>;
 
-export type KBSourceRef = { kind: string; ref: string; live: boolean };
+export type KBSourceRef = api.KBSourceRef;
 
 /** Share a project-level entry with every project, or take it back (admin). */
 export const reviewKBEntry = (ref: string) =>
@@ -399,12 +296,7 @@ export const reviewKBEntry = (ref: string) =>
 export const shareKBEntry = (ref: string, shared: boolean) =>
   post<{ ref: string; shared_at?: string }>(`/api/kb/entries/${enc(ref)}/share`, { shared });
 
-export type KBEntryDetail = {
-  entry: KBEntryFull;
-  sources: KBSourceRef[];
-  degraded: boolean;
-  usage?: KBUsage;
-};
+export type KBEntryDetail = Refine<api.KBEntryDetail, { entry: KBEntryFull }>;
 
 /** Query for the list. Empty strings / undefined are simply not sent. */
 export type KBListParams = {
@@ -432,63 +324,31 @@ export function listKBEntries(params: KBListParams = {}): Promise<KBEntryList> {
 export const getKBEntry = (ref: string) => request<KBEntryDetail>(`/api/kb/entries/${enc(ref)}`);
 
 // Topics (internal/kb/topics.go): CWE View-699 and ACM CCS 2012, for labels.
-export type KBTopic = { id: string; name: string; zh: string; group?: string; vocab: "CWE" | "ACM"; href: string };
+export type KBTopic = Refine<api.KBTopic, { vocab: "CWE" | "ACM" }>;
 export const listKBTopics = () => request<KBTopic[]>("/api/kb/topics");
 
 // Skills (internal/api/skills.go): ways of doing a kind of work, distilled
 // from reviewed lessons and handed to the agents of the projects that enable them.
 export type SkillStatus = "drafting" | "pending" | "active" | "failed" | "retired";
-export type Skill = {
-  id: string;
-  name: string;
-  title: string;
-  description: string;
-  body?: string;
-  references_md?: string;
-  status: SkillStatus;
-  origin: "internal" | "imported";
-  theme: string;
-  topics: string[];
-  version: number;
-  error?: string;
-  meta?: {
-    model?: string;
-    cost_usd?: number;
-    skipped?: string;
-    checks?: { step: string; cited?: string[]; unknown?: string[] }[];
-    /** Imported: what the import check marked, and departures from the spec. */
-    flags?: SkillFlag[];
-    notes?: string[];
-    original_name?: string;
-    compatibility?: string;
-  };
-  /** Imported: where from, a fingerprint of the files, the licence. */
-  source?: string;
-  fingerprint?: string;
-  license?: string;
-  created_at: string;
-  updated_at: string;
-  reviewed_at?: string;
-  source_count: number;
-  reads: number;
-  /** Projects that hand it to their agents. */
-  projects?: string[];
+/** What the skill writer or the import check recorded about a skill (skills.meta). */
+export type SkillMeta = {
+  model?: string;
+  cost_usd?: number;
+  skipped?: string;
+  checks?: { step: string; cited?: string[]; unknown?: string[] }[];
+  /** Imported: what the import check marked, and departures from the spec. */
+  flags?: SkillFlag[];
+  notes?: string[];
+  original_name?: string;
+  compatibility?: string;
 };
-export type SkillLesson = { ref: string; title: string; topics: string[]; project_name: string; live: boolean };
-export type SkillFlag = { path: string; line?: number; kind: string; text: string };
-export type SkillFile = { path: string; size: number; sha256: string; text: boolean };
-export type SkillDetail = { skill: Skill; skill_md: string; lessons: SkillLesson[]; files: SkillFile[] };
-export type SkillImportResult = { skill: Skill; flags: SkillFlag[]; notes?: string[] };
-export type SkillCandidate = {
-  ref: string;
-  title: string;
-  excerpt: string;
-  project_name?: string;
-  mission?: string;
-  topics?: string[];
-  score: number;
-  created_at: string;
-};
+export type Skill = Refine<store.Skill, { status: SkillStatus; origin: "internal" | "imported"; meta?: SkillMeta }>;
+export type SkillLesson = store.SkillLesson;
+export type SkillFlag = skillpkg.Flag;
+export type SkillFile = store.SkillFileInfo;
+export type SkillDetail = Refine<api.SkillDetail, { skill: Skill }>;
+export type SkillImportResult = Refine<api.SkillImportResult, { skill: Skill }>;
+export type SkillCandidate = orchestrator.SkillCandidate;
 
 export const listSkills = (retired = false) => request<Skill[]>(`/api/skills${retired ? "?retired=1" : ""}`);
 export const getSkill = (id: string) => request<SkillDetail>(`/api/skills/${enc(id)}`);

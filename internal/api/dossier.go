@@ -19,7 +19,7 @@ import (
 // canScore: admins and scorers score runs.
 func canScore(u auth.User) bool { return u.Role == auth.RoleAdmin || u.Role == auth.RoleScorer }
 
-type runScoresView struct {
+type RunScores struct {
 	Entries  []dossier.Entry `json:"entries"`
 	CanScore bool            `json:"can_score"`
 	Me       string          `json:"me"`
@@ -62,7 +62,7 @@ func (s *Server) runScores(w http.ResponseWriter, r *http.Request, u auth.User) 
 		s.internal(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, runScoresView{Entries: es, CanScore: canScore(u), Me: u.ID})
+	writeJSON(w, http.StatusOK, RunScores{Entries: es, CanScore: canScore(u), Me: u.ID})
 }
 
 func (s *Server) findRecord(r *http.Request, agentID, model string) (core.AgentRecord, bool) {
@@ -194,7 +194,7 @@ func (s *Server) dossierEntries(r *http.Request, model string) ([]dossier.Entry,
 	return dossier.Entries(dossier.Input{Records: recs, Scores: scores, Findings: findings}), nil
 }
 
-type dossierView struct {
+type DossierOverview struct {
 	Models []*dossier.Model `json:"models"`
 }
 
@@ -204,10 +204,10 @@ func (s *Server) getDossier(w http.ResponseWriter, r *http.Request, _ auth.User)
 		s.internal(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, dossierView{Models: dossier.Build(es)})
+	writeJSON(w, http.StatusOK, DossierOverview{Models: dossier.Build(es)})
 }
 
-type dossierModelView struct {
+type DossierModelDetail struct {
 	Model   *dossier.Model  `json:"model"`
 	Entries []dossier.Entry `json:"entries"`
 }
@@ -236,5 +236,5 @@ func (s *Server) getDossierModel(w http.ResponseWriter, r *http.Request, _ auth.
 			}
 		}
 	}
-	writeJSON(w, http.StatusOK, dossierModelView{Model: ms[0], Entries: es})
+	writeJSON(w, http.StatusOK, DossierModelDetail{Model: ms[0], Entries: es})
 }
