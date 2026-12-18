@@ -14,15 +14,18 @@ You need Docker with Compose v2; a Linux host is recommended. The first start bu
 
 ```bash
 git clone https://github.com/minbx/collegent.git && cd collegent
+cp .env.example .env    # set POSTGRES_PASSWORD and SEARXNG_SECRET to long random strings first
 docker compose up -d --build
 docker compose logs server | grep setup_token     # one-time setup code
 ```
+
+Change the two defaults before the first start: the database takes its password when it is created, and the defaults are public.
 
 Open <http://localhost:8180>, create the administrator account with the setup code, then add your model providers' API keys under Admin › Models › Endpoints. Keys are stored encrypted in the database, not in files.
 
 ### Access from other devices
 
-By default the console listens on this machine only. To reach it over HTTPS from your network, copy `.env.example` to `.env` and set:
+By default the console listens on this machine only. To reach it over HTTPS from your network, set in `.env`:
 
 ```bash
 BIND_ADDR=0.0.0.0
@@ -45,6 +48,12 @@ docker compose up -d --build
 ```
 
 Database migrations run on start. Tasks running during an update continue after it.
+
+## Cautions
+
+- **Wallets hold real money.** Agents can request transfers; transfers over the limits, to new addresses or in native coins wait for a person's approval.
+- **Remote computers and the native sandbox mode are not isolated.** Agents' commands run on those machines with all the rights of the account you give them. Use dedicated machines or virtual machines and dedicated accounts.
+- **Agent teams use a lot of tokens.** Watch the Cost page, and start with cheap models.
 
 ## License
 
