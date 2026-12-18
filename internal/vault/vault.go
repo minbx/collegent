@@ -19,9 +19,9 @@ import (
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/ethereum/go-ethereum/ethclient"
 
-	"multiagent/internal/core"
-	"multiagent/internal/secret"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/secret"
+	"github.com/minbx/collegent/internal/store"
 )
 
 var (

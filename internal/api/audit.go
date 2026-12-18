@@ -6,10 +6,10 @@ import (
 	"strconv"
 	"strings"
 
-	"multiagent/internal/auth"
-	"multiagent/internal/core"
-	"multiagent/internal/orchestrator"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/orchestrator"
+	"github.com/minbx/collegent/internal/store"
 )
 
 // The auditor: off by default; a run is audited when someone asks (here),

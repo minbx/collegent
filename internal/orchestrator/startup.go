@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/provider"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/provider"
 )
 
 // A platform start is reported by the Commander itself: exactly one model

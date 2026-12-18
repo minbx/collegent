@@ -20,11 +20,11 @@ import (
 	"net/http"
 	"strings"
 
-	"multiagent/internal/auth"
-	"multiagent/internal/core"
-	"multiagent/internal/kb"
-	"multiagent/internal/orchestrator"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/kb"
+	"github.com/minbx/collegent/internal/orchestrator"
+	"github.com/minbx/collegent/internal/store"
 )
 
 func (s *Server) skillRoutes(mux *http.ServeMux, viewer, operator, admin func(handler) http.HandlerFunc) {

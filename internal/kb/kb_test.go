@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 func TestTokens(t *testing.T) {

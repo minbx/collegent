@@ -1,9 +1,9 @@
 package store
 
 // Live-database checks for 00028 (kb_can_read, 13 arguments). They skip unless
-// MULTIAGENT_LIVE_DB=1, like the other live checks in this package:
+// COLLEGENT_LIVE_DB=1, like the other live checks in this package:
 //
-//	MULTIAGENT_LIVE_DB=1 DATABASE_URL=postgres://app:app@127.0.0.1:5433/multiagent?sslmode=disable go test ./internal/store -run 'TestKB' -v
+//	COLLEGENT_LIVE_DB=1 DATABASE_URL=postgres://app:app@127.0.0.1:5433/multiagent?sslmode=disable go test ./internal/store -run 'TestKB' -v
 //
 // Every test runs inside a transaction and rolls it back: the migration is
 // applied, exercised and undone without touching the real database.
@@ -46,7 +46,7 @@ func kbPart(t *testing.T, marker, next string) string {
 // Up in it. The caller defers the returned cleanup (rollback + close).
 func kbMigrateTx(t *testing.T) (context.Context, pgx.Tx, func()) {
 	t.Helper()
-	conn := liveConn(t) // skips unless MULTIAGENT_LIVE_DB=1
+	conn := liveConn(t) // skips unless COLLEGENT_LIVE_DB=1
 	ctx := context.Background()
 	tx, err := conn.Begin(ctx)
 	if err != nil {

@@ -15,12 +15,12 @@ import (
 	"strings"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/provider"
-	"multiagent/internal/remote"
-	"multiagent/internal/sandbox"
-	"multiagent/internal/toolcfg"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/provider"
+	"github.com/minbx/collegent/internal/remote"
+	"github.com/minbx/collegent/internal/sandbox"
+	"github.com/minbx/collegent/internal/toolcfg"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // SandboxService is what the runner needs from the sandbox service.

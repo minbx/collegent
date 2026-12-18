@@ -12,8 +12,8 @@ import (
 	"syscall"
 	"time"
 
-	"multiagent/internal/health"
-	"multiagent/internal/sandbox"
+	"github.com/minbx/collegent/internal/health"
+	"github.com/minbx/collegent/internal/sandbox"
 )
 
 func env(k, def string) string {
@@ -37,7 +37,7 @@ func main() {
 		svc, err = sandbox.NewService(ictx, sandbox.Config{
 			DataRoot: env("SANDBOX_DATA", "/data"),
 			Socket:   env("DOCKER_SOCKET", "/var/run/docker.sock"),
-			Image:    env("SANDBOX_IMAGE", "multiagent-sandbox-runtime:1"),
+			Image:    env("SANDBOX_IMAGE", "collegent-sandbox-runtime:1"),
 			Mode:     env("SANDBOX_MODE", "auto"),
 			Log:      log,
 		})

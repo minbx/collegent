@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"strings"
 
-	"multiagent/internal/auth"
-	"multiagent/internal/core"
-	"multiagent/internal/orchestrator"
-	"multiagent/internal/prompts"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/orchestrator"
+	"github.com/minbx/collegent/internal/prompts"
 )
 
 func (s *Server) promptRole(ri prompts.RoleInfo) PromptRole {

@@ -7,8 +7,8 @@ import (
 	"sync"
 	"testing"
 
-	"multiagent/internal/core"
-	"multiagent/internal/eventbus"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/eventbus"
 )
 
 // steerRunStore is a memStore whose runs know their status, so SteerRun can

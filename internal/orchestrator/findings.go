@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // A report's findings are checked the way its acceptance criteria are: what

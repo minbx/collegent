@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"multiagent/internal/config"
-	"multiagent/internal/core"
-	"multiagent/internal/eventbus"
-	"multiagent/internal/provider"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/provider"
 )
 
 // TestConversationEffort: the effort a conversation chose replaces the

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // With the turn limits switched off, runs get NoTurnLimit and are told only

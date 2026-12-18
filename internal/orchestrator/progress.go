@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // Progress snapshots answer the question a cut-off run leaves behind: how far

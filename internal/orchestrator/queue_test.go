@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"multiagent/internal/core"
-	"multiagent/internal/eventbus"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/eventbus"
 )
 
 // Run 01a250a5…ad4e: the leader queued all 22 OSINT challenges on one member

@@ -18,7 +18,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"multiagent/internal/kb"
+	"github.com/minbx/collegent/internal/kb"
 )
 
 // Errors returned to callers (and relayed to agents).
@@ -34,6 +34,7 @@ const (
 	idleTimeout = 15 * time.Minute
 	maxOutput   = 256 << 10 // bytes captured per stream
 	maxTreeSize = 3000
+	// The old project name stays: containers already running carry these labels.
 	labelVolume = "multiagent.sandbox.volume"
 	labelRun    = "multiagent.sandbox.run"
 	labelAgent  = "multiagent.sandbox.agent"

@@ -5,10 +5,10 @@ import (
 	"strconv"
 	"time"
 
-	"multiagent/internal/auth"
-	"multiagent/internal/config"
-	"multiagent/internal/core"
-	"multiagent/internal/cost"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/cost"
 )
 
 // costReport: GET /api/cost?project=&days=30&tz=-480 (tz: the browser's

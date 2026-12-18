@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"sync"
 
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/store"
 )
 
 // key is the app_settings row holding the limits.

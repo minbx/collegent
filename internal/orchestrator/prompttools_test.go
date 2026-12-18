@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"multiagent/internal/config"
-	"multiagent/internal/core"
-	"multiagent/internal/eventbus"
-	"multiagent/internal/prompts"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/prompts"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // fakeLayers keeps overrides in memory: key project|team|role.

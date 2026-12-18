@@ -10,10 +10,10 @@ import (
 	"sync"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/prompts"
-	"multiagent/internal/sandbox"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/prompts"
+	"github.com/minbx/collegent/internal/sandbox"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 const (

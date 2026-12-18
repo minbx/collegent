@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/eventbus"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/eventbus"
 )
 
 // A brief for one member reaches that member's instructions and nobody

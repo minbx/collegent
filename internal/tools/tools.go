@@ -9,7 +9,7 @@ import (
 
 	"github.com/invopop/jsonschema"
 
-	"multiagent/internal/provider"
+	"github.com/minbx/collegent/internal/provider"
 )
 
 // Env identifies the caller of a tool.

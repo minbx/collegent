@@ -9,10 +9,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"multiagent/internal/core"
-	"multiagent/internal/provider"
-	"multiagent/internal/sandbox"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/provider"
+	"github.com/minbx/collegent/internal/sandbox"
+	"github.com/minbx/collegent/internal/store"
 )
 
 // Attachments in conversations: images go to the model as images (when it

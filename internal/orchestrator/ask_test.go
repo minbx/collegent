@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/eventbus"
-	"multiagent/internal/store"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/store"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // askTeam is a live team whose mission came from conversation conv-1.

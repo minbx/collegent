@@ -10,9 +10,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"multiagent/internal/eventbus"
-	"multiagent/internal/store"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/store"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // TestKBSmokeRealDB is the S2a read-only smoke test against the real database.

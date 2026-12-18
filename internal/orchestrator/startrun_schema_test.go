@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // The first start_run after create_team used to fail: teams was optional in

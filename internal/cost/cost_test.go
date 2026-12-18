@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"multiagent/internal/config"
-	"multiagent/internal/core"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/store"
 )
 
 func TestBuild(t *testing.T) {

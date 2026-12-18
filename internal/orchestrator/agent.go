@@ -13,9 +13,9 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
-	"multiagent/internal/core"
-	"multiagent/internal/provider"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/provider"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // agent is one model-driven participant of a run. runTask feeds it an input

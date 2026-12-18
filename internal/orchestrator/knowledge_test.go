@@ -9,9 +9,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"multiagent/internal/eventbus"
-	"multiagent/internal/store"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/store"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // kbFake implements just the kbStore slice; the embedded nil Store satisfies

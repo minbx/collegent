@@ -3,7 +3,7 @@ package api
 import (
 	"testing"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 func TestMadeUpToolNamesAreOneRow(t *testing.T) {

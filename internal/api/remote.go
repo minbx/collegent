@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"multiagent/internal/auth"
-	"multiagent/internal/core"
-	"multiagent/internal/remote"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/remote"
 )
 
 func (s *Server) remoteErr(w http.ResponseWriter, err error) {

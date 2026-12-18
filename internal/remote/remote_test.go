@@ -26,9 +26,9 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"multiagent/internal/core"
-	"multiagent/internal/secret"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/secret"
+	"github.com/minbx/collegent/internal/store"
 )
 
 type memStore map[string][]byte
@@ -196,7 +196,7 @@ func TestRunFilesAndSharedDirectory(t *testing.T) {
 	ctx := context.Background()
 	a, b := Where{"lab", run1, "member-1"}, Where{"lab", run1, "member-2"}
 	res, err := m.Exec(ctx, a, `echo hello; pwd; echo "$NAS"`)
-	if err != nil || res.ExitCode != 0 || !strings.Contains(res.Stdout, "hello") || !strings.Contains(res.Stdout, "multiagent/runs/"+run1+"/member-1") {
+	if err != nil || res.ExitCode != 0 || !strings.Contains(res.Stdout, "hello") || !strings.Contains(res.Stdout, "collegent/runs/"+run1+"/member-1") {
 		t.Fatalf("exec: %v %+v", err, res)
 	}
 	if res, _ := m.Exec(ctx, a, "exit 7"); res.ExitCode != 7 {
@@ -222,7 +222,7 @@ func TestRunFilesAndSharedDirectory(t *testing.T) {
 	if err != nil || len(es) < 3 || !strings.HasSuffix(dir, "/member-1") {
 		t.Fatalf("list: %v %s %+v", err, dir, es)
 	}
-	if _, err := os.Stat(srv.home + "/multiagent/runs/" + run1 + "/member-1/sub/dir/data.bin"); errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Stat(srv.home + "/collegent/runs/" + run1 + "/member-1/sub/dir/data.bin"); errors.Is(err, fs.ErrNotExist) {
 		t.Fatal("file not under the agent's workspace on the machine")
 	}
 	// Commands reach the team's directory through ./nas too.

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // Members message each other. Everything between members used to pass

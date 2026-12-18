@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // The backlog takes handing out work off the leader's turn. Every assignment

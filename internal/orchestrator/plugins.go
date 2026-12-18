@@ -12,10 +12,10 @@ import (
 	"sync"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/provider"
-	"multiagent/internal/sandbox"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/provider"
+	"github.com/minbx/collegent/internal/sandbox"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // Plugins: MCP servers an admin added and granted to a team. Their tools are

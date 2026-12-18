@@ -6,10 +6,10 @@ import (
 	"strconv"
 	"strings"
 
-	"multiagent/internal/auth"
-	"multiagent/internal/kb"
-	"multiagent/internal/orchestrator"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/kb"
+	"github.com/minbx/collegent/internal/orchestrator"
+	"github.com/minbx/collegent/internal/store"
 )
 
 func (s *Server) listMissions(w http.ResponseWriter, r *http.Request, _ auth.User) {

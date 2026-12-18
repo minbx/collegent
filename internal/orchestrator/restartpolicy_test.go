@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/store"
 )
 
 // restartStore adds to the chat test store what holding a run needs.

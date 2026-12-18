@@ -1,6 +1,6 @@
 package orchestrator
 
-import "multiagent/internal/core"
+import "github.com/minbx/collegent/internal/core"
 
 // Catalog lists every tool agents can be given, for the admin tools page.
 // Research tools are configurable; the others are part of how teams and the

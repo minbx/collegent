@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"multiagent/internal/auth"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/store"
 )
 
 // runFiles lists the files in a run's sandboxes (agents' workspaces and

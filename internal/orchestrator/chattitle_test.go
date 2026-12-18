@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"multiagent/internal/core"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/store"
 )
 
 func TestCleanTitle(t *testing.T) {

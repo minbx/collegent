@@ -8,8 +8,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"multiagent/internal/core"
-	"multiagent/internal/provider"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/provider"
 )
 
 // Conversation titles. The first message is only a placeholder (often a

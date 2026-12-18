@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // Receipts: when a member hands a task back, the platform adds what the

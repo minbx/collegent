@@ -7,9 +7,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"multiagent/internal/config"
-	"multiagent/internal/core"
-	"multiagent/internal/provider"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/provider"
 )
 
 func (c *chatStore) SetRunTeam(_ context.Context, runID string, cfg core.TeamConfig) error {

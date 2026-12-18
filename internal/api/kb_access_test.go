@@ -8,7 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"multiagent/internal/auth"
+	"github.com/minbx/collegent/internal/auth"
 )
 
 // principalForUser is the only place the page handlers get their principal from;

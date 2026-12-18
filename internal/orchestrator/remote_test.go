@@ -7,17 +7,17 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"multiagent/internal/sandbox"
+	"github.com/minbx/collegent/internal/sandbox"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/eventbus"
-	"multiagent/internal/remote"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/remote"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 type fakeRemote struct {

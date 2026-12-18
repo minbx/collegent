@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"multiagent/internal/auth"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/store"
 )
 
 // projectFilter reads ?project= for list endpoints: "" or "all" means every

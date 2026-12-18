@@ -7,8 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"multiagent/internal/core"
-	"multiagent/internal/store/dbgen"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/store/dbgen"
 )
 
 // ProjectAuditor returns a project's auditor setting (zero: off).

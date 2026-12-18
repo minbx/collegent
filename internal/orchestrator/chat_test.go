@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"multiagent/internal/config"
-	"multiagent/internal/core"
-	"multiagent/internal/eventbus"
-	"multiagent/internal/prompts"
-	"multiagent/internal/provider"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/prompts"
+	"github.com/minbx/collegent/internal/provider"
+	"github.com/minbx/collegent/internal/store"
 )
 
 // chatStore adds conversations, teams and run reads on top of memStore.

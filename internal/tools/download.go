@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"multiagent/internal/fetcher"
+	"github.com/minbx/collegent/internal/fetcher"
 )
 
 // Downloaded is a raw file fetched for an agent's sandbox. It is recorded

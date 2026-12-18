@@ -1,10 +1,10 @@
 package store
 
 // Live-database check for 00029: deleting a team archives its knowledge instead
-// of deleting it. Skipped unless MULTIAGENT_LIVE_DB=1, like the other live
+// of deleting it. Skipped unless COLLEGENT_LIVE_DB=1, like the other live
 // checks in this package:
 //
-//	$env:MULTIAGENT_LIVE_DB = "1"
+//	$env:COLLEGENT_LIVE_DB = "1"
 //	$env:DATABASE_URL = "postgres://app:app@127.0.0.1:5433/multiagent?sslmode=disable"
 //	go test ./internal/store -run 'TestKBTeamArchive|TestKBListArchiveMode' -v
 //

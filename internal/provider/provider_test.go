@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"multiagent/internal/config"
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // sseServer replays one canned SSE body per request and records request

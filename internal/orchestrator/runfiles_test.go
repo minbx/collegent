@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/eventbus"
-	"multiagent/internal/store"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/store"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 func TestCommanderSharesRunFiles(t *testing.T) {

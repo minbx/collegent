@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 func TestStepCodes(t *testing.T) {

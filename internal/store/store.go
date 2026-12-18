@@ -16,10 +16,10 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
-	"multiagent/db"
-	"multiagent/internal/auth"
-	"multiagent/internal/core"
-	"multiagent/internal/store/dbgen"
+	"github.com/minbx/collegent/db"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/store/dbgen"
 )
 
 var (

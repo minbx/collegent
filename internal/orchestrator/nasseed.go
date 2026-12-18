@@ -10,8 +10,8 @@ import (
 	"path"
 	"strings"
 
-	"multiagent/internal/core"
-	"multiagent/internal/remote"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/remote"
 )
 
 // Limits of what one seed brings to a computer.

@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/eventbus"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 func runTeam(t *testing.T, r *Runner, bus *eventbus.Bus, prompt string, mission *core.Mission) core.Run {

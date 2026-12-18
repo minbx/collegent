@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/prompts"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/prompts"
 )
 
 // PromptSource picks the system prompt template for a role and model.

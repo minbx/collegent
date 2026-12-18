@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // Acceptance criteria say what "done" means for a mission. They are written

@@ -9,10 +9,10 @@ import (
 	"io"
 	"testing"
 
-	"multiagent/internal/core"
-	"multiagent/internal/eventbus"
-	"multiagent/internal/toolcfg"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/toolcfg"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 func untgz(t *testing.T, b []byte) map[string]string {

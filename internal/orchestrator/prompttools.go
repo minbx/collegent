@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strings"
 
-	"multiagent/internal/config"
-	"multiagent/internal/core"
-	"multiagent/internal/prompts"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/prompts"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // PromptEditor changes a project's or team's prompts (prompts.Layers).

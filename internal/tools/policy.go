@@ -9,7 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"multiagent/internal/provider"
+	"github.com/minbx/collegent/internal/provider"
 )
 
 // ---- domain policy ----

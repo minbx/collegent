@@ -14,9 +14,9 @@ import (
 	"path"
 	"strings"
 
-	"multiagent/internal/auth"
-	"multiagent/internal/skillpkg"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/skillpkg"
+	"github.com/minbx/collegent/internal/store"
 )
 
 // SkillImportRequest imports a skill folder from GitHub.

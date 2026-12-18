@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"multiagent/internal/config"
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // Replacing a member: a seat in a team run is given to another model, the

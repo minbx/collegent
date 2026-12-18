@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 
-	"multiagent/internal/core"
-	"multiagent/internal/store/dbgen"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/store/dbgen"
 )
 
 // PromptOverrides lists one layer's overrides (teamID "" = the project layer).

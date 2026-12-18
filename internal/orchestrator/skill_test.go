@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/store"
 )
 
 func TestSkillName(t *testing.T) {

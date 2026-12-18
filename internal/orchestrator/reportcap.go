@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"multiagent/internal/sandbox"
+	"github.com/minbx/collegent/internal/sandbox"
 )
 
 // A member's report goes into the leader's conversation and stays there. Run

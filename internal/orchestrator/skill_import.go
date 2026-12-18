@@ -6,8 +6,8 @@ import (
 	"errors"
 	"strings"
 
-	"multiagent/internal/skillpkg"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/skillpkg"
+	"github.com/minbx/collegent/internal/store"
 )
 
 // skillImportStore is what importing a skill needs of the store.

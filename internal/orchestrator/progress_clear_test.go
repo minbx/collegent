@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"testing"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // memStore keeps progress snapshots in memory, the way the real store does, so

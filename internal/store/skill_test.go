@@ -12,8 +12,8 @@ import (
 // free name, only an active skill can be enabled, and a project hands out
 // exactly its enabled, active skills.
 func TestSkillLifecycleLive(t *testing.T) {
-	if os.Getenv("MULTIAGENT_LIVE_DB") == "" {
-		t.Skip("set MULTIAGENT_LIVE_DB=1 to run against the live database")
+	if os.Getenv("COLLEGENT_LIVE_DB") == "" {
+		t.Skip("set COLLEGENT_LIVE_DB=1 to run against the live database")
 	}
 	ctx := context.Background()
 	dsn := os.Getenv("DATABASE_URL")

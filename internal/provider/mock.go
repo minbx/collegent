@@ -9,7 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // mockSession is a scripted, offline "model" for development and tests. It

@@ -8,8 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"multiagent/internal/core"
-	"multiagent/internal/store/dbgen"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/store/dbgen"
 )
 
 type NewWallet struct {

@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // activeSpan is the time a run worked, from run.created or run.resumed to the next run.finished or

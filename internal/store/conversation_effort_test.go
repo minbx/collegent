@@ -11,8 +11,8 @@ import (
 // new conversations start on the model's own setting (”), the chosen level
 // is stored and read back, and an unknown conversation is not found.
 func TestConversationEffortLive(t *testing.T) {
-	if os.Getenv("MULTIAGENT_LIVE_DB") == "" {
-		t.Skip("set MULTIAGENT_LIVE_DB=1 to run against the live database")
+	if os.Getenv("COLLEGENT_LIVE_DB") == "" {
+		t.Skip("set COLLEGENT_LIVE_DB=1 to run against the live database")
 	}
 	ctx := context.Background()
 	st, err := Open(ctx, os.Getenv("DATABASE_URL"))

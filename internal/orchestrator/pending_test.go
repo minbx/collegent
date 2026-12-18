@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 func toolEv(agent string, typ core.EventType, p any) core.Event {

@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/secret"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/secret"
+	"github.com/minbx/collegent/internal/store"
 )
 
 type fakeStore struct {

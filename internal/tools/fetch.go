@@ -11,9 +11,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"multiagent/internal/core"
-	"multiagent/internal/fetcher"
-	"multiagent/internal/provider"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/fetcher"
+	"github.com/minbx/collegent/internal/provider"
 )
 
 // SourceStore persists fetched pages so agents can cite them by ID.

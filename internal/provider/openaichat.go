@@ -16,8 +16,8 @@ import (
 	"github.com/openai/openai-go/v3/option"
 	"github.com/openai/openai-go/v3/shared"
 
-	"multiagent/internal/config"
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // openaiChatSession speaks the Chat Completions protocol, which covers

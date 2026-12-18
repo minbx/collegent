@@ -10,8 +10,8 @@ import (
 // end): a lesson waits for review, keeping it in the project or sharing it
 // both count as reviewed, and a lesson cannot be team-scoped.
 func TestKBLessonReviewLive(t *testing.T) {
-	if os.Getenv("MULTIAGENT_LIVE_DB") == "" {
-		t.Skip("set MULTIAGENT_LIVE_DB=1 to run against the live database")
+	if os.Getenv("COLLEGENT_LIVE_DB") == "" {
+		t.Skip("set COLLEGENT_LIVE_DB=1 to run against the live database")
 	}
 	ctx := context.Background()
 	st, err := Open(ctx, os.Getenv("DATABASE_URL"))
@@ -90,8 +90,8 @@ func TestKBLessonReviewLive(t *testing.T) {
 // Tags on a mission summary survive the summary being written again (a
 // resumed mission that ends a second time rebuilds its text and meta).
 func TestTagMissionSummaryLive(t *testing.T) {
-	if os.Getenv("MULTIAGENT_LIVE_DB") == "" {
-		t.Skip("set MULTIAGENT_LIVE_DB=1 to run against the live database")
+	if os.Getenv("COLLEGENT_LIVE_DB") == "" {
+		t.Skip("set COLLEGENT_LIVE_DB=1 to run against the live database")
 	}
 	ctx := context.Background()
 	st, err := Open(ctx, os.Getenv("DATABASE_URL"))
@@ -144,11 +144,11 @@ func TestTagMissionSummaryLive(t *testing.T) {
 }
 
 // LoadLessonSource on a real finished mission (read-only): set
-// MULTIAGENT_LESSON_MISSION to a mission id to see what the model would get.
+// COLLEGENT_LESSON_MISSION to a mission id to see what the model would get.
 func TestLoadLessonSourceLive(t *testing.T) {
-	id := os.Getenv("MULTIAGENT_LESSON_MISSION")
-	if os.Getenv("MULTIAGENT_LIVE_DB") == "" || id == "" {
-		t.Skip("set MULTIAGENT_LIVE_DB=1 and MULTIAGENT_LESSON_MISSION")
+	id := os.Getenv("COLLEGENT_LESSON_MISSION")
+	if os.Getenv("COLLEGENT_LIVE_DB") == "" || id == "" {
+		t.Skip("set COLLEGENT_LIVE_DB=1 and COLLEGENT_LESSON_MISSION")
 	}
 	ctx := context.Background()
 	st, err := Open(ctx, os.Getenv("DATABASE_URL"))

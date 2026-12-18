@@ -13,8 +13,8 @@ import (
 	"syscall"
 	"time"
 
-	"multiagent/internal/fetcher"
-	"multiagent/internal/health"
+	"github.com/minbx/collegent/internal/fetcher"
+	"github.com/minbx/collegent/internal/health"
 )
 
 func main() {

@@ -14,7 +14,9 @@ import (
 // agent may have a reason), but says so to the agent and in the receipt.
 
 var (
-	runDirRef  = regexp.MustCompile(`runs/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`)
+	runDirRef = regexp.MustCompile(`runs/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`)
+	// Remote computers keep runs under their base directory: collegent by
+	// default, multiagent on those added before the rename.
 	runsListed = regexp.MustCompile(`runs/?(?:$|[\s"';|&)*])`)
 )
 
@@ -26,7 +28,7 @@ func otherRunDirs(runID, text string) bool {
 			return true
 		}
 	}
-	return runsListed.MatchString(text) && strings.Contains(text, "multiagent/runs")
+	return runsListed.MatchString(text) && (strings.Contains(text, "collegent/runs") || strings.Contains(text, "multiagent/runs"))
 }
 
 const otherRunWarning = "这条操作访问了其他任务的目录。那是别的任务的私有工作区：内容没有核对过，可能是半成品，也不是这次任务交给你的材料。" +

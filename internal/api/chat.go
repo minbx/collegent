@@ -8,11 +8,11 @@ import (
 	"strconv"
 	"strings"
 
-	"multiagent/internal/auth"
-	"multiagent/internal/config"
-	"multiagent/internal/core"
-	"multiagent/internal/orchestrator"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/orchestrator"
+	"github.com/minbx/collegent/internal/store"
 )
 
 // conversation loads a conversation the user may access (owner or admin).

@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"multiagent/internal/auth"
-	"multiagent/internal/runlimits"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/runlimits"
 )
 
 func toRunLimits(l runlimits.Limits) RunLimits {

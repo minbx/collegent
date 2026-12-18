@@ -8,8 +8,8 @@ package dossier
 import (
 	"sort"
 
-	"multiagent/internal/core"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/store"
 )
 
 // prior: a model's score starts as this many scores of 50 (the middle), so

@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/store/dbgen"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/store/dbgen"
 )
 
 // CostCall is one model call with what it is attributed to.

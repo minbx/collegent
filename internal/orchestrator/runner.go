@@ -13,15 +13,15 @@ import (
 	"sync"
 	"time"
 
-	"multiagent/internal/config"
-	"multiagent/internal/core"
-	"multiagent/internal/eventbus"
-	"multiagent/internal/prompts"
-	"multiagent/internal/provider"
-	"multiagent/internal/sandbox"
-	"multiagent/internal/store"
-	"multiagent/internal/toolcfg"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/prompts"
+	"github.com/minbx/collegent/internal/provider"
+	"github.com/minbx/collegent/internal/sandbox"
+	"github.com/minbx/collegent/internal/store"
+	"github.com/minbx/collegent/internal/toolcfg"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // Store is the persistence the runner needs.

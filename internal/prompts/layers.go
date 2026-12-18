@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // Prompts come in three layers: the admin's defaults (Manager, for every

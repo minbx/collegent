@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"multiagent/internal/config"
+	"github.com/minbx/collegent/internal/config"
 )
 
 // Trimmed from OpenCode Go's /models response.

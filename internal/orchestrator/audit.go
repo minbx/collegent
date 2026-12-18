@@ -12,10 +12,10 @@ import (
 	"sync"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/prompts"
-	"multiagent/internal/store"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/prompts"
+	"github.com/minbx/collegent/internal/store"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // The auditor reviews a finished run: an independent model with read-only

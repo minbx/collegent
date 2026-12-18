@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 func TestCommandDidNotWrite(t *testing.T) {

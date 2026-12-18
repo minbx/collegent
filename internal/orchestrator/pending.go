@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/store"
 )
 
 // An agent's context is saved after each round: its model reply plus the

@@ -12,8 +12,8 @@ import (
 // project-A entry until an admin shares it; then it finds and may read it.
 // Team-scope entries cannot be shared.
 func TestKBShareAcrossProjectsLive(t *testing.T) {
-	if os.Getenv("MULTIAGENT_LIVE_DB") == "" {
-		t.Skip("set MULTIAGENT_LIVE_DB=1 to run against the live database")
+	if os.Getenv("COLLEGENT_LIVE_DB") == "" {
+		t.Skip("set COLLEGENT_LIVE_DB=1 to run against the live database")
 	}
 	ctx := context.Background()
 	st, err := Open(ctx, os.Getenv("DATABASE_URL"))

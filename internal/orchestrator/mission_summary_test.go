@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/store"
 )
 
 // summaryFakeStore is a Store whose knowledge-base ability is exactly the

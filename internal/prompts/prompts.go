@@ -13,8 +13,8 @@ import (
 	"strings"
 	"sync"
 
-	"multiagent/internal/core"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/store"
 )
 
 type Role string

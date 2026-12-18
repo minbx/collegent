@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"multiagent/internal/toolcfg"
+	"github.com/minbx/collegent/internal/toolcfg"
 )
 
 // reapRun ends what a finished run left running on the computers its agents

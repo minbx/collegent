@@ -40,10 +40,10 @@ import (
 	"strings"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/kb"
-	"multiagent/internal/provider"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/kb"
+	"github.com/minbx/collegent/internal/provider"
+	"github.com/minbx/collegent/internal/store"
 )
 
 const (

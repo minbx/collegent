@@ -14,8 +14,8 @@ import (
 	"strconv"
 	"strings"
 
-	"multiagent/internal/store"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/store"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // skillRunStore is the store slice a run needs for skills.

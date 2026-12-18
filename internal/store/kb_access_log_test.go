@@ -10,8 +10,8 @@ import (
 // at the end): an agent's search with its hits, a read from another project
 // and a denied read are written, and the per-entry counts add them up.
 func TestKBAccessLogLive(t *testing.T) {
-	if os.Getenv("MULTIAGENT_LIVE_DB") == "" {
-		t.Skip("set MULTIAGENT_LIVE_DB=1 to run against the live database")
+	if os.Getenv("COLLEGENT_LIVE_DB") == "" {
+		t.Skip("set COLLEGENT_LIVE_DB=1 to run against the live database")
 	}
 	ctx := context.Background()
 	st, err := Open(ctx, os.Getenv("DATABASE_URL"))

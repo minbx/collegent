@@ -12,11 +12,11 @@ import (
 	"regexp"
 	"strings"
 
-	"multiagent/internal/core"
-	"multiagent/internal/remote"
-	"multiagent/internal/sandbox"
-	"multiagent/internal/toolcfg"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/remote"
+	"github.com/minbx/collegent/internal/sandbox"
+	"github.com/minbx/collegent/internal/toolcfg"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // RemoteService is what the orchestrator needs from the remote computers.

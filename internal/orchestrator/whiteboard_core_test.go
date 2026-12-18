@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"multiagent/internal/core"
-	"multiagent/internal/eventbus"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/eventbus"
 )
 
 func whiteboardRun(t *testing.T, fields []string) (*teamRun, *memStore) {

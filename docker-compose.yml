@@ -80,7 +80,7 @@ services:
         GOPROXY: ${GOPROXY:-https://proxy.golang.org,direct}
     user: "0:0"
     environment:
-      SANDBOX_IMAGE: multiagent-sandbox-runtime:1
+      SANDBOX_IMAGE: collegent-sandbox-runtime:1
       SANDBOX_MODE: ${SANDBOX_MODE:-auto}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
@@ -101,7 +101,7 @@ services:
       dockerfile: docker/sandbox-runtime.Dockerfile
       args:
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
-    image: multiagent-sandbox-runtime:1
+    image: collegent-sandbox-runtime:1
     entrypoint: ["true"]
     restart: "no"
 

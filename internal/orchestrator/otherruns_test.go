@@ -12,11 +12,12 @@ func TestOtherRunDirectories(t *testing.T) {
 		want bool
 	}{
 		// what member-1 ran in 01a1d35e
-		{"cd ~/multiagent/runs/01a1d332-bec9-79cb-ab09-892aa33ea531/member-3; ls -la src", true},
-		{"cd ~/multiagent/runs/" + me + "/member-1; ls -la", false},
-		{"/home/u/multiagent/runs/01a1d332-bec9-79cb-ab09-892aa33ea531/nas/tests/logs/a.log", true},
+		{"cd ~/collegent/runs/01a1d332-bec9-79cb-ab09-892aa33ea531/member-3; ls -la src", true},
+		{"cd ~/collegent/runs/" + me + "/member-1; ls -la", false},
+		{"/home/u/collegent/runs/01a1d332-bec9-79cb-ab09-892aa33ea531/nas/tests/logs/a.log", true},
+		{"ls ~/collegent/runs/", true},
 		{"ls ~/multiagent/runs/", true},
-		{"find ~/multiagent/runs -name foundry.toml", true},
+		{"find ~/collegent/runs -name foundry.toml", true},
 		{"cd $NAS && forge test", false},
 		{"cat test/runs/fixture.json", false},
 	}
@@ -29,7 +30,7 @@ func TestOtherRunDirectories(t *testing.T) {
 
 func TestReceiptNamesVisitsToOtherRuns(t *testing.T) {
 	tr := &trail{}
-	c := commandRecord("m1", 21, call("remote_run", map[string]string{"command": "cp -r ~/multiagent/runs/01a1d332-bec9-79cb-ab09-892aa33ea531/member-3/src ."}), `{"exit_code":0}`, false)
+	c := commandRecord("m1", 21, call("remote_run", map[string]string{"command": "cp -r ~/collegent/runs/01a1d332-bec9-79cb-ab09-892aa33ea531/member-3/src ."}), `{"exit_code":0}`, false)
 	c.OtherRun = otherRunDirs("run-now", c.Command)
 	tr.record(call("remote_run", nil), false, &c)
 	if got := tr.receipt(); !strings.Contains(got, "访问了其他任务的目录 1 次（c21）") {

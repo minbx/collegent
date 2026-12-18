@@ -1,15 +1,15 @@
 package orchestrator
 
 import (
-	"multiagent/internal/config"
+	"github.com/minbx/collegent/internal/config"
 	"testing"
 
-	"multiagent/internal/core"
-	"multiagent/internal/eventbus"
-	"multiagent/internal/sandbox"
-	"multiagent/internal/store"
-	"multiagent/internal/toolcfg"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/sandbox"
+	"github.com/minbx/collegent/internal/store"
+	"github.com/minbx/collegent/internal/toolcfg"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // The catalog must name every tool an agent can be given, and nothing else.

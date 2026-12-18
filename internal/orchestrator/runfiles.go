@@ -10,9 +10,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"multiagent/internal/core"
-	"multiagent/internal/sandbox"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/sandbox"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // Files a run produced: the team's NAS and each agent's computer. The

@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"strings"
 
-	"multiagent/internal/auth"
-	"multiagent/internal/orchestrator"
-	"multiagent/internal/plugins"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/orchestrator"
+	"github.com/minbx/collegent/internal/plugins"
 )
 
 func (s *Server) pluginErr(w http.ResponseWriter, err error) {

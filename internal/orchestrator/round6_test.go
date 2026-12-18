@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"multiagent/internal/config"
-	"multiagent/internal/core"
-	"multiagent/internal/eventbus"
-	"multiagent/internal/toolcfg"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/toolcfg"
 )
 
 // Run 01a250a5…ad4e: the leader, at 300 thousand tokens and not knowing the

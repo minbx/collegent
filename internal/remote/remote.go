@@ -24,9 +24,9 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"multiagent/internal/core"
-	"multiagent/internal/secret"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/secret"
+	"github.com/minbx/collegent/internal/store"
 )
 
 var (
@@ -142,7 +142,7 @@ func validate(c *core.RemoteComputer) error {
 	c.ID, c.Name, c.Host, c.User = strings.TrimSpace(c.ID), strings.TrimSpace(c.Name), strings.TrimSpace(c.Host), strings.TrimSpace(c.User)
 	c.BaseDir, c.Description = strings.TrimSpace(c.BaseDir), strings.TrimSpace(c.Description)
 	if c.BaseDir == "" {
-		c.BaseDir = "multiagent"
+		c.BaseDir = "collegent"
 	}
 	if c.Port == 0 {
 		c.Port = 22
@@ -207,7 +207,7 @@ func (m *Manager) Save(ctx context.Context, in core.RemoteComputer, create bool)
 		if err != nil {
 			return in, err
 		}
-		block, err := ssh.MarshalPrivateKey(priv, "multiagent "+in.ID)
+		block, err := ssh.MarshalPrivateKey(priv, "collegent "+in.ID)
 		if err != nil {
 			return in, err
 		}
@@ -219,7 +219,7 @@ func (m *Manager) Save(ctx context.Context, in core.RemoteComputer, create bool)
 		if err != nil {
 			return in, err
 		}
-		in.PublicKey = strings.TrimSpace(string(ssh.MarshalAuthorizedKey(sshPub))) + " multiagent-" + in.ID
+		in.PublicKey = strings.TrimSpace(string(ssh.MarshalAuthorizedKey(sshPub))) + " collegent-" + in.ID
 		in.HostFingerprint, in.HostKeyType, in.PendingFingerprint, in.PendingKeyType = "", "", "", ""
 		rec = stored{RemoteComputer: in, KeyEnc: enc}
 		next = append(next, rec)

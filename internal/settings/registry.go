@@ -15,9 +15,9 @@ import (
 	"strings"
 	"sync"
 
-	"multiagent/internal/config"
-	"multiagent/internal/secret"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/secret"
+	"github.com/minbx/collegent/internal/store"
 )
 
 var (

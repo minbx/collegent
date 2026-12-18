@@ -6,10 +6,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"multiagent/internal/auth"
-	"multiagent/internal/core"
-	"multiagent/internal/dossier"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/dossier"
+	"github.com/minbx/collegent/internal/store"
 )
 
 // The model dossier: people score each model in each seat of a finished

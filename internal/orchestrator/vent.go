@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // The vent (树洞): a note no teammate or leader ever sees. It is only a

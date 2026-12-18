@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // Breakthroughs: when members attack one goal from several angles, one

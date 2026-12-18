@@ -11,18 +11,18 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"multiagent/internal/core"
-	"multiagent/internal/eventbus"
-	"multiagent/internal/store"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/store"
+	"github.com/minbx/collegent/internal/tools"
 )
 
-// Run against a disposable database: MULTIAGENT_LIVE_DB=1 and DATABASE_URL.
+// Run against a disposable database: COLLEGENT_LIVE_DB=1 and DATABASE_URL.
 // Only the Commander gets global KB search; run agents retain the existing
 // project, team, personal and sharing rules. No model or sandbox is called.
 func TestKBCommanderGlobalSearchLive(t *testing.T) {
-	if os.Getenv("MULTIAGENT_LIVE_DB") == "" {
-		t.Skip("set MULTIAGENT_LIVE_DB=1 and DATABASE_URL for a disposable database")
+	if os.Getenv("COLLEGENT_LIVE_DB") == "" {
+		t.Skip("set COLLEGENT_LIVE_DB=1 and DATABASE_URL for a disposable database")
 	}
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {

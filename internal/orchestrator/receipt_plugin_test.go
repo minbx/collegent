@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // Run 01a250a5…ad4e: what a flag submission returned was not in the receipt,

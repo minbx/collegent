@@ -47,8 +47,8 @@ func TestStartupNoticeScan(t *testing.T) {
 
 func liveConn(t *testing.T) *pgx.Conn {
 	t.Helper()
-	if os.Getenv("MULTIAGENT_LIVE_DB") == "" {
-		t.Skip("set MULTIAGENT_LIVE_DB=1 to run against the live database")
+	if os.Getenv("COLLEGENT_LIVE_DB") == "" {
+		t.Skip("set COLLEGENT_LIVE_DB=1 to run against the live database")
 	}
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {

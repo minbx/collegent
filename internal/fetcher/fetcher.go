@@ -47,7 +47,7 @@ type Response struct {
 const (
 	maxBodyBytes = 5 << 20
 	maxRedirects = 5
-	userAgent    = "Mozilla/5.0 (compatible; multiagent-fetcher/0.1)"
+	userAgent    = "Mozilla/5.0 (compatible; collegent-fetcher/0.1)"
 )
 
 var ErrBlockedAddress = errors.New("destination address is not allowed (private or non-public network)")

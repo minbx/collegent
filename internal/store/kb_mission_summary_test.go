@@ -3,7 +3,7 @@ package store
 // Live check for the mission-end project summary: the real upsert runs inside a
 // transaction that is always rolled back, so the database is left untouched.
 //
-//	MULTIAGENT_LIVE_DB=1 DATABASE_URL=postgres://app:app@127.0.0.1:5433/multiagent?sslmode=disable go test ./internal/store -run TestMissionSummary -v
+//	COLLEGENT_LIVE_DB=1 DATABASE_URL=postgres://app:app@127.0.0.1:5433/multiagent?sslmode=disable go test ./internal/store -run TestMissionSummary -v
 
 import (
 	"context"
@@ -13,8 +13,8 @@ import (
 )
 
 func TestMissionSummaryUpsertIsIdempotentLive(t *testing.T) {
-	if os.Getenv("MULTIAGENT_LIVE_DB") != "1" {
-		t.Skip("MULTIAGENT_LIVE_DB=1 not set; this test talks to a real database")
+	if os.Getenv("COLLEGENT_LIVE_DB") != "1" {
+		t.Skip("COLLEGENT_LIVE_DB=1 not set; this test talks to a real database")
 	}
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {

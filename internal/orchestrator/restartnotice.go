@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // PostNotice posts a platform notice into a conversation's chat log without

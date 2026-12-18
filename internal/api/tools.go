@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"multiagent/internal/auth"
-	"multiagent/internal/core"
-	"multiagent/internal/orchestrator"
-	"multiagent/internal/toolcfg"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/orchestrator"
+	"github.com/minbx/collegent/internal/toolcfg"
 )
 
 func (s *Server) toolsOverview(ctx context.Context) ToolsOverview {

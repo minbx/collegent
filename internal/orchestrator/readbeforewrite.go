@@ -29,9 +29,9 @@ import (
 	"sync"
 	"time"
 
-	"multiagent/internal/remote"
-	"multiagent/internal/sandbox"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/remote"
+	"github.com/minbx/collegent/internal/sandbox"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 const (

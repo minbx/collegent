@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 func TestResumeCarriesOnARun(t *testing.T) {

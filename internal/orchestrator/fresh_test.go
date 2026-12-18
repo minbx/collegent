@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"multiagent/internal/config"
-	"multiagent/internal/eventbus"
-	"multiagent/internal/provider"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/provider"
 )
 
 // Members that carried one conversation across a whole category of

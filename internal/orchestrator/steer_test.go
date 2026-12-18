@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"multiagent/internal/eventbus"
+	"github.com/minbx/collegent/internal/eventbus"
 )
 
 // TestSteerRunUnknownRunIsOver keeps the old wording for a run that is gone.

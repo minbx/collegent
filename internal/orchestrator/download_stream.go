@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"multiagent/internal/remote"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/remote"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // Downloads that go straight to an agent's computer (the host in native

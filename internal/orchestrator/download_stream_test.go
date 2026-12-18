@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"multiagent/internal/core"
-	"multiagent/internal/remote"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/remote"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // recSources keeps the last source recorded.

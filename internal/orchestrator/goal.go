@@ -34,7 +34,7 @@ import (
 	"strings"
 	"time"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 const (

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 func TestActiveSpan(t *testing.T) {

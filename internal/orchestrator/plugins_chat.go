@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"multiagent/internal/core"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // ---- Commander: plugins ----

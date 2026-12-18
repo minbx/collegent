@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // called builds a tool.called event; resulted builds the matching result.

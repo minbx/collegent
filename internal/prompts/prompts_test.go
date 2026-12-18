@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 	"strings"
 	"testing"
 
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/store"
 )
 
 type memStore map[string][]byte

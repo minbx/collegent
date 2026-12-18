@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // The whiteboard as a general tool (design: 白板改造：从调研专用到通用).

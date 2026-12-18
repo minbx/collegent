@@ -28,8 +28,8 @@ import (
 	"strings"
 	"time"
 
-	"multiagent/internal/auth"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/store"
 )
 
 const (

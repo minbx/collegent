@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/tools"
-	"multiagent/internal/vault"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/tools"
+	"github.com/minbx/collegent/internal/vault"
 )
 
 // VaultService is the team wallets (internal/vault).

@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"multiagent/internal/core"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // A leader can stop and ask the Commander that dispatched its mission —

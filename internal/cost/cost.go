@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"multiagent/internal/config"
-	"multiagent/internal/core"
-	"multiagent/internal/provider"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/provider"
+	"github.com/minbx/collegent/internal/store"
 )
 
 // Line is the cost of one slice of the calls.

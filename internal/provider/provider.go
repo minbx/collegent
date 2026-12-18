@@ -11,8 +11,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"multiagent/internal/config"
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // ToolSpec describes a tool offered to the model.
@@ -85,7 +85,7 @@ type SessionConfig struct {
 
 // UserAgent identifies the platform to providers (some ask clients not to
 // use a generic SDK user agent).
-const UserAgent = "multiagent/0.3"
+const UserAgent = "collegent/0.3"
 
 // New builds a session for model on endpoint, honouring per-model protocol
 // and base URL overrides.

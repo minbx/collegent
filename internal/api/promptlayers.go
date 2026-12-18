@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"strings"
 
-	"multiagent/internal/auth"
-	"multiagent/internal/core"
-	"multiagent/internal/prompts"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/prompts"
+	"github.com/minbx/collegent/internal/store"
 )
 
 // recordDuties keeps the history of members' duties changed in the web UI.

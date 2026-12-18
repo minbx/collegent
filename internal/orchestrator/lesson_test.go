@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"multiagent/internal/config"
-	"multiagent/internal/core"
-	"multiagent/internal/eventbus"
-	"multiagent/internal/provider"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/provider"
+	"github.com/minbx/collegent/internal/store"
 )
 
 // lessonFake is the lesson hook's slice of the store, in memory.

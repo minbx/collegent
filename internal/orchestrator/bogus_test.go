@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"multiagent/internal/config"
-	"multiagent/internal/core"
-	"multiagent/internal/eventbus"
-	"multiagent/internal/provider"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/provider"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // echoSession is a model that calls the last tool result as a tool, as

@@ -1,6 +1,6 @@
 package orchestrator
 
-import "multiagent/internal/store"
+import "github.com/minbx/collegent/internal/store"
 
 // The Runner and the managers look these up on their store at run time and
 // leave the feature out when it is missing, which suits test stores. The real

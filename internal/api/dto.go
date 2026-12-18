@@ -1,8 +1,8 @@
 package api
 
 import (
-	"multiagent/internal/auth"
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // ---- auth & users ----

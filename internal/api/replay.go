@@ -6,8 +6,8 @@ import (
 	"sort"
 	"unicode/utf8"
 
-	"multiagent/internal/auth"
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // maxReplayRuns caps how many runs one replay loads (the most recent ones).

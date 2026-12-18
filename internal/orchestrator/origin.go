@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // Where the files of a team's shared directory came from. A test log, a

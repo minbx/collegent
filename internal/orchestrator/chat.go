@@ -12,13 +12,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"multiagent/internal/config"
-	"multiagent/internal/core"
-	"multiagent/internal/prompts"
-	"multiagent/internal/provider"
-	"multiagent/internal/skillpkg"
-	"multiagent/internal/store"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/prompts"
+	"github.com/minbx/collegent/internal/provider"
+	"github.com/minbx/collegent/internal/skillpkg"
+	"github.com/minbx/collegent/internal/store"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // ChatStore is the persistence the chat manager needs.

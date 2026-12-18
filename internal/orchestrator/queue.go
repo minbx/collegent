@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // unfinishedWork stops the first final report sent while members still have

@@ -4,10 +4,10 @@ import (
 	"context"
 	"testing"
 
-	"multiagent/internal/core"
-	"multiagent/internal/eventbus"
-	"multiagent/internal/remote"
-	"multiagent/internal/sandbox"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/remote"
+	"github.com/minbx/collegent/internal/sandbox"
 )
 
 // ExecIn records the directories and command of a native-mode command.

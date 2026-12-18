@@ -9,7 +9,7 @@ package eventbus
 import (
 	"sync"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 const subscriberBuffer = 1024

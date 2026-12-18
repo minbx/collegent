@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"multiagent/internal/auth"
-	"multiagent/internal/core"
-	"multiagent/internal/vault"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/vault"
 )
 
 func (s *Server) vaultErr(w http.ResponseWriter, err error) {

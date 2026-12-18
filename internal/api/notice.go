@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 
-	"multiagent/internal/auth"
+	"github.com/minbx/collegent/internal/auth"
 )
 
 const startupNoticeLimit = 20

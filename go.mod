@@ -1,4 +1,4 @@
-module multiagent
+module github.com/minbx/collegent
 
 go 1.26.10
 

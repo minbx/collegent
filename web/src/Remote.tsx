@@ -11,7 +11,7 @@ function blank(): core.RemoteComputer {
     host: "",
     port: 22,
     user: "",
-    base_dir: "multiagent",
+    base_dir: "collegent",
     description: "",
     timeout_sec: 300,
     max_sessions: 4,

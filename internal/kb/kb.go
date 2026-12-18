@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // Hit is a matching entry with its score (0-1, higher is better).

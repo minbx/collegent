@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"multiagent/internal/core"
-	"multiagent/internal/sandbox"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/sandbox"
 )
 
 func TestTeamChangesSaySeatBySeat(t *testing.T) {

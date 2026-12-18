@@ -17,14 +17,14 @@ import (
 	"strings"
 	"time"
 
-	"multiagent/internal/auth"
-	"multiagent/internal/config"
-	"multiagent/internal/core"
-	"multiagent/internal/orchestrator"
-	"multiagent/internal/prompts"
-	"multiagent/internal/provider"
-	"multiagent/internal/settings"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/orchestrator"
+	"github.com/minbx/collegent/internal/prompts"
+	"github.com/minbx/collegent/internal/provider"
+	"github.com/minbx/collegent/internal/settings"
+	"github.com/minbx/collegent/internal/store"
 )
 
 // listEndpoints is the run-form view: which endpoints are usable and their

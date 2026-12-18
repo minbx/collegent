@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"multiagent/internal/core"
-	"multiagent/internal/dossier"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/dossier"
+	"github.com/minbx/collegent/internal/store"
 )
 
 func ev(id int64, agent string, typ core.EventType, p any) core.Event {

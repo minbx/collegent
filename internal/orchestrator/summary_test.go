@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // Run 01a1d374: a member reported a blocker, but the Commander, waiting

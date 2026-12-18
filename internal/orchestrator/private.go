@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // Private briefs: material the user gives to one member alone. A team's

@@ -8,10 +8,10 @@ import (
 )
 
 // Deleting a project with and without its data, and what refuses it. Needs a
-// database (MULTIAGENT_LIVE_DB=1, DATABASE_URL); it makes its own projects.
+// database (COLLEGENT_LIVE_DB=1, DATABASE_URL); it makes its own projects.
 func TestDeleteProject(t *testing.T) {
-	if os.Getenv("MULTIAGENT_LIVE_DB") != "1" {
-		t.Skip("set MULTIAGENT_LIVE_DB=1 to run against a database")
+	if os.Getenv("COLLEGENT_LIVE_DB") != "1" {
+		t.Skip("set COLLEGENT_LIVE_DB=1 to run against a database")
 	}
 	ctx := context.Background()
 	st, err := Open(ctx, os.Getenv("DATABASE_URL"))

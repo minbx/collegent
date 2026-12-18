@@ -17,9 +17,9 @@ import (
 	"fmt"
 	"strings"
 
-	"multiagent/internal/skillpkg"
-	"multiagent/internal/store"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/skillpkg"
+	"github.com/minbx/collegent/internal/store"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // commanderSkillStore is the store slice the Commander's skill tools need.

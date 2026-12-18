@@ -31,7 +31,7 @@
 		root * /data/caddy/pki/authorities/local
 		rewrite * /root.crt
 		header Content-Type application/x-x509-ca-cert
-		header Content-Disposition "attachment; filename=multiagent-ca.crt"
+		header Content-Disposition "attachment; filename=collegent-ca.crt"
 		file_server
 	}
 

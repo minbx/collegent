@@ -14,10 +14,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"multiagent/internal/auth"
-	"multiagent/internal/core"
-	"multiagent/internal/sandbox"
-	"multiagent/internal/store"
+	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/sandbox"
+	"github.com/minbx/collegent/internal/store"
 )
 
 const (

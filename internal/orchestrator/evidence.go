@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode"
 
-	"multiagent/internal/core"
+	"github.com/minbx/collegent/internal/core"
 )
 
 // What counts as milestone evidence: a note about the milestone that rests on

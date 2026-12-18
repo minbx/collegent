@@ -1,12 +1,12 @@
 packages:
-  - path: multiagent/internal/core
+  - path: github.com/minbx/collegent/internal/core
     output_path: web/src/gen/core.ts
     type_mappings:
       time.Time: "string /* RFC3339 */"
       json.RawMessage: "unknown"
-  - path: multiagent/internal/auth
+  - path: github.com/minbx/collegent/internal/auth
     output_path: web/src/gen/auth.ts
-  - path: multiagent/internal/api
+  - path: github.com/minbx/collegent/internal/api
     output_path: web/src/gen/api.ts
     include_files: [dto.go]
     type_mappings:
@@ -42,7 +42,7 @@ packages:
     frontmatter: |
       import type * as auth from "./auth";
       import type * as core from "./core";
-  - path: multiagent/internal/cost
+  - path: github.com/minbx/collegent/internal/cost
     output_path: web/src/gen/cost.ts
     type_mappings:
       time.Time: "string /* RFC3339 */"

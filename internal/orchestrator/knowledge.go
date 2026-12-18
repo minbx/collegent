@@ -13,10 +13,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"multiagent/internal/core"
-	"multiagent/internal/kb"
-	"multiagent/internal/store"
-	"multiagent/internal/tools"
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/kb"
+	"github.com/minbx/collegent/internal/store"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // kbStore is the slice of the store the knowledge-base tools need. It is
