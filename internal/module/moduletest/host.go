@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/minbx/collegent/internal/config"
+	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/module"
 )
 
@@ -12,6 +13,12 @@ import (
 type Host struct {
 	Kinds map[string]module.ToolKind
 	Eps   []config.Endpoint
+	// Reply is every model's answer (AskErr its error); Asked what it was asked.
+	Reply  string
+	AskErr error
+	Asked  []module.Ask
+	// Events are what was emitted.
+	Events []core.Event
 }
 
 func (h *Host) Traits() module.Traits { return Traits(h.Kinds) }
@@ -28,6 +35,19 @@ func (h *Host) Endpoint(id string) (config.Endpoint, bool) {
 func (h *Host) Endpoints() []config.Endpoint { return h.Eps }
 
 func (h *Host) Background(fn func(ctx context.Context)) { fn(context.Background()) }
+
+func (h *Host) Ask(_ context.Context, a module.Ask) (module.Answer, error) {
+	h.Asked = append(h.Asked, a)
+	if h.AskErr != nil {
+		return module.Answer{}, h.AskErr
+	}
+	return module.Answer{Text: h.Reply, Usage: core.Usage{InputTokens: 10, OutputTokens: 5}, CostUSD: 0.01}, nil
+}
+
+func (h *Host) Emit(_ context.Context, ev core.Event) error {
+	h.Events = append(h.Events, ev)
+	return nil
+}
 
 // Traits gives each tool its kind; none is read-only or risky.
 type Traits map[string]module.ToolKind

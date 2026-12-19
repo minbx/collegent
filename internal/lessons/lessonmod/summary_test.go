@@ -1,4 +1,4 @@
-package orchestrator
+package lessonmod
 
 import (
 	"context"
@@ -11,13 +11,14 @@ import (
 	"time"
 
 	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/module/moduletest"
 	"github.com/minbx/collegent/internal/store"
 )
 
 // summaryFakeStore is a Store whose knowledge-base ability is exactly the
-// mission-end upsert; the hook must also survive a store that lacks it.
+// mission-end upsert.
 type summaryFakeStore struct {
-	*memStore
+	Store
 	src       store.MissionSummarySource
 	runs      []store.MissionSummaryRun
 	loadErr   error
@@ -27,7 +28,7 @@ type summaryFakeStore struct {
 }
 
 func newSummaryFakeStore() *summaryFakeStore {
-	return &summaryFakeStore{memStore: newMemStore(), rows: map[string]store.KBRecord{}}
+	return &summaryFakeStore{rows: map[string]store.KBRecord{}}
 }
 
 func (f *summaryFakeStore) LoadMissionSummarySource(_ context.Context, _ string) (store.MissionSummarySource, []store.MissionSummaryRun, error) {
@@ -57,8 +58,15 @@ func (f *summaryFakeStore) UpsertMissionSummary(_ context.Context, in store.Miss
 	return rec, true, nil
 }
 
-func newSummaryRunner(f *summaryFakeStore) *Runner {
-	return &Runner{store: f, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+// LoadLessonSource: the lesson the summary starts finds nothing to work on.
+func (f *summaryFakeStore) LoadLessonSource(context.Context, string) (store.LessonSource, error) {
+	return store.LessonSource{}, store.ErrNotFound
+}
+
+func newSummaryRunner(f *summaryFakeStore) *Module {
+	m := New(f, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	m.Bind(&moduletest.Host{})
+	return m
 }
 
 func mustReport(t *testing.T, rep core.TeamReport) []byte {
@@ -82,7 +90,7 @@ func TestMissionEndSummaryIsIdempotentAndUpdates(t *testing.T) {
 		{RunID: "run-2", TeamName: "乙队", Status: "succeeded", FinalText: "没有结构化报告，但结论是 C 更省成本"},
 	}
 	r := newSummaryRunner(f)
-	r.writeMissionEndSummary(context.Background(), "mission-1")
+	r.MissionEnded(context.Background(), "mission-1")
 
 	if len(f.rows) != 1 {
 		t.Fatalf("first trigger wrote %d rows, want 1", len(f.rows))
@@ -102,7 +110,7 @@ func TestMissionEndSummaryIsIdempotentAndUpdates(t *testing.T) {
 
 	// The same mission fires again with a corrected report: one row, new body.
 	f.runs[0].Report = mustReport(t, core.TeamReport{Summary: "复核后：A 只领先 10%"})
-	r.writeMissionEndSummary(context.Background(), "mission-1")
+	r.MissionEnded(context.Background(), "mission-1")
 	if len(f.rows) != 1 {
 		t.Fatalf("second trigger left %d rows, want 1", len(f.rows))
 	}
@@ -120,7 +128,7 @@ func TestMissionEndSummaryWithoutReportDoesNotPanic(t *testing.T) {
 	f.src = store.MissionSummarySource{MissionID: "mission-2", ProjectID: "project-2", Title: "一次没有报告的任务"}
 	f.runs = []store.MissionSummaryRun{{RunID: "run-9", TeamName: "丙队", Status: "failed", Error: "timeout"}}
 	r := newSummaryRunner(f)
-	r.writeMissionEndSummary(context.Background(), "mission-2")
+	r.MissionEnded(context.Background(), "mission-2")
 	if len(f.rows) != 1 {
 		t.Fatalf("rows = %d, want 1", len(f.rows))
 	}
@@ -133,7 +141,7 @@ func TestMissionEndSummaryWithoutReportDoesNotPanic(t *testing.T) {
 	empty := newSummaryFakeStore()
 	empty.src = store.MissionSummarySource{MissionID: "mission-3", ProjectID: "project-3", Title: "空任务"}
 	re := newSummaryRunner(empty)
-	re.writeMissionEndSummary(context.Background(), "mission-3")
+	re.MissionEnded(context.Background(), "mission-3")
 	if len(empty.rows) != 0 {
 		t.Fatalf("empty mission wrote %d rows, want 0", len(empty.rows))
 	}
@@ -143,13 +151,13 @@ func TestMissionEndSummaryFailuresAreSwallowed(t *testing.T) {
 	f := newSummaryFakeStore()
 	f.loadErr = errors.New("database down")
 	r := newSummaryRunner(f)
-	r.writeMissionEndSummary(context.Background(), "mission-4") // must not panic, must not block
+	r.MissionEnded(context.Background(), "mission-4") // must not panic, must not block
 
 	f2 := newSummaryFakeStore()
 	f2.src = store.MissionSummarySource{MissionID: "mission-5", ProjectID: "project-5", Title: "写失败"}
 	f2.runs = []store.MissionSummaryRun{{RunID: "run-5", Status: "succeeded", FinalText: "结论 X"}}
 	f2.upsertErr = errors.New("unique violation")
-	newSummaryRunner(f2).writeMissionEndSummary(context.Background(), "mission-5")
+	newSummaryRunner(f2).MissionEnded(context.Background(), "mission-5")
 
 	if len(f.upserts) != 0 || len(f2.upserts) != 0 {
 		t.Fatalf("failed writes must not be recorded: %d / %d", len(f.upserts), len(f2.upserts))
@@ -175,7 +183,7 @@ func TestMissionEndSummaryRecordsCommanderInterventions(t *testing.T) {
 	f.runs = []store.MissionSummaryRun{{RunID: "run-6", TeamName: "甲队", Status: "succeeded",
 		Report: mustReport(t, core.TeamReport{Summary: "结论 Y"})}}
 	r := newSummaryRunner(f)
-	r.writeMissionEndSummary(context.Background(), "mission-6")
+	r.MissionEnded(context.Background(), "mission-6")
 	if len(f.rows) != 1 {
 		t.Fatalf("rows = %d, want 1", len(f.rows))
 	}
@@ -201,7 +209,7 @@ func TestMissionEndSummaryRecordsCommanderInterventions(t *testing.T) {
 	}
 
 	// Firing again updates the same row: idempotency is not broken.
-	r.writeMissionEndSummary(context.Background(), "mission-6")
+	r.MissionEnded(context.Background(), "mission-6")
 	if len(f.rows) != 1 {
 		t.Fatalf("second trigger left %d rows, want 1", len(f.rows))
 	}
@@ -213,7 +221,7 @@ func TestMissionEndSummaryRecordsCommanderInterventions(t *testing.T) {
 	g := newSummaryFakeStore()
 	g.src = store.MissionSummarySource{MissionID: "mission-7", ProjectID: "project-7", Title: "没被改过方向的任务"}
 	g.runs = []store.MissionSummaryRun{{RunID: "run-7", Status: "succeeded", FinalText: "结论 Z"}}
-	newSummaryRunner(g).writeMissionEndSummary(context.Background(), "mission-7")
+	newSummaryRunner(g).MissionEnded(context.Background(), "mission-7")
 	if len(g.rows) != 1 {
 		t.Fatalf("rows = %d, want 1", len(g.rows))
 	}

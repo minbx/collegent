@@ -76,7 +76,7 @@ func (m *Module) commanderTools(s module.Seat) []tools.Tool {
 				}
 				out := []view{}
 				for _, k := range ks {
-					v := view{Name: k.Name, Title: k.Title, Description: clipRunes(k.Description, 300), Origin: k.Origin, Source: k.Source, Status: k.Status, Reads: k.Reads}
+					v := view{Name: k.Name, Title: k.Title, Description: tools.ClipRunes(k.Description, 300), Origin: k.Origin, Source: k.Source, Status: k.Status, Reads: k.Reads}
 					for _, p := range k.Projects {
 						v.EnabledHere = v.EnabledHere || p == project
 					}
@@ -175,11 +175,4 @@ func (m *Module) commanderTools(s module.Seat) []tools.Tool {
 				return "Stopped: runs that start from now on no longer get " + k.Name + ".", nil
 			}),
 	}
-}
-
-func clipRunes(s string, n int) string {
-	if r := []rune(s); len(r) > n {
-		return string(r[:n])
-	}
-	return s
 }

@@ -10,7 +10,7 @@ import (
 )
 
 // Routes are the Skill page's (知识库 › Skill), but for drafting from
-// lessons (api/skills.go).
+// lessons (the lessons module, internal/lessons/lessonmod).
 func (m *Module) Routes(mux *http.ServeMux, h module.HTTP) {
 	m.h = h
 	mux.HandleFunc("GET /api/skills", h.Viewer(m.listSkills))

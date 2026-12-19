@@ -1,4 +1,4 @@
-package orchestrator
+package lessonmod
 
 // Lessons: when a mission ends, a model reads what the platform recorded of
 // it and writes down what is worth reusing, in a form a team in another
@@ -43,8 +43,9 @@ import (
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/kb"
 	"github.com/minbx/collegent/internal/module"
-	"github.com/minbx/collegent/internal/provider"
+	"github.com/minbx/collegent/internal/runrec"
 	"github.com/minbx/collegent/internal/store"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 const (
@@ -69,8 +70,6 @@ type lessonStore interface {
 	AddLessonSources(ctx context.Context, entryID, missionID string, runIDs []string) error
 	TagMissionSummary(ctx context.Context, missionID string, topics, phrasings []string) error
 }
-
-var _ lessonStore = (*store.Store)(nil)
 
 const lessonSystem = `你负责把一次任务的经验写成「教训」，留给以后的团队用，包括其他行业、用完全不同的说法描述同一个问题的团队。
 
@@ -152,37 +151,19 @@ type lessonEventPayload struct {
 func lessonDedupeKey(missionID string) string { return "lesson:" + strings.TrimSpace(missionID) }
 
 // startMissionLesson writes the mission's lesson in the background.
-func (r *Runner) startMissionLesson(missionID string) {
-	if r == nil || r.store == nil || strings.TrimSpace(missionID) == "" {
+func (m *Module) startMissionLesson(missionID string) {
+	if strings.TrimSpace(missionID) == "" {
 		return
 	}
-	if _, ok := r.store.(lessonStore); !ok {
-		return
-	}
-	base := r.baseCtx
-	if base == nil {
-		base = context.Background()
-	}
-	go r.writeMissionLesson(base, missionID)
+	go m.writeMissionLesson(context.Background(), missionID)
 }
-
-// lessonRewriter is the store slice RewriteMissionLesson needs.
-type lessonRewriter interface {
-	LoadLessonSource(ctx context.Context, missionID string) (store.LessonSource, error)
-	DeleteUnreviewedLesson(ctx context.Context, missionID string) error
-}
-
-var _ lessonRewriter = (*store.Store)(nil)
 
 // RewriteMissionLesson writes a finished mission's lesson again, in the
 // background: for a mission that ended before lessons existed, or after the
 // lesson hook changed. A lesson a person already reviewed is kept
 // (store.ErrLessonReviewed).
-func (r *Runner) RewriteMissionLesson(ctx context.Context, missionID string) error {
-	st, ok := r.store.(lessonRewriter)
-	if !ok {
-		return errors.New("this store has no knowledge base")
-	}
+func (m *Module) RewriteMissionLesson(ctx context.Context, missionID string) error {
+	st := m.st
 	src, err := st.LoadLessonSource(ctx, missionID)
 	if err != nil {
 		return err
@@ -196,54 +177,51 @@ func (r *Runner) RewriteMissionLesson(ctx context.Context, missionID string) err
 	if err := st.DeleteUnreviewedLesson(ctx, missionID); err != nil {
 		return err
 	}
-	r.startMissionLesson(missionID)
+	m.startMissionLesson(missionID)
 	return nil
 }
 
 // writeMissionLesson reads the record, asks the model, checks the evidence and
 // stores the lesson. It never panics and never returns an error.
-func (r *Runner) writeMissionLesson(ctx context.Context, missionID string) {
+func (m *Module) writeMissionLesson(ctx context.Context, missionID string) {
 	defer func() {
 		if p := recover(); p != nil {
-			r.log.Warn("lesson hook panicked", "mission", missionID, "panic", p)
+			m.log.Warn("lesson hook panicked", "mission", missionID, "panic", p)
 		}
 	}()
-	st, ok := r.store.(lessonStore)
-	if !ok {
-		return
-	}
+	st := m.st
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), lessonTimeout)
 	defer cancel()
 
 	src, err := st.LoadLessonSource(ctx, missionID)
 	if err != nil {
-		r.log.Warn("lesson: load the mission record", "mission", missionID, "err", err)
+		m.log.Warn("lesson: load the mission record", "mission", missionID, "err", err)
 		return
 	}
 	if len(src.Runs) == 0 || src.ProjectID == "" {
 		return
 	}
 	runID := src.Runs[0].RunID
-	digest, evidence := buildLessonDigest(src, r.traits)
-	prior := r.priorLessons(ctx, st, src)
+	digest, evidence := buildLessonDigest(src, m.h.Traits())
+	prior := m.priorLessons(ctx, st, src)
 
 	endpoint, model := lessonModel(src)
 	if endpoint == "" {
-		r.lessonEvent(ctx, runID, lessonEventPayload{MissionID: missionID, Error: "没有可用的模型"})
+		m.lessonEvent(ctx, runID, lessonEventPayload{MissionID: missionID, Error: "没有可用的模型"})
 		return
 	}
-	reply, usage, cost, err := r.askLesson(ctx, endpoint, model, lessonInput(src, digest, prior))
+	reply, usage, cost, err := m.askLesson(ctx, endpoint, model, lessonInput(src, digest, prior))
 	ev := lessonEventPayload{MissionID: missionID, Model: endpoint + "/" + model, Usage: usage, CostUSD: cost}
 	if err != nil {
 		ev.Error = err.Error()
-		r.log.Warn("lesson: model call failed", "mission", missionID, "err", err)
-		r.lessonEvent(ctx, runID, ev)
+		m.log.Warn("lesson: model call failed", "mission", missionID, "err", err)
+		m.lessonEvent(ctx, runID, ev)
 		return
 	}
 	topics, _ := kb.ValidTopics(reply.SummaryTopics, 3)
 	if phrasings := cleanList(reply.SummaryPhrasings, lessonPhrasingLimit); len(topics) > 0 || len(phrasings) > 0 {
 		if err := st.TagMissionSummary(ctx, src.MissionID, topics, phrasings); err != nil {
-			r.log.Warn("lesson: tag the mission summary", "mission", missionID, "err", err)
+			m.log.Warn("lesson: tag the mission summary", "mission", missionID, "err", err)
 		} else {
 			ev.SummaryTagged = true
 		}
@@ -254,7 +232,7 @@ func (r *Runner) writeMissionLesson(ctx context.Context, missionID string) {
 		if ev.Skipped == "" {
 			ev.Skipped = "模型没有写出教训"
 		}
-		r.lessonEvent(ctx, runID, ev)
+		m.lessonEvent(ctx, runID, ev)
 		return
 	}
 	checks := make([]lessonCheck, len(lessons))
@@ -272,8 +250,8 @@ func (r *Runner) writeMissionLesson(ctx context.Context, missionID string) {
 	})
 	if err != nil {
 		ev.Error = err.Error()
-		r.log.Warn("lesson: store", "mission", missionID, "err", err)
-		r.lessonEvent(ctx, runID, ev)
+		m.log.Warn("lesson: store", "mission", missionID, "err", err)
+		m.lessonEvent(ctx, runID, ev)
 		return
 	}
 	runIDs := make([]string, 0, len(src.Runs))
@@ -282,25 +260,21 @@ func (r *Runner) writeMissionLesson(ctx context.Context, missionID string) {
 	}
 	if err := st.AddLessonSources(ctx, rec.ID, src.MissionID, runIDs); err != nil {
 		// The lesson stands without them; only the way back to the record is lost.
-		r.log.Warn("lesson: record its sources", "mission", missionID, "err", err)
+		m.log.Warn("lesson: record its sources", "mission", missionID, "err", err)
 	}
 	ev.Ref, ev.Lessons = rec.Ref, len(lessons)
-	r.log.Info("lesson written to the project knowledge base", "mission", missionID, "ref", rec.Ref,
+	m.log.Info("lesson written to the project knowledge base", "mission", missionID, "ref", rec.Ref,
 		"lessons", len(lessons), "cited", ev.Cited)
-	r.lessonEvent(ctx, runID, ev)
+	m.lessonEvent(ctx, runID, ev)
 }
 
-func (r *Runner) lessonEvent(ctx context.Context, runID string, p lessonEventPayload) {
+func (m *Module) lessonEvent(ctx context.Context, runID string, p lessonEventPayload) {
 	raw, err := json.Marshal(p)
 	if err != nil {
 		return
 	}
-	ev := core.Event{RunID: runID, Type: core.EvKBLesson, Payload: raw}
-	if r.bus != nil {
-		r.bus.Publish(ev)
-	}
-	if err := r.store.AppendEvent(ctx, &ev); err != nil {
-		r.log.Warn("record lesson event", "mission", p.MissionID, "err", err)
+	if err := m.h.Emit(ctx, core.Event{RunID: runID, Type: core.EvKBLesson, Payload: raw}); err != nil {
+		m.log.Warn("record lesson event", "mission", p.MissionID, "err", err)
 	}
 }
 
@@ -316,30 +290,13 @@ func lessonModel(src store.LessonSource) (string, string) {
 }
 
 // askLesson makes the one model call and parses its JSON.
-func (r *Runner) askLesson(ctx context.Context, endpoint, modelID, input string) (lessonReply, core.Usage, float64, error) {
-	s, err := r.resolve(core.AgentConfig{Name: "教训整理", Endpoint: endpoint, Model: modelID}, "lesson", core.RoleCommander)
+func (m *Module) askLesson(ctx context.Context, endpoint, modelID, input string) (lessonReply, core.Usage, float64, error) {
+	a, err := m.h.Ask(ctx, module.Ask{Name: "教训整理", Purpose: "lesson", Endpoint: endpoint, Model: modelID, MaxTokens: 8000, System: lessonSystem, Input: input})
 	if err != nil {
 		return lessonReply{}, core.Usage{}, 0, err
 	}
-	model := s.model
-	model.MaxTokens = 8000
-	sess, err := r.newSess(s.ep, provider.SessionConfig{Model: model, System: lessonSystem})
-	if err != nil {
-		return lessonReply{}, core.Usage{}, 0, err
-	}
-	sess.AddUserText(input)
-	release, err := r.endpoints.Acquire(ctx, s.ep.ID)
-	if err != nil {
-		return lessonReply{}, core.Usage{}, 0, err
-	}
-	turn, err := sess.Next(ctx, func(provider.Delta) {})
-	release()
-	if err != nil {
-		return lessonReply{}, core.Usage{}, 0, err
-	}
-	cost := provider.Cost(model.Price, turn.Usage)
-	reply, err := parseLessonReply(turn.Text)
-	return reply, turn.Usage, cost, err
+	reply, err := parseLessonReply(a.Text)
+	return reply, a.Usage, a.CostUSD, err
 }
 
 // parseLessonReply takes the JSON object out of the reply (models like to
@@ -360,10 +317,10 @@ func parseLessonReply(text string) (lessonReply, error) {
 func cleanLessons(in []lessonDraft) []lessonDraft {
 	var out []lessonDraft
 	for _, l := range in {
-		l.Title = oneLine(clipRunes(strings.TrimSpace(l.Title), lessonTitleLimit))
-		l.Essence = clipRunes(strings.TrimSpace(l.Essence), lessonFieldLimit)
-		l.Mechanism = clipRunes(strings.TrimSpace(l.Mechanism), 2*lessonFieldLimit)
-		l.Relation = clipRunes(strings.TrimSpace(l.Relation), lessonFieldLimit)
+		l.Title = oneLine(tools.ClipRunes(strings.TrimSpace(l.Title), lessonTitleLimit))
+		l.Essence = tools.ClipRunes(strings.TrimSpace(l.Essence), lessonFieldLimit)
+		l.Mechanism = tools.ClipRunes(strings.TrimSpace(l.Mechanism), 2*lessonFieldLimit)
+		l.Relation = tools.ClipRunes(strings.TrimSpace(l.Relation), lessonFieldLimit)
 		switch strings.ToLower(strings.TrimSpace(l.Outcome)) {
 		case "failed", "fail", "did_not_work":
 			l.Outcome = "failed"
@@ -388,7 +345,7 @@ func cleanList(in []string, n int) []string {
 	var out []string
 	seen := map[string]bool{}
 	for _, s := range in {
-		s = oneLine(clipRunes(strings.TrimSpace(s), 120))
+		s = oneLine(tools.ClipRunes(strings.TrimSpace(s), 120))
 		if s == "" || seen[s] {
 			continue
 		}
@@ -438,7 +395,7 @@ func checkLesson(l lessonDraft, ev map[string]lessonEvidence) lessonCheck {
 
 // buildLessonDigest turns the record into the text the model reads, and the
 // table of citable ids the platform checks the lessons against.
-func buildLessonDigest(src store.LessonSource, tr traitTable) (string, map[string]lessonEvidence) {
+func buildLessonDigest(src store.LessonSource, tr module.Traits) (string, map[string]lessonEvidence) {
 	ev := map[string]lessonEvidence{}
 	var b strings.Builder
 	criterion := 0
@@ -449,7 +406,7 @@ func buildLessonDigest(src store.LessonSource, tr traitTable) (string, map[strin
 		}
 		fmt.Fprintf(&b, "\n## %s（%s）\n", oneLine(label), run.Status)
 		if p := strings.TrimSpace(run.Prompt); p != "" {
-			fmt.Fprintf(&b, "任务说明：%s\n", clipRunes(p, 1500))
+			fmt.Fprintf(&b, "任务说明：%s\n", tools.ClipRunes(p, 1500))
 		}
 		var rep core.TeamReport
 		if len(run.Report) > 0 {
@@ -460,9 +417,9 @@ func buildLessonDigest(src store.LessonSource, tr traitTable) (string, map[strin
 			for _, c := range rep.Criteria {
 				criterion++
 				id := "验收#" + strconv.Itoa(criterion)
-				line := fmt.Sprintf("- %s [%s] %s", id, c.Status, oneLine(clipRunes(c.Text, 300)))
+				line := fmt.Sprintf("- %s [%s] %s", id, c.Status, oneLine(tools.ClipRunes(c.Text, 300)))
 				if len(c.Problems) > 0 {
-					line += "；平台发现的问题：" + oneLine(clipRunes(strings.Join(c.Problems, "；"), 300))
+					line += "；平台发现的问题：" + oneLine(tools.ClipRunes(strings.Join(c.Problems, "；"), 300))
 				}
 				b.WriteString(line + "\n")
 				ev[id] = lessonEvidence{text: fmt.Sprintf("%s（%s）", id, c.Status)}
@@ -476,7 +433,7 @@ func buildLessonDigest(src store.LessonSource, tr traitTable) (string, map[strin
 				// The start (how they went about it) and the end (what
 				// finally worked) say the most.
 				head, tail := lessonMaxCommands/3, lessonMaxCommands-lessonMaxCommands/3
-				shown = append(append([]cmdRecord{}, cmds[:head]...), cmds[len(cmds)-tail:]...)
+				shown = append(append([]runrec.Command{}, cmds[:head]...), cmds[len(cmds)-tail:]...)
 			}
 			for k, c := range shown {
 				if len(cmds) > lessonMaxCommands && k == lessonMaxCommands/3 {
@@ -486,7 +443,7 @@ func buildLessonDigest(src store.LessonSource, tr traitTable) (string, map[strin
 				if c.Computer != "" {
 					where = "@" + c.Computer + " "
 				}
-				fmt.Fprintf(&b, "- %s [%s] %s%s\n", c.ID, c.Outcome(), where, oneLine(clipRunes(c.Command, 240)))
+				fmt.Fprintf(&b, "- %s [%s] %s%s\n", c.ID, c.Outcome(), where, oneLine(tools.ClipRunes(c.Command, 240)))
 			}
 			for _, c := range cmds {
 				ev[c.ID] = lessonEvidence{text: c.ID + "（" + c.Outcome() + "）"}
@@ -499,37 +456,37 @@ func buildLessonDigest(src store.LessonSource, tr traitTable) (string, map[strin
 					fmt.Fprintf(&b, "- （另有 %d 条未列出）\n", len(run.Notes)-k)
 					break
 				}
-				fmt.Fprintf(&b, "- %s [%s/%s] %s\n", n.Ref, n.Kind, n.Status, oneLine(clipRunes(n.Content, 300)))
+				fmt.Fprintf(&b, "- %s [%s/%s] %s\n", n.Ref, n.Kind, n.Status, oneLine(tools.ClipRunes(n.Content, 300)))
 			}
 		}
 		if s := strings.TrimSpace(rep.Summary); s != "" || len(rep.Findings) > 0 {
 			b.WriteString("\n### 报告\n")
 			if s != "" {
-				b.WriteString(clipRunes(s, 1500) + "\n")
+				b.WriteString(tools.ClipRunes(s, 1500) + "\n")
 			}
 			for _, f := range rep.Findings {
-				fmt.Fprintf(&b, "- 发现：%s%s\n", findingMark(f), oneLine(clipRunes(f.Text, 300)))
+				fmt.Fprintf(&b, "- 发现：%s%s\n", f.Mark(), oneLine(tools.ClipRunes(f.Text, 300)))
 			}
 			for _, q := range rep.OpenQuestions {
-				fmt.Fprintf(&b, "- 未决：%s\n", oneLine(clipRunes(q, 200)))
+				fmt.Fprintf(&b, "- 未决：%s\n", oneLine(tools.ClipRunes(q, 200)))
 			}
 			for _, bl := range rep.Blockers {
-				fmt.Fprintf(&b, "- 阻碍：%s\n", oneLine(clipRunes(bl.Text, 200)))
+				fmt.Fprintf(&b, "- 阻碍：%s\n", oneLine(tools.ClipRunes(bl.Text, 200)))
 			}
 		} else if t := strings.TrimSpace(run.FinalText); t != "" {
-			fmt.Fprintf(&b, "\n### 最终答复（节选）\n%s\n", clipRunes(t, 2500))
+			fmt.Fprintf(&b, "\n### 最终答复（节选）\n%s\n", tools.ClipRunes(t, 2500))
 		}
 		if e := strings.TrimSpace(run.Error); e != "" {
-			fmt.Fprintf(&b, "\n出错：%s\n", oneLine(clipRunes(e, 300)))
+			fmt.Fprintf(&b, "\n出错：%s\n", oneLine(tools.ClipRunes(e, 300)))
 		}
 	}
-	return clipRunes(b.String(), lessonDigestLimit), ev
+	return tools.ClipRunes(b.String(), lessonDigestLimit), ev
 }
 
 // lessonCommands pairs each command result with its call.
-func lessonCommands(run store.LessonRun, tr traitTable) []cmdRecord {
+func lessonCommands(run store.LessonRun, tr module.Traits) []runrec.Command {
 	calls := map[int64]core.ToolCalledPayload{}
-	var out []cmdRecord
+	var out []runrec.Command
 	for _, t := range run.Tools {
 		switch core.EventType(t.Type) {
 		case core.EvToolCalled:
@@ -539,11 +496,11 @@ func lessonCommands(run store.LessonRun, tr traitTable) []cmdRecord {
 			}
 		case core.EvToolResult:
 			var p core.ToolResultPayload
-			if json.Unmarshal(t.Payload, &p) != nil || tr.kind(p.Name) != module.KindCommand {
+			if json.Unmarshal(t.Payload, &p) != nil || tr.Kind(p.Name) != module.KindCommand {
 				continue
 			}
 			c := calls[t.ParentID]
-			out = append(out, commandRecord(t.AgentID, t.ID, core.ToolCall{Name: p.Name, Input: c.Input}, p.Content, p.IsError))
+			out = append(out, runrec.Parse(t.AgentID, t.ID, core.ToolCall{Name: p.Name, Input: c.Input}, p.Content, p.IsError))
 		}
 	}
 	return out
@@ -551,10 +508,10 @@ func lessonCommands(run store.LessonRun, tr traitTable) []cmdRecord {
 
 // priorLessons are the earlier lessons (this project's and shared ones) that
 // best match this mission's task and report, at most two.
-func (r *Runner) priorLessons(ctx context.Context, st lessonStore, src store.LessonSource) []store.KBSearchCandidate {
+func (m *Module) priorLessons(ctx context.Context, st lessonStore, src store.LessonSource) []store.KBSearchCandidate {
 	cands, err := st.ListKBSearchCandidates(ctx, src.ProjectID, []store.KBKind{store.KBKindLesson}, store.Principal{IsCommander: true}, 300)
 	if err != nil {
-		r.log.Warn("lesson: list earlier lessons", "mission", src.MissionID, "err", err)
+		m.log.Warn("lesson: list earlier lessons", "mission", src.MissionID, "err", err)
 		return nil
 	}
 	queries := []string{src.Title}
@@ -564,7 +521,7 @@ func (r *Runner) priorLessons(ctx context.Context, st lessonStore, src store.Les
 			_ = json.Unmarshal(run.Report, &rep)
 		}
 		if s := strings.TrimSpace(rep.Summary); s != "" {
-			queries = append(queries, clipRunes(s, 300))
+			queries = append(queries, tools.ClipRunes(s, 300))
 		}
 	}
 	type scored struct {
@@ -597,11 +554,11 @@ func (r *Runner) priorLessons(ctx context.Context, st lessonStore, src store.Les
 // lessonInput is the user message: the task, the record, the earlier lessons.
 func lessonInput(src store.LessonSource, digest string, prior []store.KBSearchCandidate) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# 任务：%s\n", oneLine(clipRunes(src.Title, 300)))
+	fmt.Fprintf(&b, "# 任务：%s\n", oneLine(tools.ClipRunes(src.Title, 300)))
 	if len(src.Acceptance) > 0 {
 		b.WriteString("验收标准：\n")
 		for i, a := range src.Acceptance {
-			fmt.Fprintf(&b, "%d. %s\n", i+1, oneLine(clipRunes(a, 300)))
+			fmt.Fprintf(&b, "%d. %s\n", i+1, oneLine(tools.ClipRunes(a, 300)))
 		}
 	}
 	b.WriteString("\n# 平台记录\n")
@@ -617,7 +574,7 @@ func lessonInput(src store.LessonSource, digest string, prior []store.KBSearchCa
 		if p.ProjectID != src.ProjectID {
 			from = "（来自项目「" + p.ProjectName + "」）"
 		}
-		fmt.Fprintf(&b, "\n## %s %s%s\n%s\n", p.Ref, p.Title, from, clipRunes(p.Body, lessonPriorBodyCap))
+		fmt.Fprintf(&b, "\n## %s %s%s\n%s\n", p.Ref, p.Title, from, tools.ClipRunes(p.Body, lessonPriorBodyCap))
 	}
 	return b.String()
 }
@@ -626,9 +583,9 @@ func lessonInput(src store.LessonSource, digest string, prior []store.KBSearchCa
 // (every other phrasing is in it, so a search in another domain's words
 // can match), and the structured lessons with the platform's checks in meta.
 func renderLesson(src store.LessonSource, lessons []lessonDraft, checks []lessonCheck, prior []store.KBSearchCandidate, model string) (string, string, json.RawMessage) {
-	title := clipRunes("教训："+lessons[0].Title, lessonTitleLimit)
+	title := tools.ClipRunes("教训："+lessons[0].Title, lessonTitleLimit)
 	var b strings.Builder
-	fmt.Fprintf(&b, "# 教训：%s\n\n来源任务：%s\n", oneLine(clipRunes(src.Title, 200)), src.MissionID)
+	fmt.Fprintf(&b, "# 教训：%s\n\n来源任务：%s\n", oneLine(tools.ClipRunes(src.Title, 200)), src.MissionID)
 	if !src.FinishedAt.IsZero() {
 		fmt.Fprintf(&b, "结束时间：%s\n", src.FinishedAt.Local().Format("2006-01-02 15:04"))
 	}
@@ -688,7 +645,7 @@ func renderLesson(src store.LessonSource, lessons []lessonDraft, checks []lesson
 		ml[i] = metaLesson{lessons[i], checks[i]}
 	}
 	meta, _ := json.Marshal(map[string]any{
-		"source": "lesson_hook", "mission_id": src.MissionID, "mission_title": clipRunes(oneLine(src.Title), 200),
+		"source": "lesson_hook", "mission_id": src.MissionID, "mission_title": tools.ClipRunes(oneLine(src.Title), 200),
 		"model": model, "prior": priorRefs, "lessons": ml,
 	})
 	return title, b.String(), meta

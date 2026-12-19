@@ -1,5 +1,5 @@
 // Skills: ways of doing a kind of work, distilled from reviewed lessons
-// (internal/orchestrator/skill.go). A person picks the lessons on a theme, the
+// (internal/lessons/lessonmod/skill.go). A person picks the lessons on a theme, the
 // platform drafts SKILL.md, a person reviews it, and each project decides
 // which skills its agents get.
 import { useCallback, useEffect, useState } from "react";

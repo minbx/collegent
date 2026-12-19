@@ -547,7 +547,7 @@ func (r *Runner) markDispatched(missionID string) {
 		r.dropHub(missionID)
 		// Every run ended before dispatch finished: the mission is over, so
 		// roll it up to the project knowledge base too (same best-effort hook).
-		r.writeMissionEndSummary(ctx, missionID)
+		r.missionEnded(ctx, missionID)
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"log/slog"
 
 	"github.com/minbx/collegent/internal/dossier/dossiermod"
+	"github.com/minbx/collegent/internal/lessons/lessonmod"
 	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/plugins"
 	"github.com/minbx/collegent/internal/plugins/pluginmod"
@@ -26,5 +27,6 @@ func modules(st *store.Store, vaults *vault.Manager, remotes *remote.Manager, pl
 		skillmod.New(st, nil, log),
 		vaultmod.New(vaults, log),
 		dossiermod.New(st, log),
+		lessonmod.New(st, log),
 	)
 }

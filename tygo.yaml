@@ -8,7 +8,7 @@ packages:
     output_path: web/src/gen/auth.ts
   - path: github.com/minbx/collegent/internal/api
     output_path: web/src/gen/api.ts
-    include_files: [dto.go, kb.go, skills.go, skill_import.go]
+    include_files: [dto.go, kb.go]
     type_mappings:
       core.Run: "core.Run"
       core.Source: "core.Source"
@@ -68,9 +68,9 @@ packages:
     frontmatter: |
       import type * as core from "./core";
       import type * as store from "./store";
-  - path: github.com/minbx/collegent/internal/orchestrator
-    output_path: web/src/gen/orchestrator.ts
-    include_files: [skill.go]
+  - path: github.com/minbx/collegent/internal/lessons/lessonmod
+    output_path: web/src/gen/lessons.ts
+    include_files: [dto.go]
     type_mappings:
       time.Time: "string /* RFC3339 */"
   - path: github.com/minbx/collegent/internal/skillpkg

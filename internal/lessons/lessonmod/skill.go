@@ -1,4 +1,4 @@
-package orchestrator
+package lessonmod
 
 // Skills: a person picks reviewed lessons on one theme, and a model distils
 // them into a way of doing that kind of work, in the Agent Skills format
@@ -33,8 +33,9 @@ import (
 
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/kb"
-	"github.com/minbx/collegent/internal/provider"
+	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/store"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 const (
@@ -59,8 +60,6 @@ type skillStore interface {
 	StartSkillRedraft(ctx context.Context, id string) (store.Skill, error)
 	ListReviewedLessons(ctx context.Context, limit int) ([]store.KBSearchCandidate, error)
 }
-
-var _ skillStore = (*store.Store)(nil)
 
 const skillSystem = `你负责把几条「教训」提炼成一份「做法」（skill），交给以后做同类工作的智能体团队照着用。教训是某次任务里发生了什么、学到了什么；做法是下次遇到这类工作该怎么做，像一张检查单。
 
@@ -98,28 +97,13 @@ type skillReply struct {
 	SkipReason  string      `json:"skip_reason"`
 }
 
-// SkillCandidate is a reviewed lesson offered for a theme.
-type SkillCandidate struct {
-	Ref         string    `json:"ref"`
-	Title       string    `json:"title"`
-	Excerpt     string    `json:"excerpt"`
-	ProjectName string    `json:"project_name,omitempty"`
-	Mission     string    `json:"mission,omitempty"`
-	Topics      []string  `json:"topics,omitempty"`
-	Score       float64   `json:"score"`
-	CreatedAt   time.Time `json:"created_at"`
-}
-
 // SkillCandidates are the reviewed lessons of every project that match a
 // theme, best first; every reviewed lesson when the theme is empty. The theme
 // is split on commas and the like into phrasings, and a phrasing that is the
 // name of a topic counts as that topic too, so 「交互设计」 finds lessons tagged
 // with it whatever their words.
-func (r *Runner) SkillCandidates(ctx context.Context, theme string) ([]SkillCandidate, error) {
-	st, ok := r.store.(skillStore)
-	if !ok {
-		return nil, errors.New("this store has no skills")
-	}
+func (m *Module) SkillCandidates(ctx context.Context, theme string) ([]SkillCandidate, error) {
+	st := m.st
 	cands, err := st.ListReviewedLessons(ctx, 500)
 	if err != nil {
 		return nil, err
@@ -131,21 +115,21 @@ func (r *Runner) SkillCandidates(ctx context.Context, theme string) ([]SkillCand
 		var score float64
 		excerpt := ""
 		if len(phrasings) > 0 {
-			matchText := kbMatchText(c)
+			matchText := kb.MatchText(c.Body, c.Meta)
 			for _, p := range phrasings {
 				if s, ex := kb.MatchSpans(p, c.Title, matchText); s > score {
 					score, excerpt = s, ex
 				}
 			}
-			score += kbTopicScore * float64(sharedTopics(topics, c.Topics))
+			score += kb.TopicScore * float64(kb.SharedTopics(topics, c.Topics))
 			if score <= 0 {
 				continue
 			}
 		}
 		if excerpt == "" {
-			excerpt = bodyLead(c.Body)
+			excerpt = kb.BodyLead(c.Body)
 		}
-		sc := SkillCandidate{Ref: c.Ref, Title: c.Title, Excerpt: clipRunes(strings.TrimSpace(excerpt), 200),
+		sc := SkillCandidate{Ref: c.Ref, Title: c.Title, Excerpt: tools.ClipRunes(strings.TrimSpace(excerpt), 200),
 			ProjectName: c.ProjectName, Mission: c.MissionTitle, Score: float64(int(score*1000+0.5)) / 1000, CreatedAt: c.CreatedAt}
 		for _, t := range c.Topics {
 			sc.Topics = append(sc.Topics, kb.TopicLabel(t))
@@ -174,11 +158,8 @@ func splitTheme(theme string) []string {
 
 // DraftSkill records a person's request for a skill and writes the draft in
 // the background with the Commander's model cm.
-func (r *Runner) DraftSkill(ctx context.Context, theme, userID string, lessonRefs []string, cm core.CommanderModel) (store.Skill, error) {
-	st, ok := r.store.(skillStore)
-	if !ok {
-		return store.Skill{}, errors.New("this store has no skills")
-	}
+func (m *Module) DraftSkill(ctx context.Context, theme, userID string, lessonRefs []string, cm core.CommanderModel) (store.Skill, error) {
+	st := m.st
 	theme = strings.TrimSpace(theme)
 	if theme == "" {
 		return store.Skill{}, badRequest("The topic is empty")
@@ -189,23 +170,20 @@ func (r *Runner) DraftSkill(ctx context.Context, theme, userID string, lessonRef
 	if cm.Endpoint == "" || cm.Model == "" {
 		return store.Skill{}, badRequest("The main agent has no model yet; drafting uses its model")
 	}
-	k, err := st.CreateSkillDraft(ctx, clipRunes(theme, 200), userID, lessonRefs)
+	k, err := st.CreateSkillDraft(ctx, tools.ClipRunes(theme, 200), userID, lessonRefs)
 	if errors.Is(err, store.ErrSkillSources) {
 		return store.Skill{}, badRequest("Some of the chosen entries are not reviewed lessons")
 	}
 	if err != nil {
 		return store.Skill{}, err
 	}
-	r.startSkillDraft(k.ID, cm)
+	m.startSkillDraft(k.ID, cm)
 	return k, nil
 }
 
 // RedraftSkill writes a pending or failed skill again from the same lessons.
-func (r *Runner) RedraftSkill(ctx context.Context, id string, cm core.CommanderModel) (store.Skill, error) {
-	st, ok := r.store.(skillStore)
-	if !ok {
-		return store.Skill{}, errors.New("this store has no skills")
-	}
+func (m *Module) RedraftSkill(ctx context.Context, id string, cm core.CommanderModel) (store.Skill, error) {
+	st := m.st
 	if cm.Endpoint == "" || cm.Model == "" {
 		return store.Skill{}, badRequest("The main agent has no model yet; drafting uses its model")
 	}
@@ -216,16 +194,12 @@ func (r *Runner) RedraftSkill(ctx context.Context, id string, cm core.CommanderM
 	if err != nil {
 		return store.Skill{}, err
 	}
-	r.startSkillDraft(k.ID, cm)
+	m.startSkillDraft(k.ID, cm)
 	return k, nil
 }
 
-func (r *Runner) startSkillDraft(id string, cm core.CommanderModel) {
-	base := r.baseCtx
-	if base == nil {
-		base = context.Background()
-	}
-	go r.writeSkillDraft(base, id, cm)
+func (m *Module) startSkillDraft(id string, cm core.CommanderModel) {
+	go m.writeSkillDraft(context.Background(), id, cm)
 }
 
 // skillDraftMeta is what is kept of how a draft was written.
@@ -246,23 +220,20 @@ type skillStepCheck struct {
 
 // writeSkillDraft asks the model, checks the citations and stores the draft.
 // It never panics and never returns an error: a failure is the skill's status.
-func (r *Runner) writeSkillDraft(ctx context.Context, id string, cm core.CommanderModel) {
-	st, ok := r.store.(skillStore)
-	if !ok {
-		return
-	}
+func (m *Module) writeSkillDraft(ctx context.Context, id string, cm core.CommanderModel) {
+	st := m.st
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), skillTimeout)
 	defer cancel()
 	fail := func(reason string, meta skillDraftMeta) {
 		raw, _ := json.Marshal(meta)
-		if err := st.FailSkillDraft(ctx, id, reason, raw); err != nil && r.log != nil {
-			r.log.Warn("skill: record a failed draft", "skill", id, "err", err)
+		if err := st.FailSkillDraft(ctx, id, reason, raw); err != nil && m.log != nil {
+			m.log.Warn("skill: record a failed draft", "skill", id, "err", err)
 		}
 	}
 	defer func() {
 		if p := recover(); p != nil {
-			if r.log != nil {
-				r.log.Warn("skill draft panicked", "skill", id, "panic", p)
+			if m.log != nil {
+				m.log.Warn("skill draft panicked", "skill", id, "panic", p)
 			}
 			fail(fmt.Sprint("起草时出错：", p), skillDraftMeta{})
 		}
@@ -277,7 +248,7 @@ func (r *Runner) writeSkillDraft(ctx context.Context, id string, cm core.Command
 		return
 	}
 	meta := skillDraftMeta{Model: cm.Endpoint + "/" + cm.Model}
-	reply, usage, cost, err := r.askSkill(ctx, cm, skillInput(k.Theme, lessons))
+	reply, usage, cost, err := m.askSkill(ctx, cm, skillInput(k.Theme, lessons))
 	meta.Usage, meta.CostUSD = usage, cost
 	if err != nil {
 		fail("模型调用失败："+err.Error(), meta)
@@ -291,36 +262,19 @@ func (r *Runner) writeSkillDraft(ctx context.Context, id string, cm core.Command
 		return
 	}
 	d.Meta, _ = json.Marshal(meta)
-	if _, err := st.FinishSkillDraft(ctx, id, d); err != nil && r.log != nil {
-		r.log.Warn("skill: store the draft", "skill", id, "err", err)
+	if _, err := st.FinishSkillDraft(ctx, id, d); err != nil && m.log != nil {
+		m.log.Warn("skill: store the draft", "skill", id, "err", err)
 	}
 }
 
 // askSkill makes the one model call and parses its JSON.
-func (r *Runner) askSkill(ctx context.Context, cm core.CommanderModel, input string) (skillReply, core.Usage, float64, error) {
-	s, err := r.resolve(core.AgentConfig{Name: "做法提炼", Endpoint: cm.Endpoint, Model: cm.Model}, "skill", core.RoleCommander)
+func (m *Module) askSkill(ctx context.Context, cm core.CommanderModel, input string) (skillReply, core.Usage, float64, error) {
+	a, err := m.h.Ask(ctx, module.Ask{Name: "做法提炼", Purpose: "skill", Endpoint: cm.Endpoint, Model: cm.Model, MaxTokens: 8000, System: skillSystem, Input: input})
 	if err != nil {
 		return skillReply{}, core.Usage{}, 0, err
 	}
-	model := s.model
-	model.MaxTokens = 8000
-	sess, err := r.newSess(s.ep, provider.SessionConfig{Model: model, System: skillSystem})
-	if err != nil {
-		return skillReply{}, core.Usage{}, 0, err
-	}
-	sess.AddUserText(input)
-	release, err := r.endpoints.Acquire(ctx, s.ep.ID)
-	if err != nil {
-		return skillReply{}, core.Usage{}, 0, err
-	}
-	turn, err := sess.Next(ctx, func(provider.Delta) {})
-	release()
-	if err != nil {
-		return skillReply{}, core.Usage{}, 0, err
-	}
-	cost := provider.Cost(model.Price, turn.Usage)
-	reply, err := parseSkillReply(turn.Text)
-	return reply, turn.Usage, cost, err
+	reply, err := parseSkillReply(a.Text)
+	return reply, a.Usage, a.CostUSD, err
 }
 
 func parseSkillReply(text string) (skillReply, error) {
@@ -340,7 +294,7 @@ func skillInput(theme string, lessons []store.SkillLesson) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# 主题：%s\n\n# 教训（%d 条）\n", oneLine(theme), len(lessons))
 	for _, l := range lessons {
-		fmt.Fprintf(&b, "\n---\nref：%s（其中的第几点按「## 序号」数）\n%s\n", l.Ref, clipRunes(l.Body, skillLessonBodyCap))
+		fmt.Fprintf(&b, "\n---\nref：%s（其中的第几点按「## 序号」数）\n%s\n", l.Ref, tools.ClipRunes(l.Body, skillLessonBodyCap))
 	}
 	b.WriteString("\n\n# 主题表\n")
 	b.WriteString(kb.TopicList())
@@ -365,7 +319,7 @@ func skillName(raw, id string) string {
 			dash = true
 		}
 	}
-	name := strings.Trim(clipRunes(b.String(), skillNameLimit), "-")
+	name := strings.Trim(tools.ClipRunes(b.String(), skillNameLimit), "-")
 	if !skillNameRe.MatchString(name) {
 		short := strings.ReplaceAll(id, "-", "")
 		if len(short) > 8 {
@@ -420,8 +374,8 @@ func checkSkillBasis(basis []string, lessons []store.SkillLesson) (cited, unknow
 func cleanSteps(in []skillStep) []skillStep {
 	var out []skillStep
 	for _, s := range in {
-		s.Do = clipRunes(strings.TrimSpace(s.Do), skillFieldLimit)
-		s.Why = clipRunes(strings.TrimSpace(s.Why), skillFieldLimit)
+		s.Do = tools.ClipRunes(strings.TrimSpace(s.Do), skillFieldLimit)
+		s.Why = tools.ClipRunes(strings.TrimSpace(s.Why), skillFieldLimit)
 		if s.Do == "" {
 			continue
 		}
@@ -442,13 +396,13 @@ func buildSkillDraft(id, theme string, reply skillReply, lessons []store.SkillLe
 		if skip == "" {
 			skip = "回复里没有任何步骤"
 		}
-		return store.SkillDraft{}, nil, clipRunes(skip, 500)
+		return store.SkillDraft{}, nil, tools.ClipRunes(skip, 500)
 	}
-	title := oneLine(clipRunes(strings.TrimSpace(reply.Title), skillTitleLimit))
+	title := oneLine(tools.ClipRunes(strings.TrimSpace(reply.Title), skillTitleLimit))
 	if title == "" {
-		title = oneLine(clipRunes(theme, skillTitleLimit))
+		title = oneLine(tools.ClipRunes(theme, skillTitleLimit))
 	}
-	desc := oneLine(clipRunes(strings.TrimSpace(reply.Description), skillDescLimit))
+	desc := oneLine(tools.ClipRunes(strings.TrimSpace(reply.Description), skillDescLimit))
 	if desc == "" {
 		desc = title
 	}
@@ -481,7 +435,7 @@ func buildSkillDraft(id, theme string, reply skillReply, lessons []store.SkillLe
 	if len(notFor) > 0 {
 		b.WriteString("\n## 不适用的情况\n\n")
 		for _, n := range notFor {
-			fmt.Fprintf(&b, "- %s\n", clipRunes(n, skillFieldLimit))
+			fmt.Fprintf(&b, "- %s\n", tools.ClipRunes(n, skillFieldLimit))
 		}
 	}
 	topics, _ := kb.ValidTopics(reply.Topics, 3)

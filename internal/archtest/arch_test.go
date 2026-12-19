@@ -191,19 +191,18 @@ var (
 	// foundation: shared types and plumbing every other layer may use.
 	foundation = []string{"db", "internal/core", "internal/config", "internal/secret", "internal/eventbus", "internal/auth",
 		"internal/health", "internal/fetcher", "internal/skillpkg", "internal/store", "internal/store/dbgen",
-		"internal/tools", "internal/provider", "internal/prompts", "internal/module", "internal/module/moduletest", "internal/toolcfg", "internal/runlimits", "internal/settings", "internal/runrec"}
+		"internal/tools", "internal/provider", "internal/prompts", "internal/module", "internal/module/moduletest", "internal/toolcfg", "internal/runlimits", "internal/settings", "internal/runrec",
+		"internal/kb"}
 	// features: one capability each, used by the orchestrator and the API.
 	features = []string{"internal/remote", "internal/vault", "internal/plugins", "internal/sandbox", "internal/dossier",
-		"internal/cost", "internal/kb", "internal/skills"}
+		"internal/cost", "internal/skills", "internal/lessons"}
 	// app: what assembles features into runs and serves them.
 	app = []string{"internal/orchestrator", "internal/api"}
 )
 
 // knownExceptions are imports that break a rule today and are to be removed;
 // each names the step of the module refactor that removes it.
-var knownExceptions = map[string]string{
-	"internal/sandbox -> internal/kb": "kb.Match scores file names; moves to a neutral package with the sandbox module",
-}
+var knownExceptions = map[string]string{}
 
 // featureOf is the feature a package belongs to: the feature's own package
 // or one under it (its module, its test doubles).

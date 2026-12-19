@@ -589,10 +589,6 @@ export interface KBSourceRef {
 export interface KBShareRequest {
   shared: boolean;
 }
-
-//////////
-// source: skills.go
-
 /**
  * KBTopic is one topic of the vocabulary, for labels and links.
  */
@@ -603,11 +599,4 @@ export interface KBTopic {
   group?: string;
   vocab: string;
   href: string;
-}
-/**
- * SkillDraftRequest asks for a skill on a theme from chosen reviewed lessons.
- */
-export interface SkillDraftRequest {
-  theme: string;
-  lesson_refs: string[];
 }

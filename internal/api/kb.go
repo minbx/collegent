@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/minbx/collegent/internal/auth"
+	"github.com/minbx/collegent/internal/kb"
 	"github.com/minbx/collegent/internal/store"
 )
 
@@ -449,4 +450,23 @@ func looksLikeUUID(s string) bool {
 		}
 	}
 	return true
+}
+
+// KBTopic is one topic of the vocabulary, for labels and links.
+type KBTopic struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Zh    string `json:"zh"`
+	Group string `json:"group,omitempty"`
+	Vocab string `json:"vocab"`
+	Href  string `json:"href"`
+}
+
+// kbTopics serves the topic vocabulary (CWE View-699 and ACM CCS 2012).
+func (s *Server) kbTopics(w http.ResponseWriter, _ *http.Request, _ auth.User) {
+	out := make([]KBTopic, 0, len(kb.Topics))
+	for _, t := range kb.Topics {
+		out = append(out, KBTopic{ID: t.ID, Name: t.Name, Zh: t.Zh, Group: t.Group, Vocab: kb.Vocab(t.ID), Href: kb.TopicHref(t.ID)})
+	}
+	writeJSON(w, http.StatusOK, out)
 }

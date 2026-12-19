@@ -117,8 +117,10 @@ func (m *Module) Record(ctx context.Context, runID string) error {
 }
 
 // Start writes records for finished team runs from before the dossier
-// existed.
-func (m *Module) Start(ctx context.Context) {
+// existed, in the background.
+func (m *Module) Start(context.Context) { m.h.Background(m.backfill) }
+
+func (m *Module) backfill(ctx context.Context) {
 	ids, err := m.st.TeamRunsWithoutRecords(ctx)
 	if err != nil {
 		m.log.Warn("dossier backfill", "err", err)

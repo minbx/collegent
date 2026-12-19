@@ -132,6 +132,20 @@ type Finding struct {
 	Problems []string `json:"problems,omitempty"`
 }
 
+// Mark is the short form of a finding's standing for summaries that go into
+// the knowledge base: an inference or a finding that did not check out must
+// not be read later as an established fact.
+func (f Finding) Mark() string {
+	var m string
+	if f.Basis == BasisInferred {
+		m = "（推断）"
+	}
+	if len(f.Problems) > 0 {
+		m += "（平台核对有问题）"
+	}
+	return m
+}
+
 // How a finding is known.
 const (
 	BasisObserved = "observed"

@@ -11,7 +11,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/kb"
@@ -337,7 +336,7 @@ func (r *Runner) kbSearchTool(c kbCaller) tools.Tool {
 				// The best of the query and its alternatives.
 				var score float64
 				var excerpt string
-				matchText := kbMatchText(c)
+				matchText := kb.MatchText(c.Body, c.Meta)
 				for _, p := range phrasings {
 					if s, ex := kb.MatchSpans(p, c.Title, matchText); s > score {
 						score, excerpt = s, ex
@@ -345,10 +344,10 @@ func (r *Runner) kbSearchTool(c kbCaller) tools.Tool {
 				}
 				// A shared topic counts as a match of its own: the entry
 				// is about the same kind of problem in other words.
-				if shared := sharedTopics(topics, c.Topics); shared > 0 {
-					score += kbTopicScore * float64(shared)
+				if shared := kb.SharedTopics(topics, c.Topics); shared > 0 {
+					score += kb.TopicScore * float64(shared)
 					if excerpt == "" {
-						excerpt = bodyLead(c.Body)
+						excerpt = kb.BodyLead(c.Body)
 					}
 				}
 				if score <= 0 {
@@ -628,13 +627,7 @@ func kbParseTime(s string, endOfDay bool) (time.Time, error) {
 
 // clipRunes cuts s to at most n runes, keeping the tail marker out of the
 // contract: the excerpt is simply shorter.
-func clipRunes(s string, n int) string {
-	if utf8.RuneCountInString(s) <= n {
-		return s
-	}
-	r := []rune(s)
-	return string(r[:n])
-}
+func clipRunes(s string, n int) string { return tools.ClipRunes(s, n) }
 
 // kbTrim keeps the whole response under kbMaxBytes by dropping the lowest
 // ranked results (then files) until it fits. Metadata only, so this is rare.
@@ -656,48 +649,5 @@ func kbTrim(res kbSearchOutput) kbSearchOutput {
 	}
 }
 
-// kbTopicScore is what one shared topic adds to an entry's score: about as
-// much as a good lexical match, so a lesson on the same kind of problem in
-// other words ranks next to one that shares the searcher's words.
-const kbTopicScore = 0.5
-
 // kbTopicHint is the topic list for the kb_search description, short form.
 var kbTopicHint = kb.TopicHint()
-
-// sharedTopics counts the topics two lists have in common.
-func sharedTopics(a, b []string) int {
-	n := 0
-	for _, x := range a {
-		for _, y := range b {
-			if x == y {
-				n++
-				break
-			}
-		}
-	}
-	return n
-}
-
-// bodyLead is the first non-empty, non-heading line of a body.
-func bodyLead(body string) string {
-	for _, l := range strings.Split(body, "\n") {
-		l = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(l), "#-*"))
-		if l != "" {
-			return l
-		}
-	}
-	return ""
-}
-
-// kbMatchText is what kb_search matches an entry against: its body, plus the
-// other phrasings the lesson hook put in a mission summary's meta (a lesson
-// carries them in its body already).
-func kbMatchText(c store.KBSearchCandidate) string {
-	var meta struct {
-		OtherPhrasings []string `json:"other_phrasings"`
-	}
-	if len(c.Meta) == 0 || json.Unmarshal(c.Meta, &meta) != nil || len(meta.OtherPhrasings) == 0 {
-		return c.Body
-	}
-	return c.Body + "\n别的场景可能这样说：" + strings.Join(meta.OtherPhrasings, "；")
-}

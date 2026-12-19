@@ -31,3 +31,11 @@ func SafeFileName(name string, i int) string {
 	}
 	return base
 }
+
+// ClipRunes keeps the first n runes of s.
+func ClipRunes(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n])
+	}
+	return s
+}

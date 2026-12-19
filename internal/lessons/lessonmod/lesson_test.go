@@ -1,4 +1,4 @@
-package orchestrator
+package lessonmod
 
 import (
 	"context"
@@ -7,10 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/minbx/collegent/internal/config"
 	"github.com/minbx/collegent/internal/core"
-	"github.com/minbx/collegent/internal/eventbus"
-	"github.com/minbx/collegent/internal/provider"
+	"github.com/minbx/collegent/internal/module"
+	"github.com/minbx/collegent/internal/module/moduletest"
 	"github.com/minbx/collegent/internal/store"
 )
 
@@ -21,7 +20,6 @@ type lessonFake struct {
 	prior   []store.KBSearchCandidate
 	written []store.NewKBEntry
 	sources []string
-	events  []core.Event
 	tagged  []string // "mission|topics|phrasings"
 
 }
@@ -55,26 +53,14 @@ func (f *lessonFake) AddLessonSources(_ context.Context, entryID, missionID stri
 	return nil
 }
 
-func (f *lessonFake) AppendEvent(_ context.Context, e *core.Event) error {
-	f.events = append(f.events, *e)
-	return nil
-}
+func kbRefOf(b byte) string { return "kb_" + strings.Repeat(string(b), 32) }
 
-// replySession answers once with fixed text and keeps what it was given.
-type replySession struct {
-	reply  string
-	system string
-	input  string
-}
-
-func (s *replySession) AddUserText(t string)                    { s.input += t }
-func (s *replySession) AddToolResults([]provider.ToolResult)    {}
-func (s *replySession) History() json.RawMessage                { return nil }
-func (s *replySession) Restore(json.RawMessage) error           { return nil }
-func (s *replySession) AddUserContent(string, []provider.Image) {}
-func (s *replySession) AddAssistant(string, []core.ToolCall)    {}
-func (s *replySession) Next(context.Context, func(provider.Delta)) (*provider.Turn, error) {
-	return &provider.Turn{Stop: core.StopEndTurn, Text: s.reply}, nil
+// lessonModule is the lessons over f, with a model that answers reply.
+func lessonModule(f *lessonFake, reply string) (*Module, *moduletest.Host) {
+	h := &moduletest.Host{Reply: reply, Kinds: map[string]module.ToolKind{"sandbox_run": module.KindCommand}}
+	m := New(f, nil)
+	m.Bind(h)
+	return m, h
 }
 
 func lessonToolEv(id, parent int64, typ core.EventType, payload any) store.LessonToolEvent {
@@ -105,7 +91,7 @@ func lessonSource() store.LessonSource {
 }
 
 func TestLessonDigestListsTheRecordWithCitableIDs(t *testing.T) {
-	digest, ev := buildLessonDigest(lessonSource(), nil)
+	digest, ev := buildLessonDigest(lessonSource(), moduletest.Traits{"sandbox_run": module.KindCommand})
 	for _, want := range []string{"c11 [退出码 1]", "python3 stress.py --old", "c13 [退出码 0]", "验收#1 [met]", "两条代码路径加锁顺序相反"} {
 		if !strings.Contains(digest, want) {
 			t.Fatalf("digest lacks %q:\n%s", want, digest)
@@ -119,7 +105,7 @@ func TestLessonDigestListsTheRecordWithCitableIDs(t *testing.T) {
 // The platform looks citations up and says what the record shows; it does not
 // judge the conclusion (a reproduction that works exits 1).
 func TestCheckLessonLooksUpTheRecord(t *testing.T) {
-	_, ev := buildLessonDigest(lessonSource(), nil)
+	_, ev := buildLessonDigest(lessonSource(), moduletest.Traits{"sandbox_run": module.KindCommand})
 	c := checkLesson(lessonDraft{Evidence: []string{"命令 c11 报 deadlock", "c13", "验收#1", "c999", "c13"}}, ev)
 	if strings.Join(c.Cited, ",") != "c11,c13,验收#1" || strings.Join(c.Unknown, ",") != "c999" {
 		t.Fatalf("check = %+v", c)
@@ -147,24 +133,22 @@ func TestWriteMissionLessonEndToEnd(t *testing.T) {
 		Ref: kbRefOf('7'), Title: "教训：按固定顺序锁库存行", Kind: store.KBKindLesson, Scope: store.KBScopeProject,
 		Body: "存档 死锁 加锁顺序 inventory", ProjectID: "p-shop", ProjectName: "超市系统", MissionID: "m-0", CreatedAt: time.Now(),
 	}}}
-	sess := &replySession{reply: `{"lessons":[
+	m, h := lessonModule(f, `{"lessons":[
 		{"title":"统一加锁顺序消除存档死锁","essence":"两个事务以相反的顺序锁同一组记录","mechanism":"先锁 players 行，再按 slot 升序 SELECT … FOR UPDATE",
 		 "outcome":"worked","evidence":["c13","验收#1","c404"],"domain_terms":["存档死锁"],"topics":["CWE-411","cwe-557","not-a-topic"],
 		 "other_phrasings":["优惠券重复核销时锁冲突","两个订单同时扣库存卡死","deadlock when two requests update the same rows"],
-		 "relation":"与 ` + kbRefOf('7') + ` 是同一个模式"},
+		 "relation":"与 `+kbRefOf('7')+` 是同一个模式"},
 		{"title":"","essence":""}],"skip_reason":"",
-		"summary_topics":["CWE-411","nope"],"summary_phrasings":["两个人同时改同一行","两个人同时改同一行","orders stuck on row locks"]}`}
-	r := New(Options{Store: f, Bus: eventbus.New(), Endpoints: testEndpoints, RunTimeout: time.Minute,
-		Sessions: func(_ config.Endpoint, c provider.SessionConfig) (provider.Session, error) {
-			sess.system = c.System
-			return sess, nil
-		}})
-	defer r.Shutdown(5 * time.Second)
+		"summary_topics":["CWE-411","nope"],"summary_phrasings":["两个人同时改同一行","两个人同时改同一行","orders stuck on row locks"]}`)
 
-	r.writeMissionLesson(context.Background(), "m-1")
+	m.writeMissionLesson(context.Background(), "m-1")
+	sess := h.Asked[0]
+	if sess.System != lessonSystem || sess.Endpoint != "mock" || sess.Model != "mock-researcher" || sess.MaxTokens != 8000 {
+		t.Fatalf("the model asked: %+v", sess)
+	}
 
-	if !strings.Contains(sess.input, "c13 [退出码 0]") || !strings.Contains(sess.input, "教训：按固定顺序锁库存行") || !strings.Contains(sess.input, "超市系统") {
-		t.Fatalf("the model did not get the record and the earlier lesson:\n%s", sess.input)
+	if !strings.Contains(sess.Input, "c13 [退出码 0]") || !strings.Contains(sess.Input, "教训：按固定顺序锁库存行") || !strings.Contains(sess.Input, "超市系统") {
+		t.Fatalf("the model did not get the record and the earlier lesson:\n%s", sess.Input)
 	}
 	if len(f.written) != 1 {
 		t.Fatalf("want one entry, got %d", len(f.written))
@@ -173,7 +157,7 @@ func TestWriteMissionLessonEndToEnd(t *testing.T) {
 	if strings.Join(e.Topics, ",") != "CWE-411,CWE-557" {
 		t.Fatalf("topics = %v", e.Topics)
 	}
-	if !strings.Contains(sess.input, "CWE-411 资源加锁问题 / Resource Locking Problems") {
+	if !strings.Contains(sess.Input, "CWE-411 资源加锁问题 / Resource Locking Problems") {
 		t.Fatal("the model did not get the topic list")
 	}
 	if e.Kind != store.KBKindLesson || e.Scope != store.KBScopeProject || e.ProjectID != "p-game" || !e.Searchable || e.DedupeKey != "lesson:m-1" {
@@ -195,11 +179,11 @@ func TestWriteMissionLessonEndToEnd(t *testing.T) {
 	if len(f.tagged) != 1 || f.tagged[0] != "m-1|CWE-411|两个人同时改同一行;orders stuck on row locks" {
 		t.Fatalf("summary tags = %v", f.tagged)
 	}
-	if len(f.events) != 1 || f.events[0].Type != core.EvKBLesson {
-		t.Fatalf("events = %+v", f.events)
+	if len(h.Events) != 1 || h.Events[0].Type != core.EvKBLesson {
+		t.Fatalf("events = %+v", h.Events)
 	}
 	var p lessonEventPayload
-	_ = json.Unmarshal(f.events[0].Payload, &p)
+	_ = json.Unmarshal(h.Events[0].Payload, &p)
 	if p.Lessons != 1 || p.Cited != 1 || p.Ref == "" {
 		t.Fatalf("event payload = %+v", p)
 	}
@@ -208,20 +192,17 @@ func TestWriteMissionLessonEndToEnd(t *testing.T) {
 // Nothing worth keeping: no entry, and the reason is recorded.
 func TestWriteMissionLessonSkips(t *testing.T) {
 	f := &lessonFake{src: lessonSource()}
-	sess := &replySession{reply: `{"lessons":[],"skip_reason":"只是资料汇总","summary_topics":[],"summary_phrasings":["查竞品价格"]}`}
-	r := New(Options{Store: f, Bus: eventbus.New(), Endpoints: testEndpoints, RunTimeout: time.Minute,
-		Sessions: func(config.Endpoint, provider.SessionConfig) (provider.Session, error) { return sess, nil }})
-	defer r.Shutdown(5 * time.Second)
-	r.writeMissionLesson(context.Background(), "m-1")
+	m, h := lessonModule(f, `{"lessons":[],"skip_reason":"只是资料汇总","summary_topics":[],"summary_phrasings":["查竞品价格"]}`)
+	m.writeMissionLesson(context.Background(), "m-1")
 	if len(f.written) != 0 {
 		t.Fatalf("nothing should be written: %+v", f.written)
 	}
 	var p lessonEventPayload
-	if len(f.events) == 1 {
-		_ = json.Unmarshal(f.events[0].Payload, &p)
+	if len(h.Events) == 1 {
+		_ = json.Unmarshal(h.Events[0].Payload, &p)
 	}
 	if p.Skipped != "只是资料汇总" {
-		t.Fatalf("skip not recorded: %+v", f.events)
+		t.Fatalf("skip not recorded: %+v", h.Events)
 	}
 	// No lesson, but the summary is still tagged.
 	if len(f.tagged) != 1 || f.tagged[0] != "m-1||查竞品价格" || !p.SummaryTagged {

@@ -20,6 +20,7 @@ import (
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/prompts"
+	"github.com/minbx/collegent/internal/provider"
 	"github.com/minbx/collegent/internal/sandbox"
 	"github.com/minbx/collegent/internal/tools"
 )
@@ -467,12 +468,53 @@ func (r *Runner) bindModules() {
 	}
 }
 
-// StartModules starts each Starter's own work, each on its own; the server
-// calls it once it is up.
+// StartModules starts each Starter; the server calls it before it takes
+// requests.
 func (r *Runner) StartModules(ctx context.Context) {
 	for _, s := range module.Each[module.Starter](r.mods) {
-		go s.Start(ctx)
+		s.Start(ctx)
 	}
+}
+
+// missionEnded tells the MissionEnders that a mission has ended.
+func (r *Runner) missionEnded(ctx context.Context, missionID string) {
+	for _, m := range module.Each[module.MissionEnder](r.mods) {
+		m.MissionEnded(ctx, missionID)
+	}
+}
+
+func (h hostView) Ask(ctx context.Context, a module.Ask) (module.Answer, error) {
+	r := h.r
+	s, err := r.resolve(core.AgentConfig{Name: a.Name, Endpoint: a.Endpoint, Model: a.Model}, a.Purpose, core.RoleCommander)
+	if err != nil {
+		return module.Answer{}, err
+	}
+	model := s.model
+	if a.MaxTokens > 0 {
+		model.MaxTokens = int64(a.MaxTokens)
+	}
+	sess, err := r.newSess(s.ep, provider.SessionConfig{Model: model, System: a.System})
+	if err != nil {
+		return module.Answer{}, err
+	}
+	sess.AddUserText(a.Input)
+	release, err := r.endpoints.Acquire(ctx, s.ep.ID)
+	if err != nil {
+		return module.Answer{}, err
+	}
+	turn, err := sess.Next(ctx, func(provider.Delta) {})
+	release()
+	if err != nil {
+		return module.Answer{}, err
+	}
+	return module.Answer{Text: turn.Text, Usage: turn.Usage, CostUSD: provider.Cost(model.Price, turn.Usage)}, nil
+}
+
+func (h hostView) Emit(ctx context.Context, ev core.Event) error {
+	if h.r.bus != nil {
+		h.r.bus.Publish(ev)
+	}
+	return h.r.store.AppendEvent(ctx, &ev)
 }
 
 // runEnded tells the RunEnders that a run ended for good.

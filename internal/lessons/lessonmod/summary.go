@@ -1,12 +1,12 @@
-package orchestrator
+package lessonmod
 
 // A mission's output flows upward when it ends: one kb_entries row with
 // scope='project', kind='summary' and dedupe_key='mission:<mission_id>', so the
 // knowledge outlives the team it came from (team-scope rows die with the team).
 //
-// The hook is called from Runner.finish (the run that saw FinishMissionIfDone
-// return true: every run of the mission has written its final row by then) and
-// from markDispatched (all runs ended before dispatch finished). It is a
+// The platform calls MissionEnded from the run that saw FinishMissionIfDone
+// return true (every run of the mission has written its final row by then)
+// and when all runs ended before dispatch finished. It is a
 // best-effort side effect: a failure is logged and recorded as an event, never
 // returned, so a mission that finished stays finished.
 
@@ -21,6 +21,7 @@ import (
 
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/store"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 const (
@@ -38,14 +39,6 @@ const (
 	missionInterventionTotalLimit = 2000
 )
 
-// missionSummaryStore is the part of the store the hook needs. It is a separate
-// interface so Runner.Store (and every test fake built on it) does not grow
-// KB-only methods: a store without it simply logs a warning.
-type missionSummaryStore interface {
-	LoadMissionSummarySource(ctx context.Context, missionID string) (store.MissionSummarySource, []store.MissionSummaryRun, error)
-	UpsertMissionSummary(ctx context.Context, in store.MissionSummaryInput) (store.KBRecord, bool, error)
-}
-
 // missionSummaryEventPayload travels on the bus and in the event log.
 type missionSummaryEventPayload struct {
 	MissionID string `json:"mission_id"`
@@ -60,24 +53,20 @@ func missionSummaryDedupeKey(missionID string) string {
 	return "mission:" + strings.TrimSpace(missionID)
 }
 
-// writeMissionEndSummary writes the mission's project-scope summary. It never
+// MissionEnded writes the mission's project-scope summary. It never
 // returns an error and never panics: the mission row is already finished when it
 // runs, and nothing here may roll that back.
-func (r *Runner) writeMissionEndSummary(ctx context.Context, missionID string) {
+func (m *Module) MissionEnded(ctx context.Context, missionID string) {
 	missionID = strings.TrimSpace(missionID)
-	if r == nil || r.store == nil || missionID == "" {
+	if missionID == "" {
 		return
 	}
 	defer func() {
 		if p := recover(); p != nil {
-			r.log.Warn("mission summary hook panicked", "mission", missionID, "panic", p)
+			m.log.Warn("mission summary hook panicked", "mission", missionID, "panic", p)
 		}
 	}()
-	st, ok := r.store.(missionSummaryStore)
-	if !ok {
-		r.log.Warn("store cannot write knowledge-base entries; mission summary skipped", "mission", missionID)
-		return
-	}
+	st := m.st
 	// The caller may hand over a 5-second context (markDispatched) or one that
 	// is already cancelled; the summary deserves its own budget, and its
 	// failure must not leak into the mission path.
@@ -86,13 +75,13 @@ func (r *Runner) writeMissionEndSummary(ctx context.Context, missionID string) {
 
 	src, runs, err := st.LoadMissionSummarySource(ctx, missionID)
 	if err != nil {
-		r.missionSummaryFailed(ctx, missionID, "", err)
+		m.missionSummaryFailed(ctx, missionID, "", err)
 		return
 	}
 	if len(runs) == 0 {
 		// Nothing ran: there is no output to roll up, and an empty project
 		// summary would only add noise.
-		r.log.Info("mission summary skipped: the mission has no runs", "mission", missionID)
+		m.log.Info("mission summary skipped: the mission has no runs", "mission", missionID)
 		return
 	}
 	title, body, tokens, meta := buildMissionSummary(src, runs)
@@ -101,41 +90,36 @@ func (r *Runner) writeMissionEndSummary(ctx context.Context, missionID string) {
 		TokenCount: tokens, DedupeKey: missionSummaryDedupeKey(src.MissionID), Meta: meta, Runs: runs,
 	})
 	if err != nil {
-		r.missionSummaryFailed(ctx, missionID, runs[0].RunID, err)
+		m.missionSummaryFailed(ctx, missionID, runs[0].RunID, err)
 		return
 	}
-	r.log.Info("mission summary written to the project knowledge base",
+	m.log.Info("mission summary written to the project knowledge base",
 		"mission", missionID, "ref", rec.Ref, "inserted", inserted, "runs", len(runs), "tokens", tokens)
-	r.missionSummaryEvent(ctx, runs[0].RunID, missionSummaryEventPayload{
+	m.missionSummaryEvent(ctx, runs[0].RunID, missionSummaryEventPayload{
 		MissionID: missionID, Ref: rec.Ref, Inserted: inserted, Runs: len(runs),
 	})
 	// The lesson needs a model call; it runs in the background so the
 	// finish path does not wait for it.
 	if inserted {
-		r.startMissionLesson(missionID)
+		m.startMissionLesson(missionID)
 	}
 }
 
 // missionSummaryFailed is the whole failure policy: a warning and an event.
-func (r *Runner) missionSummaryFailed(ctx context.Context, missionID, runID string, err error) {
-	r.log.Warn("mission summary failed; the mission stays finished", "mission", missionID, "err", err)
-	r.missionSummaryEvent(ctx, runID, missionSummaryEventPayload{MissionID: missionID, Error: err.Error()})
+func (m *Module) missionSummaryFailed(ctx context.Context, missionID, runID string, err error) {
+	m.log.Warn("mission summary failed; the mission stays finished", "mission", missionID, "err", err)
+	m.missionSummaryEvent(ctx, runID, missionSummaryEventPayload{MissionID: missionID, Error: err.Error()})
 }
 
 // missionSummaryEvent records the outcome in the append-only event log and on
 // the bus. Failing to record it is logged, never propagated.
-func (r *Runner) missionSummaryEvent(ctx context.Context, runID string, p missionSummaryEventPayload) {
+func (m *Module) missionSummaryEvent(ctx context.Context, runID string, p missionSummaryEventPayload) {
 	raw, err := json.Marshal(p)
 	if err != nil {
 		return
 	}
-	ev := core.Event{RunID: runID, Type: core.EvKBMissionSummary, Payload: raw}
-	if r.bus != nil {
-		r.bus.Publish(ev)
-	}
-	e := ev
-	if err := r.store.AppendEvent(ctx, &e); err != nil {
-		r.log.Warn("record mission summary event", "mission", p.MissionID, "err", err)
+	if err := m.h.Emit(ctx, core.Event{RunID: runID, Type: core.EvKBMissionSummary, Payload: raw}); err != nil {
+		m.log.Warn("record mission summary event", "mission", p.MissionID, "err", err)
 	}
 }
 
@@ -146,7 +130,7 @@ func buildMissionSummary(src store.MissionSummarySource, runs []store.MissionSum
 	if strings.TrimSpace(src.Title) == "" {
 		title = "任务收尾：" + src.MissionID
 	}
-	title = clipRunes(title, missionSummaryTitleLimit)
+	title = tools.ClipRunes(title, missionSummaryTitleLimit)
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "# 任务收尾汇总\n\n任务：%s\n", oneLine(src.Title))
@@ -178,16 +162,16 @@ func buildMissionSummary(src store.MissionSummarySource, runs []store.MissionSum
 			summary = strings.TrimSpace(run.FinalText)
 		}
 		if summary != "" {
-			conclusions = append(conclusions, fmt.Sprintf("- 【%s】%s", label, oneLine(clipRunes(summary, missionSummaryItemLimit))))
+			conclusions = append(conclusions, fmt.Sprintf("- 【%s】%s", label, oneLine(tools.ClipRunes(summary, missionSummaryItemLimit))))
 		}
 		for _, f := range rep.Findings {
 			if text := strings.TrimSpace(f.Text); text != "" {
-				findings = append(findings, fmt.Sprintf("- 【%s】%s%s", label, findingMark(f), oneLine(clipRunes(text, missionSummaryItemLimit))))
+				findings = append(findings, fmt.Sprintf("- 【%s】%s%s", label, f.Mark(), oneLine(tools.ClipRunes(text, missionSummaryItemLimit))))
 			}
 		}
 		for _, q := range rep.OpenQuestions {
 			if text := strings.TrimSpace(q); text != "" {
-				questions = append(questions, fmt.Sprintf("- 【%s】%s", label, oneLine(clipRunes(text, missionSummaryItemLimit))))
+				questions = append(questions, fmt.Sprintf("- 【%s】%s", label, oneLine(tools.ClipRunes(text, missionSummaryItemLimit))))
 			}
 		}
 		if summary == "" && len(rep.Findings) == 0 && len(rep.OpenQuestions) == 0 {
@@ -221,7 +205,7 @@ func buildMissionSummary(src store.MissionSummarySource, runs []store.MissionSum
 	metaObj := map[string]any{
 		"source":        "mission_end_hook",
 		"mission_id":    src.MissionID,
-		"mission_title": clipRunes(oneLine(src.Title), 200),
+		"mission_title": tools.ClipRunes(oneLine(src.Title), 200),
 		"mission_mode":  src.Mode,
 		"runs":          runMeta,
 		"interventions": len(src.Interventions),
@@ -252,7 +236,7 @@ func appendInterventions(b *strings.Builder, ivs []store.MissionSummaryIntervent
 	items := make([]line, 0, len(sorted))
 	for _, iv := range sorted {
 		label, text := commanderMessage(iv.Kind, iv.Text)
-		text = oneLine(clipRunes(strings.TrimSpace(text), missionInterventionItemLimit))
+		text = oneLine(tools.ClipRunes(strings.TrimSpace(text), missionInterventionItemLimit))
 		if label == "" || text == "" {
 			continue
 		}
@@ -314,7 +298,7 @@ func missionRunLabel(src store.MissionSummarySource, run store.MissionSummaryRun
 		return fmt.Sprintf("团队%c", 'A'+rune(i%26))
 	}
 	if name := strings.TrimSpace(run.TeamName); name != "" {
-		return oneLine(clipRunes(name, 40))
+		return oneLine(tools.ClipRunes(name, 40))
 	}
 	return fmt.Sprintf("执行体%d", i+1)
 }

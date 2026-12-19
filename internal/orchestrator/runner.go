@@ -589,10 +589,10 @@ func (r *Runner) finish(ctx context.Context, rs *runState, result core.RunFinish
 	} else if done {
 		r.log.Info("mission finished; its whiteboards are now in the knowledge base", "mission", rs.mission.ID)
 		r.dropHub(rs.mission.ID)
-		// Roll the mission's output up to project scope. Best effort: the hook
-		// only logs a failure, it never fails the finish path (the mission is
-		// already finished by the statement above).
-		r.writeMissionEndSummary(persistCtx, rs.mission.ID)
+		// Roll the mission's output up to project scope (the lessons
+		// module). Best effort: a failure is logged, it never fails the
+		// finish path (the mission is already finished by the statement above).
+		r.missionEnded(persistCtx, rs.mission.ID)
 		if r.missionDone != nil {
 			r.missionDone(rs.mission.ID)
 		}

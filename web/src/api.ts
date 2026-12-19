@@ -3,7 +3,7 @@ import type * as auth from "./gen/auth";
 import type * as core from "./gen/core";
 import type * as cost from "./gen/cost";
 import type * as dossier from "./gen/dossier";
-import type * as orchestrator from "./gen/orchestrator";
+import type * as lessons from "./gen/lessons";
 import type * as plugins from "./gen/plugins";
 import type * as remote from "./gen/remote";
 import type * as skillpkg from "./gen/skillpkg";
@@ -332,7 +332,7 @@ export const getKBEntry = (ref: string) => request<KBEntryDetail>(`/api/kb/entri
 export type KBTopic = Refine<api.KBTopic, { vocab: "CWE" | "ACM" }>;
 export const listKBTopics = () => request<KBTopic[]>("/api/kb/topics");
 
-// Skills (internal/api/skills.go): ways of doing a kind of work, distilled
+// Skills (internal/skills/skillmod; drafting: internal/lessons/lessonmod): ways of doing a kind of work, distilled
 // from reviewed lessons and handed to the agents of the projects that enable them.
 export type SkillStatus = "drafting" | "pending" | "active" | "failed" | "retired";
 /** What the skill writer or the import check recorded about a skill (skills.meta). */
@@ -353,7 +353,7 @@ export type SkillFlag = skillpkg.Flag;
 export type SkillFile = store.SkillFileInfo;
 export type SkillDetail = Refine<skills.SkillDetail, { skill: Skill }>;
 export type SkillImportResult = Refine<skills.SkillImportResult, { skill: Skill }>;
-export type SkillCandidate = orchestrator.SkillCandidate;
+export type SkillCandidate = lessons.SkillCandidate;
 
 export const listSkills = (retired = false) => request<Skill[]>(`/api/skills${retired ? "?retired=1" : ""}`);
 export const getSkill = (id: string) => request<SkillDetail>(`/api/skills/${enc(id)}`);

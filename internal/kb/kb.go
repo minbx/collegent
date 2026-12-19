@@ -4,6 +4,7 @@
 package kb
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"unicode"
@@ -188,4 +189,47 @@ func excerpt(text, token string, radius int) string {
 		s += "…"
 	}
 	return s
+}
+
+// TopicScore is what one shared topic adds to an entry's score: about as
+// much as a good lexical match, so a lesson on the same kind of problem in
+// other words ranks next to one that shares the searcher's words.
+const TopicScore = 0.5
+
+// SharedTopics counts the topics two lists have in common.
+func SharedTopics(a, b []string) int {
+	n := 0
+	for _, x := range a {
+		for _, y := range b {
+			if x == y {
+				n++
+				break
+			}
+		}
+	}
+	return n
+}
+
+// BodyLead is the first non-empty, non-heading line of a body.
+func BodyLead(body string) string {
+	for _, l := range strings.Split(body, "\n") {
+		l = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(l), "#-*"))
+		if l != "" {
+			return l
+		}
+	}
+	return ""
+}
+
+// MatchText is what a search matches an entry against: its body, plus the
+// other phrasings the lesson hook put in a mission summary's meta (a lesson
+// carries them in its body already).
+func MatchText(body string, meta json.RawMessage) string {
+	var m struct {
+		OtherPhrasings []string `json:"other_phrasings"`
+	}
+	if len(meta) == 0 || json.Unmarshal(meta, &m) != nil || len(m.OtherPhrasings) == 0 {
+		return body
+	}
+	return body + "\n别的场景可能这样说：" + strings.Join(m.OtherPhrasings, "；")
 }

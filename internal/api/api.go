@@ -66,7 +66,6 @@ func (s *Server) Init(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	s.failStaleSkillDrafts(ctx)
 	if n == 0 {
 		tok, _, err := auth.NewToken()
 		if err != nil {
@@ -121,9 +120,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/teams/{id}/clone", operator(s.cloneTeam))
 	mux.HandleFunc("GET /api/missions", viewer(s.listMissions))
 	mux.HandleFunc("GET /api/missions/{id}", viewer(s.getMission))
-	mux.HandleFunc("POST /api/missions/{id}/lesson", admin(s.rewriteMissionLesson))
 	mux.HandleFunc("GET /api/replay", viewer(s.replay))
 	mux.HandleFunc("GET /api/kb/search", viewer(s.searchKB))
+	mux.HandleFunc("GET /api/kb/topics", viewer(s.kbTopics))
 	// The knowledge base as a browsable place (the sandbox draws it as a library):
 	// a metadata list and one entry with its body. Read-only; signed-in people see
 	// every entry (the handlers bypass kb_can_read; agent tools still obey it),
@@ -132,7 +131,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/kb/entries/{ref}", viewer(s.getKBEntry))
 	mux.HandleFunc("POST /api/kb/entries/{ref}/share", admin(s.shareKBEntry))
 	mux.HandleFunc("POST /api/kb/entries/{ref}/review", admin(s.reviewKBEntry))
-	s.skillRoutes(mux, viewer, operator, admin)
 	mux.HandleFunc("GET /api/teams/{id}", viewer(s.getTeam))
 
 	mux.HandleFunc("GET /api/commander", operator(s.getCommander))

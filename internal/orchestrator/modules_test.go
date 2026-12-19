@@ -24,6 +24,13 @@ type probe struct {
 	seats  []module.Seat
 	host   module.Host
 	ended  []module.RunEnd // RunEnded, after the background work it started
+	tasks  []string        // MissionEnded
+}
+
+func (p *probe) MissionEnded(_ context.Context, id string) {
+	p.mu.Lock()
+	p.tasks = append(p.tasks, id)
+	p.mu.Unlock()
 }
 
 type probeKey struct{}
@@ -78,6 +85,9 @@ func TestModulesJoinRunsAndTheirLayouts(t *testing.T) {
 	// Shutdown waited for the work RunEnded left in the background.
 	if want := []module.RunEnd{{RunID: "run-1", Team: true, Status: core.RunSucceeded}}; !slices.Equal(p.ended, want) {
 		t.Fatalf("RunEnded: %+v", p.ended)
+	}
+	if len(p.tasks) != 1 || p.tasks[0] == "" {
+		t.Fatalf("MissionEnded once, for the run's task: %v", p.tasks)
 	}
 	if p.host.Traits().Kind("sandbox_run") != module.KindCommand || !p.host.Traits().Risky("probe_member") {
 		t.Error("the host's traits are the platform's and the modules'")
@@ -203,4 +213,38 @@ func callTool(t *testing.T, ts []tools.Tool, name string, in any) (string, error
 	}
 	t.Fatalf("no tool %s", name)
 	return "", nil
+}
+
+func TestHostAskAndEmit(t *testing.T) {
+	st, bus, log := newMemStore(), eventbus.New(), &sessionLog{}
+	r := New(Options{Store: st, Bus: bus, Endpoints: testEndpoints, Sessions: log.open})
+	defer r.Shutdown(5 * time.Second)
+	h := hostView{r}
+	a, err := h.Ask(context.Background(), module.Ask{Name: "教训整理", Endpoint: "mock", Model: "mock-researcher", MaxTokens: 8000, System: "系统", Input: "你好"})
+	if err != nil || a.Text == "" {
+		t.Fatalf("ask: %+v %v", a, err)
+	}
+	if c := log.all(); len(c) != 1 || c[0].System != "系统" || c[0].Model.MaxTokens != 8000 || c[0].Model.ID != "mock-researcher" {
+		t.Fatalf("session: %+v", c)
+	}
+	if _, err := h.Ask(context.Background(), module.Ask{Name: "教训整理", Endpoint: "nowhere", Model: "m"}); err == nil || !strings.Contains(err.Error(), "教训整理") {
+		t.Fatalf("an unknown endpoint: %v", err)
+	}
+
+	sub := bus.Subscribe("run-9")
+	defer sub.Close()
+	if err := h.Emit(context.Background(), core.Event{RunID: "run-9", Type: core.EvKBLesson, Payload: json.RawMessage(`{}`)}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case ev := <-sub.C:
+		if ev.Type != core.EvKBLesson {
+			t.Fatalf("bus: %+v", ev)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("not on the bus")
+	}
+	if !slices.ContainsFunc(st.events, func(e core.Event) bool { return e.RunID == "run-9" && e.Type == core.EvKBLesson }) {
+		t.Fatal("not in the record")
+	}
 }

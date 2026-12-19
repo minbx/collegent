@@ -164,20 +164,6 @@ func findingTally(fs []core.Finding) string {
 	return line
 }
 
-// findingMark is the short form for summaries that go into the knowledge
-// base: an inference or a finding that did not check out must not be read
-// later as an established fact.
-func findingMark(f core.Finding) string {
-	var m string
-	if f.Basis == core.BasisInferred {
-		m = "（推断）"
-	}
-	if len(f.Problems) > 0 {
-		m += "（平台核对有问题）"
-	}
-	return m
-}
-
 // nextStepLines lists what the report asks the reader to decide.
 func nextStepLines(ns []core.NextStep) []string {
 	var out []string

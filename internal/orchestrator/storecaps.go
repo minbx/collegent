@@ -17,7 +17,6 @@ var (
 	_ holdStore               = (*store.Store)(nil)
 	_ missionAcceptanceSetter = (*store.Store)(nil)
 	_ missionNotices          = (*store.Store)(nil)
-	_ missionSummaryStore     = (*store.Store)(nil)
 	_ pauseReasonStore        = (*store.Store)(nil)
 	_ progressReader          = (*store.Store)(nil)
 	_ progressStore           = (*store.Store)(nil)

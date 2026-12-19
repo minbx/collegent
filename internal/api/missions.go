@@ -109,23 +109,3 @@ func (s *Server) searchKB(w http.ResponseWriter, r *http.Request, _ auth.User) {
 	}
 	writeJSON(w, http.StatusOK, out)
 }
-
-// rewriteMissionLesson serves POST /api/missions/{id}/lesson (admin): the
-// platform writes the finished mission's lesson again, in the background — for
-// a mission that ended before lessons existed, or after the lesson hook
-// changed. A lesson a person already reviewed is kept (409).
-func (s *Server) rewriteMissionLesson(w http.ResponseWriter, r *http.Request, _ auth.User) {
-	err := s.Runner.RewriteMissionLesson(r.Context(), r.PathValue("id"))
-	switch {
-	case errors.Is(err, store.ErrNotFound):
-		writeErr(w, http.StatusNotFound, "Task not found")
-	case errors.Is(err, store.ErrLessonReviewed):
-		writeErr(w, http.StatusConflict, "The lessons of this task have already been reviewed and will not be rewritten")
-	case errors.Is(err, orchestrator.ErrBadRequest):
-		writeErr(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), orchestrator.ErrBadRequest.Error()+": "))
-	case err != nil:
-		s.internal(w, err)
-	default:
-		writeJSON(w, http.StatusAccepted, map[string]any{"mission_id": r.PathValue("id"), "started": true})
-	}
-}
