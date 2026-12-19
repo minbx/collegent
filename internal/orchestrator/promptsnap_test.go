@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -191,6 +192,17 @@ func TestPromptSnapshots(t *testing.T) {
 			}
 		}
 	}
+	traits := toolTraits(got)
+	tpath := filepath.Join(dir, "tool-traits.txt")
+	if *updatePrompts {
+		if err := os.WriteFile(tpath, []byte(traits), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	} else if want, err := os.ReadFile(tpath); err != nil {
+		t.Error(err)
+	} else if d := firstDiff(string(want), traits); d != "" {
+		t.Errorf("%s changed:\n%s", tpath, d)
+	}
 	if !*updatePrompts {
 		// An agent that no longer gets a session is a change too.
 		files, _ := filepath.Glob(filepath.Join(dir, "*", "*.txt"))
@@ -246,6 +258,47 @@ func snapAuditor(t *testing.T) map[string]string {
 	}
 	waitFor(t, "the auditor's session", func() bool { return len(log.all()) > 0 })
 	return map[string]string{"auditor": renderSession(log.all()[0])}
+}
+
+var toolHeading = regexp.MustCompile(`(?m)^## (\S+)$`)
+
+// toolTraits is what the platform knows about each tool besides its spec:
+// its line in the admin catalog, whether a resumed run may repeat it
+// (read-only) or must hold for a person (risky), whether the progress
+// snapshot skips it and how it words a call, and the reason an audit gives
+// for a run that used it.
+func toolTraits(got map[string]map[string]string) string {
+	catalog := map[string]core.ToolInfo{}
+	names := map[string]bool{}
+	for _, c := range Catalog() {
+		catalog[c.Name] = c
+		names[c.Name] = true
+	}
+	for _, agents := range got {
+		for _, text := range agents {
+			for _, m := range toolHeading.FindAllStringSubmatch(text, -1) {
+				names[m[1]] = true
+			}
+		}
+	}
+	base := strings.Join(riskReasons(core.Run{Status: core.RunSucceeded}, nil), "|")
+	var lines []string
+	for name := range names {
+		raw, _ := json.Marshal(core.ToolResultPayload{Name: name})
+		audit := strings.Join(riskReasons(core.Run{Status: core.RunSucceeded}, []core.Event{{Type: core.EvToolResult, Payload: raw}}), "|")
+		if audit == base {
+			audit = "-"
+		}
+		c := catalog[name]
+		lines = append(lines, fmt.Sprintf("%s\tcatalog=%s:%s\treadonly=%v\trisky=%v\tquiet=%v\tprogress=%s\taudit=%s",
+			name, c.Group, c.Description, readOnlyTools[name], riskyTools[name], progressQuiet(name), progressPhrase(progressAction{name: name}), audit))
+	}
+	slices.Sort(lines)
+	var cat []string
+	for _, c := range Catalog() {
+		cat = append(cat, c.Name)
+	}
+	return strings.Join(lines, "\n") + "\n\ncatalog order: " + strings.Join(cat, " ") + "\n"
 }
 
 // firstDiff shows where two texts part, with a few lines around it.

@@ -1,0 +1,104 @@
+answer_team	catalog=commander:答复队长的请示，任务接着做。	readonly=false	risky=false	quiet=false	progress=调用了 answer_team	audit=-
+ask_commander	catalog=leader:停下来请示派活的主智能体，任务不结束；答复从 wait_for_messages 收到。	readonly=false	risky=false	quiet=false	progress=请示了主智能体	audit=-
+assign_task	catalog=leader:给成员分配任务。	readonly=false	risky=false	quiet=false	progress=给成员派了活	audit=-
+assign_wallet	catalog=commander:把钱包交给团队或收回。	readonly=false	risky=false	quiet=false	progress=调用了 assign_wallet	audit=-
+audit_actions	catalog=:	readonly=false	risky=false	quiet=false	progress=调用了 audit_actions	audit=-
+audit_confidential_notes	catalog=:	readonly=false	risky=false	quiet=false	progress=调用了 audit_confidential_notes	audit=-
+audit_event	catalog=:	readonly=false	risky=false	quiet=false	progress=调用了 audit_event	audit=-
+audit_files	catalog=:	readonly=false	risky=false	quiet=false	progress=调用了 audit_files	audit=-
+audit_messages	catalog=:	readonly=false	risky=false	quiet=false	progress=调用了 audit_messages	audit=-
+audit_overview	catalog=:	readonly=false	risky=false	quiet=false	progress=调用了 audit_overview	audit=-
+audit_read_file	catalog=:	readonly=false	risky=false	quiet=false	progress=调用了 audit_read_file	audit=-
+audit_whiteboard	catalog=:	readonly=false	risky=false	quiet=false	progress=调用了 audit_whiteboard	audit=-
+backlog_add	catalog=leader:把一批独立的工作登记进待办清单；队员一空闲，平台就自动派下一条（干净对话、带时限、附上之前尝试的结果）。	readonly=false	risky=false	quiet=false	progress=调用了 backlog_add	audit=-
+backlog_list	catalog=leader:看待办清单：每条的状态、优先级、谁在做、试过几次。	readonly=false	risky=false	quiet=false	progress=调用了 backlog_list	audit=-
+backlog_update	catalog=leader:调整待办：改优先级、加备注、把受阻的放回、撤下或关闭。	readonly=false	risky=false	quiet=false	progress=调用了 backlog_update	audit=-
+browse_skill_repo	catalog=commander:列出一个公开 GitHub 仓库里有哪些 Skill（带 SKILL.md 的目录）及其简介；只读。	readonly=false	risky=false	quiet=false	progress=调用了 browse_skill_repo	audit=-
+cancel_run	catalog=commander:停止进行中的任务。	readonly=false	risky=false	quiet=false	progress=调用了 cancel_run	audit=-
+confidential_note	catalog=member:私下记一笔（树洞）：队友和队长都看不到，审计员和用户能看（引用了它的审计报告，主智能体也能读到）；队员和队长都有。	readonly=false	risky=false	quiet=false	progress=私下记了一笔	audit=-
+create_team	catalog=commander:创建团队。	readonly=false	risky=false	quiet=false	progress=调用了 create_team	audit=-
+create_wallet	catalog=commander:新建钱包，交给团队或留作项目金库。	readonly=false	risky=false	quiet=false	progress=调用了 create_wallet	audit=-
+ctfd__challenges	catalog=:	readonly=false	risky=false	quiet=false	progress=调用了 ctfd__challenges	audit=-
+ctfd__submit	catalog=:	readonly=false	risky=false	quiet=false	progress=调用了 ctfd__submit	audit=-
+delete_team	catalog=commander:删除团队（总是先请你确认）。	readonly=false	risky=false	quiet=false	progress=调用了 delete_team	audit=-
+enable_skill	catalog=commander:在本项目启用或停用一个已审核通过的 Skill。它自己的主意要先请你确认。	readonly=false	risky=false	quiet=false	progress=调用了 enable_skill	audit=-
+freeze_wallet	catalog=commander:冻结钱包（解冻总是先请你确认）。	readonly=false	risky=false	quiet=false	progress=调用了 freeze_wallet	audit=-
+get_default_prompt	catalog=commander:查看所有项目的默认提示词和按模型的版本（仅管理员的对话）。	readonly=true	risky=false	quiet=false	progress=调用了 get_default_prompt	audit=-
+get_dossier	catalog=commander:查看模型档案（某个岗位上各模型的评分分布、评语和平台记录，不含总分和排名）。	readonly=true	risky=false	quiet=false	progress=调用了 get_dossier	audit=-
+get_mission	catalog=commander:查看任务的过程：各团队、阶段、状态和报告。	readonly=true	risky=false	quiet=false	progress=调用了 get_mission	audit=-
+get_prompt	catalog=commander:查看本项目或某个团队的系统提示词和成员职责。	readonly=true	risky=false	quiet=false	progress=调用了 get_prompt	audit=-
+get_run	catalog=commander:查看某次执行的进度和报告。	readonly=true	risky=false	quiet=false	progress=调用了 get_run	audit=-
+get_whiteboard	catalog=commander:查看某个团队的白板，任务进行中也可以。	readonly=true	risky=false	quiet=false	progress=调用了 get_whiteboard	audit=-
+grant_plugin	catalog=commander:授权团队使用插件（总是先请你确认）。	readonly=false	risky=false	quiet=false	progress=调用了 grant_plugin	audit=-
+grant_remote_computer	catalog=commander:授权团队使用远程电脑（总是先请你确认）。	readonly=false	risky=false	quiet=false	progress=调用了 grant_remote_computer	audit=-
+import_skill	catalog=commander:从 GitHub 导入一个 Skill 目录，进「待审核」；主智能体不能审核通过，要人在 Skill 页审核。它自己的主意要先请你确认。	readonly=false	risky=false	quiet=false	progress=调用了 import_skill	audit=-
+item_result	catalog=member:交回待办条目：结果、试过没成的路、下一步建议、文件，每项限长。	readonly=false	risky=false	quiet=false	progress=调用了 item_result	audit=-
+kb_read	catalog=all:按引用读知识库原文（kb_… / note: / run: / mission:），支持分页；无权限返回 forbidden。	readonly=true	risky=false	quiet=false	progress=读了知识库原文	audit=-
+kb_search	catalog=all:查知识库：默认只给 summary/progress 的摘要（不含正文）；note 要显式指定 kinds。可在派发时关闭。	readonly=true	risky=false	quiet=false	progress=查了知识库	audit=-
+list_models	catalog=commander:列出可用的模型和价格。	readonly=true	risky=false	quiet=false	progress=调用了 list_models	audit=-
+list_plugins	catalog=commander:列出插件、它们的工具和放行规则，以及被授权的团队。	readonly=true	risky=false	quiet=false	progress=调用了 list_plugins	audit=-
+list_queue	catalog=leader:看每个成员正在做的任务和排在后面的任务（带任务编号）。	readonly=false	risky=false	quiet=false	progress=调用了 list_queue	audit=-
+list_remote_computers	catalog=commander:列出远程电脑和被授权的团队。	readonly=true	risky=false	quiet=false	progress=调用了 list_remote_computers	audit=-
+list_run_files	catalog=commander:列出某次执行留下的文件：团队共享文件夹和各成员电脑里的。	readonly=true	risky=false	quiet=false	progress=调用了 list_run_files	audit=-
+list_runs	catalog=commander:列出最近的任务执行。	readonly=true	risky=false	quiet=false	progress=调用了 list_runs	audit=-
+list_skills	catalog=commander:看平台上的 Skill：用途、来源、状态（待审核 / 可用）、本项目有没有启用。	readonly=false	risky=false	quiet=false	progress=调用了 list_skills	audit=-
+list_teams	catalog=commander:列出团队、成员使用的模型和团队能用的插件。	readonly=true	risky=false	quiet=false	progress=调用了 list_teams	audit=-
+list_wallets	catalog=commander:列出本项目的钱包和余额。	readonly=true	risky=false	quiet=false	progress=调用了 list_wallets	audit=-
+memo_read	catalog=agent:读自己的私人备忘。	readonly=true	risky=false	quiet=false	progress=看了自己的备忘	audit=-
+memo_write	catalog=agent:写私人备忘，只有自己能看到（网页上的人也能看）。	readonly=false	risky=false	quiet=false	progress=记了私人备忘	audit=-
+message_participant	catalog=mission:多团队协作/分工任务：队长按代号给任何参与者发消息。	readonly=false	risky=false	quiet=false	progress=调用了 message_participant	audit=-
+mission_boards	catalog=mission:多团队任务：匿名查看其他团队的白板（挑错任务中按阶段开放）。	readonly=true	risky=false	quiet=false	progress=调用了 mission_boards	audit=-
+mission_directory	catalog=mission:多团队协作/分工任务：列出所有参与者的匿名代号和各自在做什么。	readonly=true	risky=false	quiet=false	progress=调用了 mission_directory	audit=-
+nas_list	catalog=leader:查看团队 NAS 上的文件（只读）。	readonly=true	risky=false	quiet=false	progress=列了目录	audit=-
+nas_read	catalog=leader:读团队 NAS 上的文件（只读）。	readonly=true	risky=false	quiet=false	progress=读了一个文件	audit=-
+note_add	catalog=member:往团队白板贴条目：线索（附来源）、推断（注明依据）、疑点。	readonly=false	risky=false	quiet=false	progress=在白板上记了一条	audit=-
+note_check	catalog=member:用了队友的突破之后，说它成立还是不成立；推翻会撤回发给所有收到过它的人。	readonly=false	risky=false	quiet=false	progress=调用了 note_check	audit=-
+note_list	catalog=member:查看团队白板（队长也可用）。	readonly=true	risky=false	quiet=false	progress=看了白板	audit=-
+note_review	catalog=leader:审核白板条目：已核实、有争议或已排除。	readonly=false	risky=false	quiet=false	progress=审核了白板条目	audit=-
+notify_members	catalog=leader:在队员干活时把一条发现或更正推给指定的人（下一次调用工具后看到），有频率上限。	readonly=false	risky=false	quiet=false	progress=调用了 notify_members	audit=-
+plan_milestones	catalog=leader:把任务拆成里程碑。	readonly=false	risky=false	quiet=false	progress=拆了里程碑	audit=-
+read_run_file	catalog=commander:读某次执行留下的文本文件（前 40 KB）。	readonly=true	risky=false	quiet=false	progress=调用了 read_run_file	audit=-
+remote_copy_from_nas	catalog=remote:把团队 NAS 里的文件（如插件取回的附件）复制到远程电脑上，二进制文件也可以。	readonly=false	risky=false	quiet=false	progress=调用了 remote_copy_from_nas	audit=-
+remote_download	catalog=remote:由平台下载文件放到远程电脑上，记为来源，计入调用次数。	readonly=false	risky=false	quiet=false	progress=下载了一个文件	audit=-
+remote_list_files	catalog=remote:列出远程电脑上的文件。	readonly=true	risky=false	quiet=false	progress=列了目录	audit=-
+remote_read_file	catalog=remote:读远程电脑上的文件（队长也有，只读）。	readonly=true	risky=false	quiet=false	progress=读了一个文件	audit=-
+remote_run	catalog=remote:在团队被授权的远程电脑上运行命令（不是隔离环境）。	readonly=false	risky=true	quiet=false	progress=运行了一条命令	audit=用了远程电脑
+remote_write_file	catalog=remote:在远程电脑上写文件。	readonly=false	risky=true	quiet=false	progress=写了一个文件	audit=-
+replace_member	catalog=commander:把执行里某个队员换成另一个模型：新模型带着交接材料接手，进行中的任务重做，已结束的执行接着做。	readonly=false	risky=false	quiet=false	progress=调用了 replace_member	audit=-
+report_progress	catalog=leader:更新里程碑进度。	readonly=false	risky=false	quiet=false	progress=更新了里程碑进度	audit=-
+request_audit	catalog=commander:请独立审计员审查一次已结束的任务；不是用户要求的要先经用户批准。报告直接给用户，结束后主智能体也能用 get_run 读到。	readonly=false	risky=false	quiet=false	progress=调用了 request_audit	audit=-
+reset_default_prompt	catalog=commander:删除按模型的版本或恢复内置模板；总是先请你确认（仅管理员的对话）。	readonly=false	risky=false	quiet=false	progress=调用了 reset_default_prompt	audit=-
+reset_prompt	catalog=commander:让项目或团队的提示词恢复继承上一层。	readonly=false	risky=false	quiet=false	progress=调用了 reset_prompt	audit=-
+resume_run	catalog=commander:让结束了的团队执行接着做：文件、白板、里程碑都在，成员记得之前的工作。	readonly=false	risky=false	quiet=false	progress=调用了 resume_run	audit=-
+revoke_plugin	catalog=commander:取消团队使用插件的授权。	readonly=false	risky=false	quiet=false	progress=调用了 revoke_plugin	audit=-
+revoke_remote_computer	catalog=commander:取消团队使用远程电脑的授权。	readonly=false	risky=false	quiet=false	progress=调用了 revoke_remote_computer	audit=-
+sandbox_download	catalog=computer:由平台下载文件（PDF、表格等）放进沙箱，记为来源，计入调用次数。	readonly=false	risky=false	quiet=false	progress=下载了一个文件	audit=-
+sandbox_import	catalog=computer:把知识库里以前团队 NAS 上的文件复制到自己的沙箱。	readonly=false	risky=false	quiet=false	progress=从知识库导入了一个文件	audit=-
+sandbox_list_files	catalog=computer:列出沙箱里的文件。	readonly=true	risky=false	quiet=false	progress=列了目录	audit=-
+sandbox_read_file	catalog=computer:读沙箱里的文件。	readonly=true	risky=false	quiet=false	progress=读了一个文件	audit=-
+sandbox_run	catalog=computer:在自己的沙箱里运行命令（Python、数据处理、解析 PDF 等），不能联网。	readonly=false	risky=false	quiet=false	progress=运行了一条命令	audit=-
+sandbox_write_file	catalog=computer:在沙箱里写文件（/workspace 或团队 NAS /nas）。	readonly=false	risky=false	quiet=false	progress=写了一个文件	audit=-
+send_message	catalog=member:给队长发消息，或填队友名字直接发给队友（队长收到抄送）；做不到、缺东西时标成阻碍（平台会记进报告）；多团队任务中也可以填代号发给任何参与者。	readonly=false	risky=false	quiet=false	progress=给队长发了消息	audit=-
+set_acceptance	catalog=leader:任务没给验收标准时，队长先定下本队的完成标准（定好之前不能派活）；报告要逐条回答，平台核对证据。	readonly=false	risky=false	quiet=false	progress=调用了 set_acceptance	audit=-
+set_default_prompt	catalog=commander:修改所有项目的默认提示词或某个按模型的版本；总是先请你确认（仅管理员的对话）。	readonly=false	risky=false	quiet=false	progress=调用了 set_default_prompt	audit=-
+set_prompt	catalog=commander:修改本项目、某个团队的提示词或成员职责；改它自己的总是先请你确认。	readonly=false	risky=false	quiet=false	progress=调用了 set_prompt	audit=-
+share_files	catalog=commander:把执行留下的文件交给你：对话里出现下载卡片，可以逐个下载或打包下载。	readonly=false	risky=false	quiet=false	progress=调用了 share_files	audit=-
+skill_read	catalog=all:读本项目启用的某个 Skill 的全文（SKILL.md）或它的其他文件；只在项目启用了 Skill 时才有。	readonly=false	risky=false	quiet=false	progress=调用了 skill_read	audit=-
+start_run	catalog=commander:给团队派任务；多个团队时按你选的模式：竞赛、协作、分工或挑错。	readonly=false	risky=false	quiet=false	progress=调用了 start_run	audit=-
+start_solo_run	catalog=commander:让单个智能体完成任务。	readonly=false	risky=false	quiet=false	progress=调用了 start_solo_run	audit=-
+steer_run	catalog=commander:给正在跑的任务改方向（重新掌舵），任务不中断、不重启。	readonly=false	risky=false	quiet=false	progress=调用了 steer_run	audit=-
+submit_audit	catalog=:	readonly=false	risky=false	quiet=false	progress=调用了 submit_audit	audit=-
+submit_report	catalog=leader:提交最终的结构化报告。	readonly=false	risky=false	quiet=false	progress=提交了报告	audit=-
+update_team	catalog=commander:修改团队名称或成员。	readonly=false	risky=false	quiet=false	progress=调用了 update_team	audit=-
+view_image	catalog=computer:看电脑或 NAS 上的图片（网页截图、图表），只给能看图的模型。	readonly=true	risky=false	quiet=false	progress=调用了 view_image	audit=-
+wait_for_messages	catalog=leader:等待成员的汇报和消息。	readonly=false	risky=false	quiet=true	progress=调用了 wait_for_messages	audit=-
+wait_for_mission	catalog=commander:看整个任务现在的状态；不会等待，结束时收到平台通知。	readonly=true	risky=false	quiet=false	progress=调用了 wait_for_mission	audit=-
+wait_for_runs	catalog=commander:看执行现在的状态；不会等待，团队在后台跑，结束时收到平台通知。	readonly=true	risky=false	quiet=false	progress=调用了 wait_for_runs	audit=-
+wallet_history	catalog=vault-leader:查看团队钱包的收支和待批准的申请。	readonly=true	risky=false	quiet=false	progress=调用了 wallet_history	audit=动了金库
+wallet_info	catalog=vault:查看团队钱包的地址、各链余额和转账上限。	readonly=true	risky=false	quiet=false	progress=调用了 wallet_info	audit=动了金库
+wallet_transfer	catalog=vault-leader:申请从团队钱包转账；超限、新地址、原生币要人工批准。	readonly=false	risky=true	quiet=false	progress=申请了一笔转账	audit=动了金库
+web_fetch	catalog=research:读取网页正文并保存为来源，供报告引用。	readonly=true	risky=false	quiet=false	progress=读了一个网页	audit=-
+web_search	catalog=research:搜索网页，返回标题、链接和摘要。	readonly=true	risky=false	quiet=false	progress=搜索了网页	audit=-
+withdraw_tasks	catalog=leader:撤回还没开始的排队任务，拿回原文改派给别人。	readonly=false	risky=false	quiet=false	progress=调用了 withdraw_tasks	audit=-
+
+catalog order: web_search web_fetch memo_write memo_read kb_search kb_read skill_read view_image sandbox_run sandbox_write_file sandbox_read_file sandbox_list_files sandbox_download sandbox_import remote_run remote_read_file remote_write_file remote_list_files remote_download remote_copy_from_nas note_add note_list send_message item_result note_check notify_members mission_directory mission_boards message_participant nas_list nas_read plan_milestones note_review assign_task list_queue withdraw_tasks backlog_add backlog_list backlog_update wait_for_messages report_progress submit_report confidential_note ask_commander wallet_info wallet_history wallet_transfer list_skills browse_skill_repo import_skill enable_skill set_acceptance get_prompt set_prompt get_default_prompt set_default_prompt reset_default_prompt reset_prompt list_wallets create_wallet assign_wallet freeze_wallet list_models list_teams get_dossier create_team update_team delete_team start_run start_solo_run list_runs get_run get_whiteboard list_run_files read_run_file share_files wait_for_runs steer_run request_audit answer_team wait_for_mission get_mission list_remote_computers grant_remote_computer revoke_remote_computer list_plugins grant_plugin revoke_plugin cancel_run replace_member resume_run
