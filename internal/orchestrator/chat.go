@@ -17,7 +17,6 @@ import (
 	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/prompts"
 	"github.com/minbx/collegent/internal/provider"
-	"github.com/minbx/collegent/internal/skillpkg"
 	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/tools"
 )
@@ -67,8 +66,6 @@ const (
 type ChatManager struct {
 	r  *Runner
 	st ChatStore
-	// skillGitHub fetches skills for the Commander's import (commander_skills.go).
-	skillGitHub *skillpkg.GitHub
 	// model returns the Commander's model (an app-wide setting).
 	model func(ctx context.Context) (core.CommanderModel, error)
 
@@ -464,7 +461,6 @@ func (m *ChatManager) build(ctx context.Context, cs *chatState, conv core.Conver
 	reg := tools.NewRegistry(m.r.arrangeTools(ctx, cseat, map[string][]tools.Tool{
 		"research": research, "commander": m.commanderTools(conv.ID, cs),
 		"files": m.fileTools(cs), "prompts": m.promptTools(conv.ID, cs), "default-prompts": m.defaultPromptTools(conv.ID, cs),
-		"skills": m.skillTools(conv.ID, cs),
 	})...)
 	a, err := m.r.newAgent(rs, s, m.r.system(ctx, rs, prompts.Commander, s, nil), reg)
 	if err != nil {

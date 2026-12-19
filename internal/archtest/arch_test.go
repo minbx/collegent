@@ -194,7 +194,7 @@ var (
 		"internal/tools", "internal/provider", "internal/prompts", "internal/module", "internal/module/moduletest", "internal/toolcfg", "internal/runlimits", "internal/settings"}
 	// features: one capability each, used by the orchestrator and the API.
 	features = []string{"internal/remote", "internal/vault", "internal/plugins", "internal/sandbox", "internal/dossier",
-		"internal/cost", "internal/kb"}
+		"internal/cost", "internal/kb", "internal/skills"}
 	// app: what assembles features into runs and serves them.
 	app = []string{"internal/orchestrator", "internal/api"}
 )

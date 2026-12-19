@@ -1,4 +1,4 @@
-package orchestrator
+package skillmod
 
 // The Commander's skill tools: see what skills the platform has, look into a
 // GitHub repository for skills, import one, and turn an approved one on or
@@ -17,22 +17,11 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/skillpkg"
 	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/tools"
 )
-
-// commanderSkillStore is the store slice the Commander's skill tools need.
-type commanderSkillStore interface {
-	ListSkills(ctx context.Context, withRetired bool) ([]store.Skill, error)
-	SetProjectSkill(ctx context.Context, projectID, skillID, userID string, enabled bool) error
-}
-
-var _ commanderSkillStore = (*store.Store)(nil)
-
-// newSkillGitHub makes the GitHub client the Commander imports with (a test
-// server in tests).
-var newSkillGitHub = skillpkg.NewGitHub
 
 type skillURLInput struct {
 	URL string `json:"url" jsonschema:"required" jsonschema_description:"A github.com address: the repository, or a folder in it (https://github.com/OWNER/REPO/tree/BRANCH/PATH)"`
@@ -51,14 +40,9 @@ type enableSkillInput struct {
 	Reason          string `json:"reason,omitempty"`
 }
 
-func (m *ChatManager) skillTools(convID string, cs *chatState) []tools.Tool {
-	st, _ := m.r.store.(commanderSkillStore)
-	github := func() *skillpkg.GitHub {
-		if m.skillGitHub == nil {
-			m.skillGitHub = newSkillGitHub()
-		}
-		return m.skillGitHub
-	}
+func (m *Module) commanderTools(s module.Seat) []tools.Tool {
+	st, project := m.st, s.Run.ProjectID()
+	github := m.gh
 	find := func(ctx context.Context, name string) (store.Skill, error) {
 		ks, err := st.ListSkills(ctx, false)
 		if err != nil {
@@ -76,9 +60,6 @@ func (m *ChatManager) skillTools(convID string, cs *chatState) []tools.Tool {
 			"List the platform's skills (ways of doing a kind of work, in the Agent Skills format): name, what it is for, where it came from, "+
 				"its status (pending = waiting for a person's review; active = usable), and whether this project hands it to its agents.",
 			func(ctx context.Context, _ tools.Env, _ struct{}) (string, error) {
-				if st == nil {
-					return "", errors.New("this platform has no skills")
-				}
 				ks, err := st.ListSkills(ctx, false)
 				if err != nil {
 					return "", err
@@ -97,7 +78,7 @@ func (m *ChatManager) skillTools(convID string, cs *chatState) []tools.Tool {
 				for _, k := range ks {
 					v := view{Name: k.Name, Title: k.Title, Description: clipRunes(k.Description, 300), Origin: k.Origin, Source: k.Source, Status: k.Status, Reads: k.Reads}
 					for _, p := range k.Projects {
-						v.EnabledHere = v.EnabledHere || p == cs.project
+						v.EnabledHere = v.EnabledHere || p == project
 					}
 					if v.Name == "" {
 						v.Name = "（起草中）"
@@ -130,26 +111,26 @@ func (m *ChatManager) skillTools(convID string, cs *chatState) []tools.Tool {
 				if err != nil {
 					return "", err
 				}
-				g, err := m.pass(ctx, convID, cs, gate{action: "import_skill", title: "导入 Skill：" + loc.String(), detail: in.Reason, reason: in.Reason, explicit: in.RequestedByUser})
+				g, err := s.Gate.Pass(ctx, module.Action{Name: "import_skill", Title: "导入 Skill：" + loc.String(), Detail: in.Reason, Reason: in.Reason, Explicit: in.RequestedByUser})
 				if err != nil {
-					return declined(err)
+					return module.Declined(err)
 				}
 				pkg, err := github().Fetch(ctx, loc)
 				if err != nil {
-					m.done(cs, g, nil, err.Error())
+					s.Gate.Done(g, err.Error())
 					return "", err
 				}
-				k, err := m.r.ImportSkillPackage(ctx, pkg, loc.String(), cs.userID)
+				k, err := m.importPackage(ctx, pkg, loc.String(), s.Gate.User())
 				var dup store.ErrSkillDuplicate
 				if errors.As(err, &dup) {
-					m.done(cs, g, nil, "已经导入过")
+					s.Gate.Done(g, "已经导入过")
 					return "The same files were imported before, as " + dup.Name + "; nothing new was stored.", nil
 				}
 				if err != nil {
-					m.done(cs, g, nil, err.Error())
+					s.Gate.Done(g, err.Error())
 					return "", err
 				}
-				m.done(cs, g, nil, "")
+				s.Gate.Done(g, "")
 				flags := make([]string, 0, len(pkg.Flags))
 				for _, f := range pkg.Flags {
 					flags = append(flags, fmt.Sprintf("%s %s:%d", f.Kind, f.Path, f.Line))
@@ -164,10 +145,7 @@ func (m *ChatManager) skillTools(convID string, cs *chatState) []tools.Tool {
 			"Hand an approved (active) skill to this project's agents, or stop (enabled=false). It applies to runs that start afterwards: "+
 				"each agent sees its name and description and reads it whole when it applies. Your own idea needs the user's approval first.",
 			func(ctx context.Context, _ tools.Env, in enableSkillInput) (string, error) {
-				if st == nil {
-					return "", errors.New("this platform has no skills")
-				}
-				if cs.project == "" {
+				if project == "" {
 					return "", errors.New("this conversation is not in a project")
 				}
 				on := in.Enabled == nil || *in.Enabled
@@ -182,19 +160,26 @@ func (m *ChatManager) skillTools(convID string, cs *chatState) []tools.Tool {
 				if !on {
 					verb = "停用"
 				}
-				g, err := m.pass(ctx, convID, cs, gate{action: "enable_skill", title: "在本项目" + verb + " Skill：" + k.Name, detail: in.Reason, reason: in.Reason, explicit: in.RequestedByUser})
+				g, err := s.Gate.Pass(ctx, module.Action{Name: "enable_skill", Title: "在本项目" + verb + " Skill：" + k.Name, Detail: in.Reason, Reason: in.Reason, Explicit: in.RequestedByUser})
 				if err != nil {
-					return declined(err)
+					return module.Declined(err)
 				}
-				if err := st.SetProjectSkill(ctx, cs.project, k.ID, cs.userID, on); err != nil {
-					m.done(cs, g, nil, err.Error())
+				if err := st.SetProjectSkill(ctx, project, k.ID, s.Gate.User(), on); err != nil {
+					s.Gate.Done(g, err.Error())
 					return "", err
 				}
-				m.done(cs, g, nil, "")
+				s.Gate.Done(g, "")
 				if on {
 					return "Enabled: runs of this project that start from now on hand " + k.Name + " to every agent.", nil
 				}
 				return "Stopped: runs that start from now on no longer get " + k.Name + ".", nil
 			}),
 	}
+}
+
+func clipRunes(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n])
+	}
+	return s
 }

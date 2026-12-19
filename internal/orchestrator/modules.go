@@ -29,9 +29,9 @@ import (
 // and a module missing from the layout comes after everything, in
 // registration order. Caddy orders its HTTP handlers the same way.
 var toolLayout = map[prompts.Role][]string{
-	prompts.Researcher: {"research", "own", "sandbox", "image"},
-	prompts.Member:     {"research", "team", "confidential", "own", "sandbox", "image", "remote", "plugins", "mission", "vault"},
-	prompts.Leader:     {"team", "ask", "confidential", "research", "remote", "own", "sandbox", "image", "plugins", "mission", "vault"},
+	prompts.Researcher: {"research", "own", "skills", "sandbox", "image"},
+	prompts.Member:     {"research", "team", "confidential", "own", "skills", "sandbox", "image", "remote", "plugins", "mission", "vault"},
+	prompts.Leader:     {"team", "ask", "confidential", "research", "remote", "own", "skills", "sandbox", "image", "plugins", "mission", "vault"},
 	prompts.Commander:  {"research", "commander", "remote", "plugins", "vault", "files", "prompts", "default-prompts", "skills"},
 }
 
@@ -365,6 +365,8 @@ func (g commanderGate) Done(a module.Approval, failure string) {
 func (g commanderGate) FindTeam(ctx context.Context, ref string) (core.Team, error) {
 	return g.m.findTeam(ctx, g.cs, ref)
 }
+
+func (g commanderGate) User() string { return g.cs.userID }
 
 // traitTable holds the traits modules declare for their tools; the
 // platform's own tools keep theirs where they are used (pending.go,

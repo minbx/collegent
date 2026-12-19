@@ -25,7 +25,6 @@ import (
 	"github.com/minbx/collegent/internal/runlimits"
 	"github.com/minbx/collegent/internal/sandbox"
 	"github.com/minbx/collegent/internal/settings"
-	"github.com/minbx/collegent/internal/skillpkg"
 	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/toolcfg"
 )
@@ -48,8 +47,6 @@ type Server struct {
 	Modules *module.Registry
 	Limits  *runlimits.Store // per-run turn / time limits, editable in the settings page
 	Log     *slog.Logger
-	// SkillGitHub fetches skill folders from GitHub for import; nil means github.com.
-	SkillGitHub *skillpkg.GitHub
 
 	loginLimiter *auth.Limiter // failures per IP+username
 	ipLimiter    *auth.Limiter // failures per IP, across usernames

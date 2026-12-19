@@ -180,6 +180,8 @@ type Gate interface {
 	Done(a Approval, failure string)
 	// FindTeam resolves a team the user or the Commander named.
 	FindTeam(ctx context.Context, ref string) (core.Team, error)
+	// User is the person whose message the Commander is answering.
+	User() string
 }
 
 // Action is something the Commander is about to do.

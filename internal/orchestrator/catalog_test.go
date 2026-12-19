@@ -8,7 +8,6 @@ import (
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/eventbus"
 	"github.com/minbx/collegent/internal/sandbox"
-	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/toolcfg"
 	"github.com/minbx/collegent/internal/tools"
 )
@@ -43,8 +42,6 @@ func TestCatalogCoversAllTools(t *testing.T) {
 	all = append(all, cm.defaultPromptTools("conv", &chatState{})...)
 	r.files = &fakeSandbox{}
 	all = append(all, cm.fileTools(&chatState{})...)
-	all = append(all, cm.skillTools("conv", &chatState{})...)
-	all = append(all, r.ownTools(&runState{r: r, skills: []store.ProjectSkill{{Name: "s"}}}, "researcher")...)
 
 	want := map[string]bool{}
 	for _, tl := range all {

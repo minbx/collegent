@@ -80,33 +80,7 @@ func TestBuildSkillDraft(t *testing.T) {
 	}
 }
 
-func TestSkillMDAndFiles(t *testing.T) {
-	k := store.Skill{Name: "ui-contrast-check", Title: "界面：对比度", Description: "做界面时用。\"引号\" 和 #号", Version: 2, Origin: "internal",
-		Topics: []string{"CWE-411"}, Body: "# 界面\n", ReferencesMD: "# 依据\n"}
-	md := SkillMD(k)
-	want := "---\nname: ui-contrast-check\ndescription: \"做界面时用。\\\"引号\\\" 和 #号\"\nmetadata:\n  title: \"界面：对比度\"\n  version: \"2\"\n  origin: \"internal\"\n  topics: \"CWE-411\"\n---\n\n# 界面\n"
-	if md != want {
-		t.Fatalf("SKILL.md:\n%s\nwant:\n%s", md, want)
-	}
-	if s, ok := SkillFile(k, "./references/lessons.md"); !ok || s != "# 依据\n" {
-		t.Fatal("references")
-	}
-	if s, ok := SkillFile(k, ""); !ok || s != md {
-		t.Fatal("default file")
-	}
-	if _, ok := SkillFile(k, "../etc/passwd"); ok {
-		t.Fatal("other path")
-	}
-}
-
-func TestSkillLineAndTheme(t *testing.T) {
-	if skillLine(nil) != "" {
-		t.Fatal("no skills, no line")
-	}
-	l := skillLine([]store.ProjectSkill{{Name: "ui-contrast-check", Description: "做界面\n时用"}})
-	if !strings.Contains(l, "skill_read(name)") || !strings.Contains(l, "\n  - ui-contrast-check：做界面 时用") {
-		t.Fatalf("line: %q", l)
-	}
+func TestSplitTheme(t *testing.T) {
 	if got := strings.Join(splitTheme("界面设计，配色、 交互设计/ accessibility"), "|"); got != "界面设计|配色|交互设计|accessibility" {
 		t.Fatalf("theme: %q", got)
 	}

@@ -32,6 +32,7 @@ import (
 	"github.com/minbx/collegent/internal/plugins/pluginmod"
 	"github.com/minbx/collegent/internal/provider"
 	"github.com/minbx/collegent/internal/remote/remotemod"
+	"github.com/minbx/collegent/internal/skills/skillmod"
 	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/vault/vaultmod"
 	"github.com/minbx/collegent/internal/vault/vaulttest"
@@ -106,8 +107,16 @@ func byAgent(t *testing.T, st *memStore, cfgs []provider.SessionConfig) map[stri
 
 func snapRun(t *testing.T, o Options, req StartRequest) map[string]string {
 	t.Helper()
-	st, bus, log := newMemStore(), eventbus.New(), &sessionLog{}
-	o.Store, o.Bus, o.Sessions = st, bus, log.open
+	st := newMemStore()
+	o.Store = st
+	return snapRunOn(t, st, o, req)
+}
+
+// snapRunOn is snapRun on a given store (o.Store, over st).
+func snapRunOn(t *testing.T, st *memStore, o Options, req StartRequest) map[string]string {
+	t.Helper()
+	bus, log := eventbus.New(), &sessionLog{}
+	o.Bus, o.Sessions = bus, log.open
 	if o.Endpoints == nil {
 		o.Endpoints = testEndpoints
 	}
@@ -144,11 +153,17 @@ func snapRemote() *fakeRemote {
 	return fr
 }
 
+// snapSkillMod is the skills module over a store without skills: the
+// Commander's skill tools, nothing for runs.
+func snapSkillMod() *skillmod.Module {
+	return skillmod.New(&skillMemStore{memStore: newMemStore()}, nil, nil)
+}
+
 // snapModules are the feature modules, with fakes behind them.
 func snapModules(fr *fakeRemote, fp *fakePlugins) *module.Registry {
 	vaults := &vaulttest.Fake{Wallets: []core.Wallet{{ID: "w1", Name: "红队金库", TeamID: "team-1", Status: core.WalletActive,
 		Address: "0x1111111111111111111111111111111111111111"}}}
-	return module.MustRegistry(remotemod.New(fr, noTeams{}, nil), pluginmod.New(fp, noTeams{}), vaultmod.New(vaults, nil))
+	return module.MustRegistry(remotemod.New(fr, noTeams{}, nil), pluginmod.New(fp, noTeams{}), snapSkillMod(), vaultmod.New(vaults, nil))
 }
 
 func TestPromptSnapshots(t *testing.T) {
@@ -161,7 +176,17 @@ func TestPromptSnapshots(t *testing.T) {
 	got["team"] = snapRun(t, Options{}, StartRequest{Prompt: "固态电池进展", Team: testTeam(1)})
 	got["team-all"] = snapRun(t, Options{Sandbox: &fakeSandbox{}, Tools: sandboxSource{}, Native: snapFR, Modules: snapModules(snapFR, snapPlugins())},
 		StartRequest{Prompt: "固态电池进展", Team: testTeam(1)})
-	got["commander"] = snapCommander(t, Options{})
+	for _, sc := range []struct {
+		name string
+		req  StartRequest
+	}{
+		{"solo-skills", StartRequest{Prompt: "固态电池进展", Endpoint: "mock", Model: "mock-researcher", ProjectID: "p1"}},
+		{"team-skills", StartRequest{Prompt: "固态电池进展", Team: &core.Team{ID: "team-1", Name: "红队", ProjectID: "p1", Config: testTeam(1).Config}}},
+	} {
+		sst := &skillMemStore{memStore: newMemStore(), skills: snapSkills()}
+		got[sc.name] = snapRunOn(t, sst.memStore, Options{Store: sst, Modules: module.MustRegistry(skillmod.New(sst, nil, nil)), Sandbox: &fakeSandbox{}, Tools: sandboxSource{}}, sc.req)
+	}
+	got["commander"] = snapCommander(t, Options{Modules: module.MustRegistry(snapSkillMod())})
 	got["commander-all"] = snapCommander(t, Options{Native: snapFR, Modules: snapModules(snapFR, snapPlugins())})
 	got["auditor"] = snapAuditor(t)
 

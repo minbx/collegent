@@ -1,56 +1,17 @@
-package orchestrator
-
-// Skills in a run: the project's enabled skills are listed in each agent's
-// system prompt by name and description (about a hundred tokens each), and
-// skill_read gives the whole text when the agent decides one applies. This is
-// the Agent Skills spec's progressive disclosure, and it is also what a
-// lessons database lacked: GAO found NASA's lessons system was there to be
-// searched and was not used (GAO-02-195); here the list is in front of every
-// agent from the start. The list is read once when the run starts.
+package skillmod
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 
+	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/tools"
 )
-
-// skillRunStore is the store slice a run needs for skills.
-type skillRunStore interface {
-	ProjectSkills(ctx context.Context, projectID string) ([]store.ProjectSkill, error)
-	ProjectSkillByName(ctx context.Context, projectID, name string) (store.Skill, error)
-	LogSkillRead(ctx context.Context, r store.SkillRead) error
-	SkillFiles(ctx context.Context, skillID string) ([]store.SkillFileInfo, error)
-	SkillFileContent(ctx context.Context, skillID, path string) ([]byte, bool, error)
-}
-
-var _ skillRunStore = (*store.Store)(nil)
-
-// skillListLimit caps how many skills one prompt lists: the list is resent
-// with every model call.
-const skillListLimit = 20
-
-// loadSkills is the project's enabled skills, for a run starting now.
-func (r *Runner) loadSkills(ctx context.Context, projectID string) []store.ProjectSkill {
-	st, ok := r.store.(skillRunStore)
-	if !ok || projectID == "" {
-		return nil
-	}
-	ks, err := st.ProjectSkills(ctx, projectID)
-	if err != nil {
-		if r.log != nil {
-			r.log.Warn("read the project's skills", "project", projectID, "err", err)
-		}
-		return nil
-	}
-	if len(ks) > skillListLimit {
-		ks = ks[:skillListLimit]
-	}
-	return ks
-}
 
 // skillLine is the {{tools}} note listing the run's skills.
 func skillLine(ks []store.ProjectSkill) string {
@@ -67,7 +28,7 @@ func skillLine(ks []store.ProjectSkill) string {
 
 // skillText is one file of a skill: drafted skills have SKILL.md and
 // references/lessons.md; imported ones have the files they came with.
-func (r *Runner) skillText(ctx context.Context, st skillRunStore, k store.Skill, path string) (string, error) {
+func (m *Module) skillText(ctx context.Context, k store.Skill, path string) (string, error) {
 	if k.Origin != "imported" {
 		text, ok := SkillFile(k, path)
 		if !ok {
@@ -76,10 +37,10 @@ func (r *Runner) skillText(ctx context.Context, st skillRunStore, k store.Skill,
 		return text, nil
 	}
 	path = strings.TrimPrefix(path, "./")
-	b, isText, err := st.SkillFileContent(ctx, k.ID, path)
+	b, isText, err := m.st.SkillFileContent(ctx, k.ID, path)
 	if errors.Is(err, store.ErrNotFound) {
 		names := []string{}
-		if fs, ferr := st.SkillFiles(ctx, k.ID); ferr == nil {
+		if fs, ferr := m.st.SkillFiles(ctx, k.ID); ferr == nil {
 			for _, f := range fs {
 				names = append(names, f.Path)
 			}
@@ -101,9 +62,11 @@ type skillReadInput struct {
 }
 
 // skillReadTool gives one of the run's skills, whole.
-func (r *Runner) skillReadTool(rs *runState, agentID string) tools.Tool {
-	names := make([]string, 0, len(rs.skills))
-	for _, k := range rs.skills {
+func (m *Module) skillReadTool(s module.Seat) tools.Tool {
+	run, agentID := s.Run, s.AgentID
+	ks := enabled(run)
+	names := make([]string, 0, len(ks))
+	for _, k := range ks {
 		names = append(names, k.Name)
 	}
 	return tools.NewFunc("skill_read",
@@ -112,17 +75,13 @@ func (r *Runner) skillReadTool(rs *runState, agentID string) tools.Tool {
 		func(ctx context.Context, _ tools.Env, in skillReadInput) (string, error) {
 			name := strings.TrimSpace(in.Name)
 			listed := false
-			for _, k := range rs.skills {
+			for _, k := range ks {
 				listed = listed || k.Name == name
 			}
 			if !listed {
 				return "", errors.New("no skill of that name in this run; the skills are: " + strings.Join(names, ", "))
 			}
-			st, ok := r.store.(skillRunStore)
-			if !ok {
-				return "", errors.New("this store has no skills")
-			}
-			k, err := st.ProjectSkillByName(ctx, rs.project, name)
+			k, err := m.st.ProjectSkillByName(ctx, run.ProjectID(), name)
 			if errors.Is(err, store.ErrNotFound) {
 				return "", errors.New("this skill was taken out of use after the run started")
 			}
@@ -133,17 +92,51 @@ func (r *Runner) skillReadTool(rs *runState, agentID string) tools.Tool {
 			if path == "" {
 				path = "SKILL.md"
 			}
-			text, err := r.skillText(ctx, st, k, path)
+			text, err := m.skillText(ctx, k, path)
 			if err != nil {
 				return "", err
 			}
-			read := store.SkillRead{SkillID: k.ID, Version: k.Version, ProjectID: rs.project, AgentID: agentID, Path: path}
-			if !rs.conv {
-				read.RunID = rs.id
-			}
-			if err := st.LogSkillRead(context.WithoutCancel(ctx), read); err != nil && r.log != nil {
-				r.log.Warn("skill read log", "skill", k.Name, "err", err)
+			read := store.SkillRead{SkillID: k.ID, Version: k.Version, ProjectID: run.ProjectID(), AgentID: agentID, Path: path, RunID: run.ID()}
+			if err := m.st.LogSkillRead(context.WithoutCancel(ctx), read); err != nil {
+				m.log.Warn("skill read log", "skill", k.Name, "err", err)
 			}
 			return text, nil
 		})
+}
+
+// SkillFile is a skill's SKILL.md (frontmatter and body) or one of its files,
+// by path: "SKILL.md" (or "") and "references/lessons.md".
+func SkillFile(k store.Skill, path string) (string, bool) {
+	switch strings.TrimPrefix(strings.TrimSpace(path), "./") {
+	case "", "SKILL.md":
+		return SkillMD(k), true
+	case "references/lessons.md":
+		return k.ReferencesMD, true
+	}
+	return "", false
+}
+
+// SkillMD is the skill as an Agent Skills SKILL.md: YAML frontmatter (name,
+// description, metadata as string pairs) and the Markdown body.
+func SkillMD(k store.Skill) string {
+	var b strings.Builder
+	b.WriteString("---\n")
+	fmt.Fprintf(&b, "name: %s\n", k.Name)
+	fmt.Fprintf(&b, "description: %s\n", yamlString(k.Description))
+	b.WriteString("metadata:\n")
+	fmt.Fprintf(&b, "  title: %s\n", yamlString(k.Title))
+	fmt.Fprintf(&b, "  version: %s\n", yamlString(strconv.Itoa(k.Version)))
+	fmt.Fprintf(&b, "  origin: %s\n", yamlString(k.Origin))
+	if len(k.Topics) > 0 {
+		fmt.Fprintf(&b, "  topics: %s\n", yamlString(strings.Join(k.Topics, " ")))
+	}
+	b.WriteString("---\n\n")
+	b.WriteString(k.Body)
+	return b.String()
+}
+
+// yamlString is s as a double-quoted YAML scalar.
+func yamlString(s string) string {
+	raw, _ := json.Marshal(s) // a JSON string is a valid double-quoted YAML scalar
+	return string(raw)
 }

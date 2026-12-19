@@ -38,7 +38,6 @@ packages:
       json.RawMessage: "unknown"
       dossier.Entry: "dossier.Entry"
       dossier.Model: "dossier.Model"
-      skillpkg.Flag: "skillpkg.Flag"
       store.KBUsage: "store.KBUsage"
       store.Skill: "store.Skill"
       store.SkillFileInfo: "store.SkillFileInfo"
@@ -46,7 +45,6 @@ packages:
     frontmatter: |
       import type * as auth from "./auth";
       import type * as core from "./core";
-      import type * as skillpkg from "./skillpkg";
       import type * as dossier from "./dossier";
       import type * as store from "./store";
   - path: github.com/minbx/collegent/internal/cost
@@ -89,6 +87,17 @@ packages:
       core.PluginPolicy: "core.PluginPolicy"
     frontmatter: |
       import type * as core from "./core";
+  - path: github.com/minbx/collegent/internal/skills/skillmod
+    output_path: web/src/gen/skills.ts
+    include_files: [dto.go]
+    type_mappings:
+      skillpkg.Flag: "skillpkg.Flag"
+      store.Skill: "store.Skill"
+      store.SkillFileInfo: "store.SkillFileInfo"
+      store.SkillLesson: "store.SkillLesson"
+    frontmatter: |
+      import type * as skillpkg from "./skillpkg";
+      import type * as store from "./store";
   - path: github.com/minbx/collegent/internal/remote/remotemod
     output_path: web/src/gen/remote.ts
     include_files: [dto.go]

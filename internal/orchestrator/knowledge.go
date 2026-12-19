@@ -178,9 +178,6 @@ func (r *Runner) ownTools(rs *runState, agentID string) []tools.Tool {
 		c := kbCaller{rs: rs, agentID: agentID, project: func() string { return project }}
 		ts = append(ts, r.kbSearchTool(c), r.kbReadTool(c))
 	}
-	if len(rs.skills) > 0 {
-		ts = append(ts, r.skillReadTool(rs, agentID))
-	}
 	return ts
 }
 

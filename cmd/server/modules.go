@@ -8,6 +8,7 @@ import (
 	"github.com/minbx/collegent/internal/plugins/pluginmod"
 	"github.com/minbx/collegent/internal/remote"
 	"github.com/minbx/collegent/internal/remote/remotemod"
+	"github.com/minbx/collegent/internal/skills/skillmod"
 	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/vault"
 	"github.com/minbx/collegent/internal/vault/vaultmod"
@@ -21,6 +22,7 @@ func modules(st *store.Store, vaults *vault.Manager, remotes *remote.Manager, pl
 	return module.NewRegistry(
 		remotemod.New(remotes, st, log),
 		pluginmod.New(plugs, st),
+		skillmod.New(st, nil, log),
 		vaultmod.New(vaults, log),
 	)
 }

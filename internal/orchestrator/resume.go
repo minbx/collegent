@@ -458,7 +458,6 @@ func (r *Runner) Resume(ctx context.Context, req ResumeRequest) (core.Run, error
 	sandboxOn := r.sandboxReady(ctx, kit.Snapshot)
 	rs := &runState{id: run.ID, r: r, research: kit.Tools, kit: kit, sandboxOn: sandboxOn, mission: mission,
 		teamName: run.TeamName, teamID: run.TeamID, stage: run.Stage, project: run.ProjectID, usage: run.Usage, cost: run.CostUSD}
-	rs.skills = r.loadSkills(ctx, rs.project)
 	r.loadModules(ctx, rs)
 	rs.pastTurns = r.lastTurns(ctx, run.ID)
 	by := req.By

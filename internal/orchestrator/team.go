@@ -439,7 +439,7 @@ func (r *Runner) runTeamWith(ctx context.Context, rs *runState, leader seat, mem
 		})...)
 		notes := r.arrangeLines(ms, map[string]string{
 			"notes": toolNotes(prompts.Member, rs.sandboxOn), "kb": kbLine(rs.mission.UseKB), "vision": visionLine(rs.sandboxOn, s.model.Vision, prompts.Member),
-			"skills": skillLine(rs.skills), "mission": missionLine(rs.mission, false),
+			"mission":      missionLine(rs.mission, false),
 			"breakthrough": breakthroughLine(t.sharingOn(), false), "chat": chatLine(t.chatOn()), "private": privateLine(rs.privateBriefs[s.info.Name]),
 		})
 		a, err := r.newAgent(rs, s, r.system(ctx, rs, prompts.Member, s, map[string]string{
@@ -478,7 +478,7 @@ func (r *Runner) runTeamWith(ctx context.Context, rs *runState, leader seat, mem
 	ls := moduleSeat(rs, prompts.Leader, leader.info.ID)
 	leaderNotes := r.arrangeLines(ls, map[string]string{
 		"notes": toolNotes(prompts.Leader, rs.sandboxOn), "kb": kbLine(rs.mission.UseKB), "vision": visionLine(rs.sandboxOn, leader.model.Vision, prompts.Leader),
-		"skills": skillLine(rs.skills), "mission": missionLine(rs.mission, true), "ask": askLine(rs),
+		"mission": missionLine(rs.mission, true), "ask": askLine(rs),
 		"breakthrough": breakthroughLine(t.sharingOn(), true),
 	})
 	la, err := r.newAgent(rs, leader, r.system(ctx, rs, prompts.Leader, leader, map[string]string{

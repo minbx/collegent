@@ -220,6 +220,7 @@ func (n *NAS) Delete(_ context.Context, _, p string) error {
 type Gate struct {
 	Teams  []core.Team
 	Refuse string
+	UserID string
 	Asked  []module.Action
 	Done_  []string // "approval:failure" per Done
 }
@@ -233,6 +234,8 @@ func (g *Gate) Pass(_ context.Context, a module.Action) (module.Approval, error)
 }
 
 func (g *Gate) Done(a module.Approval, failure string) { g.Done_ = append(g.Done_, a.ID+":"+failure) }
+
+func (g *Gate) User() string { return g.UserID }
 
 func (g *Gate) FindTeam(_ context.Context, ref string) (core.Team, error) {
 	if g.Teams == nil {

@@ -7,6 +7,7 @@ import type * as orchestrator from "./gen/orchestrator";
 import type * as plugins from "./gen/plugins";
 import type * as remote from "./gen/remote";
 import type * as skillpkg from "./gen/skillpkg";
+import type * as skills from "./gen/skills";
 import type * as store from "./gen/store";
 import type * as vault from "./gen/vault";
 import { tr } from "./i18n";
@@ -349,8 +350,8 @@ export type Skill = Refine<store.Skill, { status: SkillStatus; origin: "internal
 export type SkillLesson = store.SkillLesson;
 export type SkillFlag = skillpkg.Flag;
 export type SkillFile = store.SkillFileInfo;
-export type SkillDetail = Refine<api.SkillDetail, { skill: Skill }>;
-export type SkillImportResult = Refine<api.SkillImportResult, { skill: Skill }>;
+export type SkillDetail = Refine<skills.SkillDetail, { skill: Skill }>;
+export type SkillImportResult = Refine<skills.SkillImportResult, { skill: Skill }>;
 export type SkillCandidate = orchestrator.SkillCandidate;
 
 export const listSkills = (retired = false) => request<Skill[]>(`/api/skills${retired ? "?retired=1" : ""}`);

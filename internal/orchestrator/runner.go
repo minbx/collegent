@@ -442,7 +442,6 @@ func (r *Runner) Start(ctx context.Context, req StartRequest) (core.Run, error) 
 	rs.createdBy = req.UserID
 	rs.privateBriefs = req.PrivateBriefs
 	rs.noteSeats(seats...)
-	rs.skills = r.loadSkills(ctx, rs.project)
 	if rs.hub != nil {
 		rs.hub.track(run.ID)
 		if len(req.Reads) > 0 {
@@ -733,7 +732,7 @@ func (r *Runner) runSolo(ctx context.Context, rs *runState, s seat, prompt strin
 func (r *Runner) runSoloWith(ctx context.Context, rs *runState, s seat, prompt string, resume *soloResume) core.RunFinishedPayload {
 	ms := moduleSeat(rs, prompts.Researcher, s.info.ID)
 	notes := r.arrangeLines(ms, map[string]string{
-		"notes": toolNotes(prompts.Researcher, rs.sandboxOn), "kb": kbLine(rs.mission.UseKB), "vision": visionLine(rs.sandboxOn, s.model.Vision, prompts.Researcher), "skills": skillLine(rs.skills),
+		"notes": toolNotes(prompts.Researcher, rs.sandboxOn), "kb": kbLine(rs.mission.UseKB), "vision": visionLine(rs.sandboxOn, s.model.Vision, prompts.Researcher),
 	})
 	sys := r.system(ctx, rs, prompts.Researcher, s, map[string]string{"tools": notes})
 	a, err := r.newAgent(rs, s, sys, tools.NewRegistry(r.arrangeTools(ctx, ms, map[string][]tools.Tool{
@@ -812,9 +811,8 @@ type runState struct {
 	research  []tools.Tool
 	mission   core.Mission // zero for conversations
 	kit       toolcfg.Kit
-	sandboxOn bool                 // agents get sandboxes (settings allow it and the service is up)
-	skills    []store.ProjectSkill // the project's enabled skills when the run started (skill_agent.go)
-	memos     memos                // private memos per agent
+	sandboxOn bool  // agents get sandboxes (settings allow it and the service is up)
+	memos     memos // private memos per agent
 	// reads: the files each agent read in this run, with the sha256 of
 	// their content then (read-before-write, see readbeforewrite.go).
 	reads    readStates
