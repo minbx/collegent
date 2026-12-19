@@ -63,7 +63,8 @@ func TestModulesJoinRunsAndTheirLayouts(t *testing.T) {
 	<-done
 	r.Shutdown(5 * time.Second)
 
-	if len(p.loaded) != 1 || p.loaded[0] != "run-1" {
+	// At start, before the run is recorded: no ID yet.
+	if len(p.loaded) != 1 || p.loaded[0] != "" {
 		t.Fatalf("LoadRun once per run: %v", p.loaded)
 	}
 	roles := map[prompts.Role]bool{}

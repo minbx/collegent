@@ -46,17 +46,12 @@ func TestRemoteComputerGetsTheTeamNAS(t *testing.T) {
 		"run-s/nas/report/old.md":                     "# 上一轮",
 		"run-s/member-1/scratch.txt":                  "a member's own computer, not the NAS",
 	}}
-	r.files = fs
+	r.sandbox, r.files = fs, fs
 	fr := newFakeRemote()
-	r.remote = fr
-	rs := &runState{id: "run-s", r: r, sandboxOn: true, remote: fr.comps,
+	withRemote(r, fr)
+	rs := &runState{id: "run-s", r: r, sandboxOn: true,
 		kit: toolcfg.Kit{Snapshot: &core.ToolSnapshot{}, Downloader: &tools.Downloader{}, Budget: tools.NewBudget(0)}}
-	var run tools.Tool
-	for _, tl := range r.remoteTools(rs, "member-1") {
-		if tl.Spec().Name == "remote_run" {
-			run = tl
-		}
-	}
+	run := toolNamed(t, remoteToolsOf(r, rs, fr, "member-1"), "remote_run")
 	ctx := context.Background()
 	in, _ := json.Marshal(map[string]string{"command": "ls -R nas"})
 	for i := 0; i < 2; i++ {
@@ -83,17 +78,12 @@ func TestRemoteComputerGetsTheTeamNAS(t *testing.T) {
 func TestRemoteComputerGetsNewNASFiles(t *testing.T) {
 	r := New(Options{Store: newMemStore(), Bus: eventbus.New(), Endpoints: testEndpoints})
 	fs := &fakeSandbox{files: map[string]string{"run-s/nas/TASKLIST.md": "# 100 题"}}
-	r.files = fs
+	r.sandbox, r.files = fs, fs
 	fr := newFakeRemote()
-	r.remote = fr
-	rs := &runState{id: "run-s", r: r, sandboxOn: true, remote: fr.comps,
+	withRemote(r, fr)
+	rs := &runState{id: "run-s", r: r, sandboxOn: true,
 		kit: toolcfg.Kit{Snapshot: &core.ToolSnapshot{}, Downloader: &tools.Downloader{}, Budget: tools.NewBudget(0)}}
-	var run tools.Tool
-	for _, tl := range r.remoteTools(rs, "leader") {
-		if tl.Spec().Name == "remote_run" {
-			run = tl
-		}
-	}
+	run := toolNamed(t, remoteToolsOf(r, rs, fr, "leader"), "remote_run")
 	ctx := context.Background()
 	in, _ := json.Marshal(map[string]string{"command": "ls -R nas"})
 	call := func() {

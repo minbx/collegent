@@ -4,6 +4,7 @@ import type * as core from "./gen/core";
 import type * as cost from "./gen/cost";
 import type * as dossier from "./gen/dossier";
 import type * as orchestrator from "./gen/orchestrator";
+import type * as remote from "./gen/remote";
 import type * as skillpkg from "./gen/skillpkg";
 import type * as store from "./gen/store";
 import type * as vault from "./gen/vault";
@@ -116,13 +117,13 @@ export const rejectWalletTx = (id: string, note: string) => post<core.WalletTx>(
 export const exportWalletKey = (id: string, password: string) => post<vault.ExportKeyResult>(`/api/vault/wallets/${enc(id)}/export`, { password });
 
 // remote computers
-export const getRemote = () => request<api.RemoteOverview>("/api/settings/remote");
+export const getRemote = () => request<remote.RemoteOverview>("/api/settings/remote");
 export const createRemote = (c: core.RemoteComputer) => post<core.RemoteComputer>("/api/settings/remote", c);
 export const updateRemote = (c: core.RemoteComputer) => put<core.RemoteComputer>(`/api/settings/remote/${enc(c.id)}`, c);
 export const deleteRemote = (id: string) => del(`/api/settings/remote/${enc(id)}`);
-export const scanRemote = (id: string) => post<api.TrustRequest>(`/api/settings/remote/${enc(id)}/scan`);
+export const scanRemote = (id: string) => post<remote.TrustRequest>(`/api/settings/remote/${enc(id)}/scan`);
 export const trustRemote = (id: string, fingerprint: string) => post<core.RemoteComputer>(`/api/settings/remote/${enc(id)}/trust`, { fingerprint });
-export const testRemote = (id: string) => post<api.RemoteTestResult>(`/api/settings/remote/${enc(id)}/test`);
+export const testRemote = (id: string) => post<remote.RemoteTestResult>(`/api/settings/remote/${enc(id)}/test`);
 export const revokeRemote = (id: string, team: string) => del(`/api/settings/remote/${enc(id)}/grants/${enc(team)}`);
 
 // plugins (MCP servers)

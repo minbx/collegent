@@ -5,7 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/prompts"
 )
 
@@ -57,22 +56,20 @@ func (r *Runner) system(ctx context.Context, rs *runState, role prompts.Role, s 
 	return sysPrompt{text: prompts.Render(p.Template, vars), variant: p.Variant}
 }
 
-// toolNotes are the {{tools}} notes for a research agent.
-func toolNotes(role prompts.Role, useKB, sandbox bool, remotes []core.RemoteComputer) string {
+// toolNotes are the {{tools}} notes for a research agent; the modules'
+// notes (the team's remote computers, …) and kbLine follow them.
+func toolNotes(role prompts.Role, sandbox bool) string {
 	var b strings.Builder
 	b.WriteString(memoLine)
 	switch role {
 	case prompts.Leader:
 		b.WriteString(backlogLine)
 		b.WriteString(nasLine(sandbox))
-		b.WriteString(leaderRemoteLine(remotes))
 	case prompts.Member:
 		b.WriteString(computerLine(sandbox, true))
-		b.WriteString(remoteLine(remotes))
 	case prompts.Researcher:
 		b.WriteString(computerLine(sandbox, false))
 	}
-	b.WriteString(kbLine(useKB))
 	return b.String()
 }
 
@@ -123,12 +120,8 @@ func nasLine(on bool) string {
 }
 
 // PreviewVars are sample values for previewing a role's prompt.
-func PreviewVars(role prompts.Role) map[string]string {
-	var sample []core.RemoteComputer
-	if role == prompts.Member || role == prompts.Leader {
-		sample = []core.RemoteComputer{{ID: "gpu-box", Name: "（示例）实验室 GPU 机器", Description: "装有 CUDA 和内部数据集"}}
-	}
-	tools := toolNotes(role, true, true, sample)
+func (r *Runner) PreviewVars(role prompts.Role) map[string]string {
+	tools := r.previewLines(role, map[string]string{"notes": toolNotes(role, true), "kb": kbLine(true)})
 	if role == prompts.Commander {
 		tools = "" // the Commander's tools are described in its prompt
 	}

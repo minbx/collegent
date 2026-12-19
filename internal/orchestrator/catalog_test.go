@@ -33,11 +33,6 @@ func TestCatalogCoversAllTools(t *testing.T) {
 	all = append(all, r.sandboxTools(sbx, "member-1", sandbox.AccessMember)...)
 	all = append(all, r.sandboxTools(sbx, "leader", sandbox.AccessNASRead)...)
 	all = append(all, r.imageTools(sbx, seat{info: core.TeamAgent{ID: "member-1"}, model: config.Model{Vision: true}}, sandbox.AccessMember)...)
-	fr := newFakeRemote()
-	r.remote = fr
-	sbx.remote = fr.comps
-	all = append(all, r.remoteTools(sbx, "member-1")...)
-	all = append(all, cm.remoteTools("conv", &chatState{})...)
 	r.plugins = &fakePlugins{}
 	all = append(all, cm.pluginTools("conv", &chatState{})...)
 	lead := &teamRun{rs: &runState{r: r, id: "run-1"}, leader: seat{info: core.TeamAgent{ID: "leader"}}}

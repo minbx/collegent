@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createRemote, deleteRemote, getRemote, revokeRemote, scanRemote, testRemote, trustRemote, updateRemote } from "./api";
-import type * as api from "./gen/api";
+import type * as remote from "./gen/remote";
 import type * as core from "./gen/core";
 import { tr } from "./i18n";
 
@@ -22,12 +22,12 @@ function blank(): core.RemoteComputer {
 }
 
 export function RemoteComputers() {
-  const [data, setData] = useState<api.RemoteOverview | null>(null);
+  const [data, setData] = useState<remote.RemoteOverview | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState<core.RemoteComputer | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState("");
-  const [test, setTest] = useState<api.RemoteTestResult | null>(null);
+  const [test, setTest] = useState<remote.RemoteTestResult | null>(null);
   const [copied, setCopied] = useState(false);
 
   const load = async (keep?: string) => {

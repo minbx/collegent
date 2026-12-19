@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ import (
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/prompts"
+	"github.com/minbx/collegent/internal/sandbox"
 	"github.com/minbx/collegent/internal/tools"
 )
 
@@ -33,9 +35,9 @@ var toolLayout = map[prompts.Role][]string{
 // lineLayout is the order of the notes in the {{tools}} part of the system
 // prompt, by source, like toolLayout.
 var lineLayout = map[prompts.Role][]string{
-	prompts.Researcher: {"notes", "vision", "skills"},
-	prompts.Member:     {"notes", "vision", "skills", "mission", "vault", "plugins", "breakthrough", "chat", "private"},
-	prompts.Leader:     {"notes", "vision", "skills", "mission", "vault", "ask", "plugins", "breakthrough"},
+	prompts.Researcher: {"notes", "kb", "vision", "skills"},
+	prompts.Member:     {"notes", "remote", "kb", "vision", "skills", "mission", "vault", "plugins", "breakthrough", "chat", "private"},
+	prompts.Leader:     {"notes", "remote", "kb", "vision", "skills", "mission", "vault", "ask", "plugins", "breakthrough"},
 }
 
 // arrangeTools puts the platform's own tools (by source) and the modules'
@@ -126,6 +128,135 @@ func (v runView) Participant(_ context.Context, handle string) (module.Participa
 	return module.Participant{ProjectID: t.rs.project, TeamID: t.rs.teamID}, nil
 }
 
+func (v runView) Tools() *core.ToolSnapshot {
+	if v.rs.conv {
+		return nil
+	}
+	return v.rs.kit.Snapshot
+}
+
+func (v runView) Sandbox() bool                 { return v.rs.sandboxOn }
+func (v runView) Downloader() *tools.Downloader { return v.rs.kit.Downloader }
+func (v runView) Budget() *tools.Budget         { return v.rs.kit.Budget }
+
+func (v runView) NAS() module.NAS {
+	if !v.rs.sandboxOn || v.rs.r.sandbox == nil {
+		return nil
+	}
+	return nasView{v.rs}
+}
+
+// nasView is the run's team NAS (the sandbox service) for modules.
+type nasView struct{ rs *runState }
+
+func (n nasView) Tree(ctx context.Context) ([]module.NASFile, error) {
+	if n.rs.r.files == nil {
+		return nil, nil
+	}
+	es, err := n.rs.r.files.Tree(ctx, n.rs.id)
+	out := make([]module.NASFile, 0, len(es))
+	for _, e := range es {
+		out = append(out, module.NASFile{Path: e.Path, Dir: e.Dir, Size: e.Size, Modified: e.Modified})
+	}
+	return out, err
+}
+
+func (n nasView) Raw(ctx context.Context, p string, max int64) ([]byte, error) {
+	if n.rs.r.files == nil {
+		return nil, errors.New("no run files")
+	}
+	resp, err := n.rs.r.files.Raw(ctx, n.rs.id, p)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return nil, fmt.Errorf("status %d", resp.StatusCode)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, max))
+}
+
+func (n nasView) Read(ctx context.Context, agent, p string, max int) (string, []byte, error) {
+	res, err := n.rs.r.sandbox.Read(ctx, sandbox.ReadRequest{Who: sandbox.Who{Run: n.rs.id, Agent: agent, Access: sandbox.AccessNASRead},
+		Path: p, MaxBytes: max, Raw: true})
+	return res.Path, res.Data, err
+}
+
+func (n nasView) Write(ctx context.Context, agent, p string, data []byte) error {
+	var lim sandbox.Limits
+	if n.rs.kit.Snapshot != nil {
+		lim = limitsOf(n.rs.kit.Snapshot.Settings)
+	}
+	_, err := n.rs.r.sandbox.Write(ctx, sandbox.WriteRequest{Who: sandbox.Who{Run: n.rs.id, Agent: agent, Access: sandbox.AccessMember}, Limits: lim, Path: p, Data: data})
+	return err
+}
+
+func (n nasView) Delete(ctx context.Context, agent, p string) error {
+	return n.rs.r.sandbox.Delete(ctx, sandbox.DeleteRequest{Who: sandbox.Who{Run: n.rs.id, Agent: agent, Access: sandbox.AccessMember}, Path: p})
+}
+
+// fileGate is the platform's file account for one agent (module.Files):
+// read-before-write (readbeforewrite.go) and file origins (origin.go).
+type fileGate struct {
+	rs    *runState
+	agent string
+}
+
+func (g fileGate) Read(ctx context.Context, ns, p string, probe module.Probe) {
+	g.rs.r.recordRead(ctx, g.rs, g.agent, ns, p, probe)
+}
+
+func (g fileGate) BeforeWrite(ctx context.Context, ns, p string, probe module.Probe) error {
+	return g.rs.r.readBeforeWrite(ctx, g.rs, g.agent, ns, p, probe)
+}
+
+func (g fileGate) Written(ctx context.Context, ns, p string, probe module.Probe) {
+	g.rs.r.recordWritten(ctx, g.rs, g.agent, ns, p, probe)
+}
+
+func (g fileGate) NASKey(p string, relative bool) (string, bool) { return nasKey(p, relative) }
+
+func (g fileGate) GuardHandWrite(ctx context.Context, key string) error {
+	return g.rs.r.guardCommandOutput(ctx, g.rs, key)
+}
+
+func (g fileGate) SetOrigin(key, how, computer string) {
+	g.rs.r.setOrigin(g.rs, key, g.agent, how, computer)
+}
+
+func (g fileGate) Origins(ctx context.Context) map[string]core.FileOrigin {
+	return g.rs.r.origins(ctx, g.rs.id)
+}
+
+func (g fileGate) HowMade(command string) string { return howMade(command) }
+
+func (g fileGate) OtherRuns(text string) string {
+	if otherRunDirs(g.rs.id, text) {
+		return otherRunWarning
+	}
+	return ""
+}
+
+// previewLines are arrangeLines with the modules' sample lines.
+func (r *Runner) previewLines(role prompts.Role, own map[string]string) string {
+	var b strings.Builder
+	arrange(r.mods, role, lineLayout, own,
+		func(l string) { b.WriteString(l) },
+		func(m module.Module) {
+			if p, ok := m.(module.PreviewProvider); ok {
+				b.WriteString(p.PreviewLine(role))
+			}
+		})
+	return b.String()
+}
+
+// finishModules tells the modules a run has ended for good.
+func (r *Runner) finishModules(rs *runState) {
+	for _, f := range module.Each[module.RunFinisher](r.mods) {
+		f.FinishRun(context.Background(), runView{rs})
+	}
+}
+
 // modState is the part of runState that modules keep.
 type modState struct {
 	modMu     sync.Mutex
@@ -142,7 +273,7 @@ func (r *Runner) loadModules(ctx context.Context, rs *runState) {
 
 // moduleSeat is an agent of a run as modules see it.
 func moduleSeat(rs *runState, role prompts.Role, agentID string) module.Seat {
-	return module.Seat{Role: role, AgentID: agentID, Run: runView{rs}}
+	return module.Seat{Role: role, AgentID: agentID, Run: runView{rs}, Files: fileGate{rs, agentID}}
 }
 
 // commanderGate lends the Commander's approvals to modules.
@@ -189,11 +320,10 @@ func newTraitTable(reg *module.Registry) traitTable {
 
 // builtinKinds: the platform's own tools that work on computers.
 var builtinKinds = map[string]module.ToolKind{
-	"sandbox_run": module.KindCommand, "remote_run": module.KindCommand,
-	"sandbox_write_file": module.KindWrite, "remote_write_file": module.KindWrite,
-	"sandbox_read_file": module.KindRead, "remote_read_file": module.KindRead, "nas_read": module.KindRead,
-	"sandbox_list_files": module.KindList, "remote_list_files": module.KindList, "nas_list": module.KindList,
-	"sandbox_download": module.KindDownload, "remote_download": module.KindDownload,
+	"sandbox_run": module.KindCommand, "sandbox_write_file": module.KindWrite,
+	"sandbox_read_file": module.KindRead, "nas_read": module.KindRead,
+	"sandbox_list_files": module.KindList, "nas_list": module.KindList,
+	"sandbox_download": module.KindDownload,
 }
 
 func (t traitTable) kind(name string) module.ToolKind {

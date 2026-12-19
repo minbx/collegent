@@ -1,16 +1,15 @@
-package orchestrator
+package remotemod
 
 import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
 	"context"
-	"fmt"
-	"io"
 	"path"
 	"strings"
 
 	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/remote"
 )
 
@@ -27,36 +26,41 @@ const (
 // (a member's downloads, a teammate's results), without replacing a file the
 // computer already has: run 01a25085…adba's leader waited in loops for
 // attachments in $NAS on vps1 that the platform had but never sent.
-func (r *Runner) seedNAS(ctx context.Context, rs *runState, w remote.Where) {
-	rs.nasSync.Lock()
-	defer rs.nasSync.Unlock()
-	if rs.seeded == nil {
-		rs.seeded = map[string]bool{}
-	}
-	if rs.seededFiles == nil {
-		rs.seededFiles = map[string]map[string]bool{}
-	}
-	if rs.offered == nil {
-		rs.offered = map[string]map[string]bool{}
-	}
-	first := !rs.seeded[w.Computer]
-	rs.seeded[w.Computer] = true
-	if r.files == nil {
+func (m *Module) seedNAS(ctx context.Context, s module.Seat, w remote.Where) {
+	st := state(s.Run)
+	if st == nil {
 		return
 	}
-	es, err := r.files.Tree(ctx, rs.id)
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if st.seeded == nil {
+		st.seeded = map[string]bool{}
+	}
+	if st.seededFiles == nil {
+		st.seededFiles = map[string]map[string]bool{}
+	}
+	if st.offered == nil {
+		st.offered = map[string]map[string]bool{}
+	}
+	first := !st.seeded[w.Computer]
+	st.seeded[w.Computer] = true
+	nas := s.Run.NAS()
+	if nas == nil {
+		return
+	}
+	es, err := nas.Tree(ctx)
 	if err != nil {
-		r.log.Warn("seed remote NAS: list", "run", rs.id, "err", err)
+		m.log.Warn("seed remote NAS: list", "run", s.Run.ID(), "err", err)
 		return
 	}
-	offered := rs.offered[w.Computer]
+	offered := st.offered[w.Computer]
 	if offered == nil {
 		offered = map[string]bool{}
-		rs.offered[w.Computer] = offered
+		st.offered[w.Computer] = offered
 	}
 	var origins map[string]core.FileOrigin
 	if !first {
-		origins = r.origins(ctx, rs.id)
+		origins = s.Files.Origins(ctx)
 	}
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
@@ -80,9 +84,9 @@ func (r *Runner) seedNAS(ctx context.Context, rs *runState, w remote.Where) {
 			skipped++
 			continue
 		}
-		data, err := r.rawFile(ctx, rs.id, e.Path)
+		data, err := nas.Raw(ctx, e.Path, maxSeedFile+1)
 		if err != nil {
-			r.log.Warn("seed remote NAS: read", "run", rs.id, "path", e.Path, "err", err)
+			m.log.Warn("seed remote NAS: read", "run", s.Run.ID(), "path", e.Path, "err", err)
 			skipped++
 			continue
 		}
@@ -102,41 +106,29 @@ func (r *Runner) seedNAS(ctx context.Context, rs *runState, w remote.Where) {
 	}
 	var done bool
 	if first {
-		done, err = r.remote.SeedNAS(ctx, w, buf.Bytes())
+		done, err = m.svc.SeedNAS(ctx, w, buf.Bytes())
 		if err == nil && !done {
 			// Used before (a resumed run): add what it lacks instead.
-			done, err = r.remote.AddNAS(ctx, w, buf.Bytes())
+			done, err = m.svc.AddNAS(ctx, w, buf.Bytes())
 		}
 	} else {
-		done, err = r.remote.AddNAS(ctx, w, buf.Bytes())
+		done, err = m.svc.AddNAS(ctx, w, buf.Bytes())
 	}
 	switch {
 	case err != nil:
-		r.log.Warn("seed remote NAS", "run", rs.id, "computer", w.Computer, "err", err)
+		m.log.Warn("seed remote NAS", "run", s.Run.ID(), "computer", w.Computer, "err", err)
 	case done:
 		// What the computer got from the platform: if it is deleted or
 		// moved there later, the platform drops it too.
-		got := rs.seededFiles[w.Computer]
+		got := st.seededFiles[w.Computer]
 		if got == nil {
 			got = map[string]bool{}
-			rs.seededFiles[w.Computer] = got
+			st.seededFiles[w.Computer] = got
 		}
 		for _, k := range sent {
 			got[k] = true
 			offered[k] = true
 		}
-		r.log.Info("brought the team NAS to a remote computer", "run", rs.id, "computer", w.Computer, "files", n, "skipped", skipped, "first", first)
+		m.log.Info("brought the team NAS to a remote computer", "run", s.Run.ID(), "computer", w.Computer, "files", n, "skipped", skipped, "first", first)
 	}
-}
-
-func (r *Runner) rawFile(ctx context.Context, run, p string) ([]byte, error) {
-	resp, err := r.files.Raw(ctx, run, p)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("status %d", resp.StatusCode)
-	}
-	return io.ReadAll(io.LimitReader(resp.Body, maxSeedFile+1))
 }

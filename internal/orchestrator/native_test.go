@@ -23,7 +23,7 @@ func (f *fakeRemote) ExecIn(_ context.Context, computer, workspace, nas, _, comm
 func TestNativeSoloHasNoTeamDir(t *testing.T) {
 	fr := &fakeRemote{}
 	r := newTestRunner(newMemStore(), eventbus.New())
-	r.remote = fr
+	r.native = fr
 	r.sandbox = &fakeSandbox{files: map[string]string{}}
 	rs := &runState{r: r, id: "run-1"}
 	rs.kit.Snapshot = &core.ToolSnapshot{Settings: core.ToolSettings{SandboxMode: "native", NativeComputer: "host", NativeDataDir: "/srv/c"}}
@@ -76,21 +76,5 @@ func TestNativeFilePathTmp(t *testing.T) {
 		if got := nativeFilePath(in); got != want {
 			t.Errorf("%q → %q, want %q", in, got, want)
 		}
-	}
-}
-
-// In a native run the host is not also a remote computer of the team.
-func TestWithoutNative(t *testing.T) {
-	cs := []core.RemoteComputer{{ID: "host"}, {ID: "vps1"}}
-	snap := &core.ToolSnapshot{Settings: core.ToolSettings{SandboxMode: "native", NativeComputer: "host"}}
-	if got := withoutNative(cs, snap, true); len(got) != 1 || got[0].ID != "vps1" {
-		t.Fatalf("native: %v", got)
-	}
-	if got := withoutNative(cs, snap, false); len(got) != 2 {
-		t.Fatalf("no sandboxes, nothing runs on the host: %v", got)
-	}
-	snap.Settings.SandboxMode = "auto"
-	if got := withoutNative(cs, snap, true); len(got) != 2 {
-		t.Fatalf("container mode keeps it: %v", got)
 	}
 }

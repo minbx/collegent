@@ -654,7 +654,7 @@ func (ar *auditRun) readFile(ctx context.Context, p string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	text, _ := clip(string(data), 20000)
+	text, _ := tools.Clip(string(data), 20000)
 	return text, nil
 }
 
@@ -762,8 +762,6 @@ func riskReasons(run core.Run, evs []core.Event, tr traitTable) []string {
 				continue
 			}
 			switch {
-			case p.Name == "remote_run":
-				add("用了远程电脑")
 			case tr[p.Name].Audit != "":
 				add(tr[p.Name].Audit)
 			}

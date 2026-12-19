@@ -16,6 +16,8 @@ type Role = prompts.Role
 // Run is what a module sees of the run, or the Commander's conversation, an
 // agent works in.
 type Run interface {
+	// ID is "" in LoadRun when a run starts: the run is recorded after the
+	// modules have loaded, with what they added to Tools.
 	ID() string
 	ProjectID() string
 	// TeamID is "" for solo runs and the Commander.
@@ -27,6 +29,20 @@ type Run interface {
 	// Participant finds the team behind a handle (e.g. K7) in this run's
 	// multi-team mission; ErrNoMission when the run is in none.
 	Participant(ctx context.Context, handle string) (Participant, error)
+
+	// Tools is the run's record of its tools (settings, what the team was
+	// given). Additions in LoadRun when the run starts are kept with the
+	// run. nil for the Commander.
+	Tools() *core.ToolSnapshot
+	// Sandbox: the run's agents have computers (sandboxes) and the team a
+	// shared directory on the platform (NAS).
+	Sandbox() bool
+	// NAS is the team's shared directory; nil when the run has none.
+	NAS() NAS
+	// Downloader and Budget are the run's web downloads and their call
+	// budget; nil Downloader: no web access.
+	Downloader() *tools.Downloader
+	Budget() *tools.Budget
 }
 
 // Participant is a team taking part in a multi-team mission.
@@ -44,6 +60,9 @@ type Seat struct {
 	Run     Run
 	// Gate is the Commander's approvals; nil for every other role.
 	Gate Gate
+	// Files keeps account of the files the agent reads and writes; nil for
+	// the Commander.
+	Files Files
 }
 
 // ToolProvider gives an agent tools. The platform places them by the
@@ -105,6 +124,20 @@ const (
 	// KindDownload saves a URL (input "url") at a path (input "path").
 	KindDownload ToolKind = "download"
 )
+
+// RunFinisher is told when a run has ended for good (not when it pauses or
+// the server shuts down), to clean up what it left outside the platform.
+type RunFinisher interface {
+	Module
+	FinishRun(ctx context.Context, r Run)
+}
+
+// PreviewProvider gives the prompt line a role would get, with sample
+// values, for previewing prompts.
+type PreviewProvider interface {
+	Module
+	PreviewLine(role Role) string
+}
 
 // TraitProvider says what is known about the tools a module gives.
 type TraitProvider interface {

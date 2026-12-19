@@ -2,11 +2,12 @@ package orchestrator
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/eventbus"
-	"github.com/minbx/collegent/internal/remote"
 	"github.com/minbx/collegent/internal/toolcfg"
 	"github.com/minbx/collegent/internal/tools"
 )
@@ -22,13 +23,28 @@ func TestFilesRemovedOnTheComputerLeaveThePlatformNAS(t *testing.T) {
 	}}
 	r.sandbox, r.files = fs, fs
 	fr := newFakeRemote()
-	r.remote = fr
-	rs := &runState{id: "run-d", r: r, sandboxOn: true, remote: fr.comps,
+	withRemote(r, fr)
+	rs := &runState{id: "run-d", r: r, sandboxOn: true,
 		kit: toolcfg.Kit{Snapshot: &core.ToolSnapshot{}, Downloader: &tools.Downloader{}, Budget: tools.NewBudget(0)}}
 	ctx := context.Background()
-	w := remote.Where{Computer: "gpu", Run: "run-d", Agent: "member-1"}
-
-	r.seedNAS(ctx, rs, w)
+	ts := remoteToolsOf(r, rs, fr, "member-1")
+	// The first use of the computer seeds it.
+	if _, err := toolNamed(t, ts, "remote_list_files").Call(ctx, tools.Env{}, json.RawMessage(`{}`)); err != nil {
+		t.Fatal(err)
+	}
+	// A command syncs the team directory back.
+	syncNASAs := func() (int, string) {
+		out, err := toolNamed(t, ts, "remote_run").Call(ctx, tools.Env{}, json.RawMessage(`{"command":"forge test"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var res struct {
+			Synced   int      `json:"nas_synced"`
+			Warnings []string `json:"warnings"`
+		}
+		_ = json.Unmarshal([]byte(out), &res)
+		return res.Synced, strings.Join(res.Warnings, " ")
+	}
 	// Later: a probe synced back from the computer, and a note a member wrote on its own sandbox.
 	fs.files["run-d/nas/test/probe.t.sol"] = "probe"
 	r.setOrigin(rs, "nas/test/probe.t.sol", "member-1", madeByCommand, "gpu")
@@ -38,7 +54,7 @@ func TestFilesRemovedOnTheComputerLeaveThePlatformNAS(t *testing.T) {
 	// On the computer: the interface moved, the probe deleted.
 	fr.pull = tgz(map[string]string{"./contracts/interfaces/IUniswapV2Pair.sol": "interface IUniswapV2Pair {}"})
 	fr.listed = []string{"contracts/interfaces/IUniswapV2Pair.sol"}
-	n, warn := r.syncNASAs(ctx, rs, w, madeByCommand)
+	n, warn := syncNASAs()
 	if warn != "" {
 		t.Fatal(warn)
 	}
@@ -60,7 +76,7 @@ func TestFilesRemovedOnTheComputerLeaveThePlatformNAS(t *testing.T) {
 	fs.files["run-d/nas/test/other.t.sol"] = "x"
 	r.setOrigin(rs, "nas/test/other.t.sol", "member-1", madeByCommand, "gpu")
 	fr.listed = nil
-	r.syncNASAs(ctx, rs, w, madeByCommand)
+	syncNASAs()
 	if _, ok := fs.files["run-d/nas/test/other.t.sol"]; !ok {
 		t.Fatal("without a file list nothing may be dropped")
 	}

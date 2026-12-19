@@ -7,7 +7,6 @@ import (
 
 	"github.com/minbx/collegent/internal/auth"
 	"github.com/minbx/collegent/internal/core"
-	"github.com/minbx/collegent/internal/orchestrator"
 	"github.com/minbx/collegent/internal/prompts"
 )
 
@@ -86,7 +85,7 @@ func (s *Server) previewPrompt(w http.ResponseWriter, r *http.Request, _ auth.Us
 		cfg.Text = ""
 	}
 	p := cfg.Pick(ri.Role, req.Endpoint, req.Model)
-	out := PromptPreview{Variant: p.Variant, Text: prompts.Render(p.Template, orchestrator.PreviewVars(ri.Role)), Unknown: prompts.Unknown(ri.Role, p.Template)}
+	out := PromptPreview{Variant: p.Variant, Text: prompts.Render(p.Template, s.Runner.PreviewVars(ri.Role)), Unknown: prompts.Unknown(ri.Role, p.Template)}
 	if out.Unknown == nil {
 		out.Unknown = []string{}
 	}

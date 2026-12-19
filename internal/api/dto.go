@@ -226,14 +226,6 @@ type KBHit struct {
 	Score float64      `json:"score"`
 }
 
-// ---- remote computers ----
-
-type RemoteGrant struct {
-	TeamID     string `json:"team_id"`
-	TeamName   string `json:"team_name"`
-	ComputerID string `json:"computer_id"`
-}
-
 // PluginOverview is the plugins page: the plugins and which teams may use them.
 type PluginOverview struct {
 	Plugins []core.Plugin `json:"plugins"`
@@ -256,21 +248,6 @@ type PluginInput struct {
 
 type PluginPolicyInput struct {
 	Policy core.PluginPolicy `json:"policy"`
-}
-
-type RemoteOverview struct {
-	Computers []core.RemoteComputer `json:"computers"`
-	Grants    []RemoteGrant         `json:"grants"`
-}
-
-type TrustRequest struct {
-	Fingerprint string `json:"fingerprint"`
-}
-
-type RemoteTestResult struct {
-	OK     bool   `json:"ok"`
-	Output string `json:"output"`
-	Error  string `json:"error,omitempty"`
 }
 
 // ---- prompts ----

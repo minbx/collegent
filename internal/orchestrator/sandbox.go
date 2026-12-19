@@ -52,7 +52,7 @@ func (r *Runner) sandboxReady(ctx context.Context, snap *core.ToolSnapshot) bool
 	}
 	snap.SandboxRuntime = st.Runtime
 	if snap.Settings.SandboxMode == toolcfg.SandboxModeNative {
-		if r.remote == nil || snap.Settings.NativeComputer == "" || snap.Settings.NativeDataDir == "" {
+		if r.native == nil || snap.Settings.NativeComputer == "" || snap.Settings.NativeDataDir == "" {
 			r.log.Warn("native sandbox mode without a host computer or data directory; this run has no sandboxes")
 			return false
 		}
@@ -92,16 +92,6 @@ type sbImportInput struct {
 	Ref string `json:"ref" jsonschema:"required,description=The ref of a file found by kb_search"`
 }
 
-// clip keeps the start and end of long output.
-func clip(s string, max int) (string, bool) {
-	r := []rune(s)
-	if len(r) <= max {
-		return s, false
-	}
-	head := max * 2 / 3
-	return string(r[:head]) + fmt.Sprintf("\n…（省略 %d 个字符）…\n", len(r)-max) + string(r[len(r)-(max-head):]), true
-}
-
 // sandboxTools are the tools of an agent's sandbox: a computer for team
 // members and single researchers, NAS read access for team leaders.
 func (r *Runner) sandboxTools(rs *runState, agentID string, access sandbox.Access) []tools.Tool {
@@ -137,7 +127,7 @@ func (r *Runner) sandboxTools(rs *runState, agentID string, access sandbox.Acces
 			return tools.ToJSON(map[string]any{"path": res.Path, "size": res.Size, "binary": true,
 				"note": "binary file; process it with a program (e.g. pdfplumber, pandas) via sandbox_run"}), nil
 		}
-		text, clipped := clip(res.Text, max)
+		text, clipped := tools.Clip(res.Text, max)
 		return tools.ToJSON(map[string]any{"path": res.Path, "size": res.Size, "truncated": res.Truncated || clipped, "content": text}), nil
 	}
 	list := func(ctx context.Context, in sbListInput) (string, error) {
@@ -207,8 +197,8 @@ func (r *Runner) sandboxTools(rs *runState, agentID string, access sandbox.Acces
 				if access == sandbox.AccessMember {
 					r.recordCommandOutput(ctx, rs, agentID, start, howMade(in.Command))
 				}
-				stdout, c1 := clip(res.Stdout, 12000)
-				stderr, c2 := clip(res.Stderr, 4000)
+				stdout, c1 := tools.Clip(res.Stdout, 12000)
+				stderr, c2 := tools.Clip(res.Stderr, 4000)
 				out := map[string]any{"exit_code": res.ExitCode, "stdout": stdout, "stderr": stderr, "duration_ms": res.DurationMS}
 				if res.TimedOut {
 					out["timed_out"] = fmt.Sprintf("killed after %d s", lim.TimeoutSec)
@@ -271,7 +261,7 @@ func (r *Runner) sandboxTools(rs *runState, agentID string, access sandbox.Acces
 						if p == "" {
 							p = "/workspace/downloads/"
 						}
-						p += downloadName(in.URL)
+						p += tools.DownloadName(in.URL)
 						if err := r.readBeforeWrite(ctx, rs, agentID, "sandbox:"+agentID, p, probe); err != nil {
 							return "", err
 						}
@@ -280,8 +270,10 @@ func (r *Runner) sandboxTools(rs *runState, agentID string, access sandbox.Acces
 					if !strings.HasPrefix(dest, "/") {
 						dest = "/workspace/" + dest
 					}
-					got, id, err := streamDownload(ctx, rs.kit.Downloader, env, in.URL, dest,
-						func(cmd string) (remote.Result, error) { return r.nativeRun(ctx, rs, who, cmd, streamTimeoutSec) },
+					got, id, err := tools.StreamDownload(ctx, rs.kit.Downloader, env, in.URL, dest,
+						func(cmd string) (tools.ShellResult, error) {
+							return shellResult(r.nativeRun(ctx, rs, who, cmd, tools.StreamTimeoutSec))
+						},
 						func(max int) (string, bool) {
 							res, err := r.sandbox.Read(ctx, sandbox.ReadRequest{Who: who, Path: dest, MaxBytes: max})
 							if err != nil || res.Binary {
@@ -293,7 +285,7 @@ func (r *Runner) sandboxTools(rs *runState, agentID string, access sandbox.Acces
 						return "", err
 					}
 					r.recordWritten(ctx, rs, agentID, "sandbox:"+agentID, dest, probe)
-					return tools.ToJSON(map[string]any{"path": dest, "source_id": id, "url": got.finalURL, "content_type": got.contentType, "size": got.size}), nil
+					return tools.ToJSON(map[string]any{"path": dest, "source_id": id, "url": got.FinalURL, "content_type": got.ContentType, "size": got.Size}), nil
 				}
 				d, err := rs.kit.Downloader.Download(ctx, env, in.URL)
 				if err != nil {
@@ -547,9 +539,26 @@ func (r *Runner) nativeExec(ctx context.Context, rs *runState, who sandbox.Who, 
 
 // nativeRun runs a command on the host in the agent's directories, with the
 // given time limit (seconds).
+// NativeHost runs native-mode sandboxes on a remote computer (the
+// remote computers' manager).
+type NativeHost interface {
+	// ExecIn runs a command in given directories. fallback is the command
+	// for a machine where it cannot get its own /workspace, /nas and /tmp:
+	// with those paths rewritten. timeoutSec > 0 replaces the computer's
+	// time limit.
+	ExecIn(ctx context.Context, computer, workspace, nas, command, fallback string, timeoutSec int) (remote.Result, error)
+	// Reap ends the processes a finished run left on a computer.
+	Reap(ctx context.Context, computer, run string) (int, error)
+}
+
+// shellResult is a remote computer's result as a tool sees it.
+func shellResult(res remote.Result, err error) (tools.ShellResult, error) {
+	return tools.ShellResult{Stdout: res.Stdout, Stderr: res.Stderr, ExitCode: res.ExitCode, TimedOut: res.TimedOut}, err
+}
+
 func (r *Runner) nativeRun(ctx context.Context, rs *runState, who sandbox.Who, command string, timeoutSec int) (remote.Result, error) {
 	set := rs.kit.Snapshot.Settings
-	if r.remote == nil {
+	if r.native == nil {
 		return remote.Result{}, errors.New("native mode: remote computers are not available")
 	}
 	if _, err := r.sandbox.List(ctx, sandbox.ListRequest{Who: who, Path: "/workspace"}); err != nil {
@@ -562,7 +571,7 @@ func (r *Runner) nativeRun(ctx context.Context, rs *runState, who sandbox.Who, c
 		nas = path.Join(ws, "nas")
 	}
 	tag := remote.RunTag(rs.id) // so what it leaves running can be ended with the run
-	return r.remote.ExecIn(ctx, set.NativeComputer, ws, nas, tag+command, tag+nativeCommand(command, ws, nas), timeoutSec)
+	return r.native.ExecIn(ctx, set.NativeComputer, ws, nas, tag+command, tag+nativeCommand(command, ws, nas), timeoutSec)
 }
 
 // nativeDirs: the host's paths of an agent's workspace and its team's NAS,

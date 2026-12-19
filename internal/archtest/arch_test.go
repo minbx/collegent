@@ -191,7 +191,7 @@ var (
 	// foundation: shared types and plumbing every other layer may use.
 	foundation = []string{"db", "internal/core", "internal/config", "internal/secret", "internal/eventbus", "internal/auth",
 		"internal/health", "internal/fetcher", "internal/skillpkg", "internal/store", "internal/store/dbgen",
-		"internal/tools", "internal/provider", "internal/prompts", "internal/module", "internal/toolcfg", "internal/runlimits", "internal/settings"}
+		"internal/tools", "internal/provider", "internal/prompts", "internal/module", "internal/module/moduletest", "internal/toolcfg", "internal/runlimits", "internal/settings"}
 	// features: one capability each, used by the orchestrator and the API.
 	features = []string{"internal/remote", "internal/vault", "internal/plugins", "internal/sandbox", "internal/dossier",
 		"internal/cost", "internal/kb"}

@@ -11,7 +11,6 @@ import (
 
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/eventbus"
-	"github.com/minbx/collegent/internal/remote"
 	"github.com/minbx/collegent/internal/sandbox"
 	"github.com/minbx/collegent/internal/toolcfg"
 	"github.com/minbx/collegent/internal/tools"
@@ -61,15 +60,16 @@ func TestHandWrittenFileCannotReplaceCommandOutput(t *testing.T) {
 	fs := &fakeSandbox{files: map[string]string{}}
 	r.sandbox = fs
 	fr := newFakeRemote()
-	r.remote = fr
-	rs := &runState{id: "run-o", r: r, sandboxOn: true, remote: fr.comps,
+	withRemote(r, fr)
+	rs := &runState{id: "run-o", r: r, sandboxOn: true,
 		kit: toolcfg.Kit{Snapshot: &core.ToolSnapshot{}, Downloader: &tools.Downloader{}, Budget: tools.NewBudget(0)}}
 	ctx := context.Background()
 
 	// member-3 runs the tests on the remote computer; the log comes back.
 	fr.pull = tgz(map[string]string{"./tests/logs/real.log": "Ran 2 tests\n[PASS] test_a() (gas: 8975763)"})
-	if n, warn := r.syncNAS(ctx, rs, remote.Where{Computer: "gpu", Run: rs.id, Agent: "member-3"}); n != 1 || warn != "" {
-		t.Fatalf("sync: %d %q", n, warn)
+	out, err := toolNamed(t, remoteToolsOf(r, rs, fr, "member-3"), "remote_run").Call(ctx, tools.Env{}, json.RawMessage(`{"command":"forge test > tests/logs/real.log"}`))
+	if err != nil || !strings.Contains(out, `"nas_synced": 1`) {
+		t.Fatalf("sync: %s %v", out, err)
 	}
 	if o := st.origins[rs.id]["nas/tests/logs/real.log"]; o.How != madeByCommand || o.Agent != "member-3" || o.Computer != "gpu" {
 		t.Fatalf("origin of the synced log: %+v", o)
@@ -86,7 +86,7 @@ func TestHandWrittenFileCannotReplaceCommandOutput(t *testing.T) {
 		return "", nil
 	}
 	// member-5 tries to write its own version of the log.
-	_, err := call("member-5", "sandbox_write_file", map[string]string{"path": "/nas/tests/logs/real.log", "content": "[PASS] (gas: 123456)"})
+	_, err = call("member-5", "sandbox_write_file", map[string]string{"path": "/nas/tests/logs/real.log", "content": "[PASS] (gas: 123456)"})
 	if err == nil || !strings.Contains(err.Error(), "运行命令产生") {
 		t.Fatalf("a hand-written file must not replace command output: %v", err)
 	}

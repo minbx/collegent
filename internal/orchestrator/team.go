@@ -434,11 +434,11 @@ func (r *Runner) runTeamWith(ctx context.Context, rs *runState, leader seat, mem
 		ms := moduleSeat(rs, prompts.Member, s.info.ID)
 		reg := tools.NewRegistry(r.arrangeTools(ctx, ms, map[string][]tools.Tool{
 			"research": rs.research, "team": t.memberTools(s.info.ID), "confidential": {confidentialTool()}, "own": r.ownTools(rs, s.info.ID),
-			"sandbox": r.sandboxTools(rs, s.info.ID, sandbox.AccessMember), "image": r.imageTools(rs, s, sandbox.AccessMember), "remote": r.remoteTools(rs, s.info.ID),
+			"sandbox": r.sandboxTools(rs, s.info.ID, sandbox.AccessMember), "image": r.imageTools(rs, s, sandbox.AccessMember),
 			"plugins": r.pluginTools(rs), "mission": missionTools(s.info.ID),
 		})...)
 		notes := r.arrangeLines(ms, map[string]string{
-			"notes": toolNotes(prompts.Member, rs.mission.UseKB, rs.sandboxOn, rs.remote), "vision": visionLine(rs.sandboxOn, s.model.Vision, prompts.Member),
+			"notes": toolNotes(prompts.Member, rs.sandboxOn), "kb": kbLine(rs.mission.UseKB), "vision": visionLine(rs.sandboxOn, s.model.Vision, prompts.Member),
 			"skills": skillLine(rs.skills), "mission": missionLine(rs.mission, false), "plugins": pluginLine(rs.plugins),
 			"breakthrough": breakthroughLine(t.sharingOn(), false), "chat": chatLine(t.chatOn()), "private": privateLine(rs.privateBriefs[s.info.Name]),
 		})
@@ -477,7 +477,7 @@ func (r *Runner) runTeamWith(ctx context.Context, rs *runState, leader seat, mem
 	}
 	ls := moduleSeat(rs, prompts.Leader, leader.info.ID)
 	leaderNotes := r.arrangeLines(ls, map[string]string{
-		"notes": toolNotes(prompts.Leader, rs.mission.UseKB, rs.sandboxOn, rs.remote), "vision": visionLine(rs.sandboxOn, leader.model.Vision, prompts.Leader),
+		"notes": toolNotes(prompts.Leader, rs.sandboxOn), "kb": kbLine(rs.mission.UseKB), "vision": visionLine(rs.sandboxOn, leader.model.Vision, prompts.Leader),
 		"skills": skillLine(rs.skills), "mission": missionLine(rs.mission, true), "ask": askLine(rs),
 		"plugins": pluginLine(rs.plugins), "breakthrough": breakthroughLine(t.sharingOn(), true),
 	})
@@ -490,7 +490,7 @@ func (r *Runner) runTeamWith(ctx context.Context, rs *runState, leader seat, mem
 		// the members' work.
 		tools.NewRegistry(r.arrangeTools(ctx, ls, map[string][]tools.Tool{
 			"team": t.leaderTools(), "ask": optional(t.askTool()), "confidential": {confidentialTool()}, "research": rs.research,
-			"remote": r.remoteTools(rs, leader.info.ID), "own": r.ownTools(rs, leader.info.ID), "sandbox": r.sandboxTools(rs, leader.info.ID, sandbox.AccessNASRead),
+			"own": r.ownTools(rs, leader.info.ID), "sandbox": r.sandboxTools(rs, leader.info.ID, sandbox.AccessNASRead),
 			"image": r.imageTools(rs, leader, sandbox.AccessNASRead), "plugins": r.pluginTools(rs), "mission": missionTools(leader.info.ID),
 		})...))
 	if err != nil {

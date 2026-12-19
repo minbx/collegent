@@ -16,19 +16,31 @@ const kinds: { id: core.SearchBackendKind; label: string; help: string; key: "no
 ];
 const kindOf = (k: string) => kinds.find((x) => x.id === k) ?? kinds[kinds.length - 1];
 
+// groupLabel names each group, in the order the catalog shows them.
 const groupLabel: Record<string, string> = {
   research: tr("所有执行任务的智能体、主智能体"),
   agent: tr("所有执行任务的智能体"),
   all: tr("所有智能体"),
   computer: tr("队员、单独执行任务的智能体"),
   remote: tr("被授权团队的队员和队长"),
-  vault: tr("有钱包的团队的队长和队员"),
-  "vault-leader": tr("有钱包的团队的队长；主智能体也有同名工具"),
-  mission: tr("多团队任务的参与者"),
   member: tr("团队成员"),
   leader: tr("队长"),
+  mission: tr("多团队任务的参与者"),
   commander: tr("主智能体"),
+  vault: tr("有钱包的团队的队长和队员"),
+  "vault-leader": tr("有钱包的团队的队长；主智能体也有同名工具"),
 };
+const groupOrder = Object.keys(groupLabel);
+
+// byGroup keeps each group together, groups in groupLabel's order (others
+// last), tools in the server's order within one.
+function byGroup<T extends { group: string }>(tools: T[]): T[] {
+  const rank = (g: string) => {
+    const i = groupOrder.indexOf(g);
+    return i < 0 ? groupOrder.length : i;
+  };
+  return tools.map((t, i) => ({ t, i })).sort((a, b) => rank(a.t.group) - rank(b.t.group) || a.i - b.i).map((x) => x.t);
+}
 
 const defaultURL: Record<string, string> = {
   searxng: "http://searxng:8080",
@@ -948,7 +960,7 @@ function Catalog({ data }: { data: api.ToolsOverview }) {
             </tr>
           </thead>
           <tbody>
-            {data.catalog.map((t) => {
+            {byGroup(data.catalog).map((t) => {
               const on = state(t.name);
               return (
                 <tr key={t.name}>

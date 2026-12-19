@@ -215,11 +215,11 @@ func TestWriteGateCoversEveryWriteTool(t *testing.T) {
 	// The remote computer: same rule for its write and download tools.
 	fr := newFakeRemote()
 	fr.files = map[string]string{"home/u/a.txt": "old"}
-	rr := New(Options{Store: newMemStore(), Bus: eventbus.New(), Endpoints: testEndpoints, Remote: fr})
-	rrs := &runState{id: "run-rbw", r: rr, remote: fr.comps,
+	rr := New(Options{Store: newMemStore(), Bus: eventbus.New(), Endpoints: testEndpoints, Native: fr, Modules: remoteModules(fr, nil)})
+	rrs := &runState{id: "run-rbw", r: rr,
 		kit: toolcfg.Kit{Snapshot: &core.ToolSnapshot{Settings: toolcfg.Defaults()}, Downloader: &tools.Downloader{}, Budget: tools.NewBudget(0)}}
 	rts := map[string]tools.Tool{}
-	for _, x := range rr.remoteTools(rrs, "member-1") {
+	for _, x := range remoteToolsOf(rr, rrs, fr, "member-1") {
 		rts[x.Spec().Name] = x
 	}
 	if _, err := callFileTool(t, rts["remote_write_file"], map[string]string{"path": "home/u/a.txt", "content": "new"}); err == nil || !strings.Contains(err.Error(), "必须先读取") {

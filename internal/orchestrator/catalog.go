@@ -24,13 +24,6 @@ func Catalog() []core.ToolInfo {
 		{Name: "sandbox_download", Group: "computer", Description: "由平台下载文件（PDF、表格等）放进沙箱，记为来源，计入调用次数。"},
 		{Name: "sandbox_import", Group: "computer", Description: "把知识库里以前团队 NAS 上的文件复制到自己的沙箱。"},
 
-		{Name: "remote_run", Group: "remote", Description: "在团队被授权的远程电脑上运行命令（不是隔离环境）。"},
-		{Name: "remote_read_file", Group: "remote", Description: "读远程电脑上的文件（队长也有，只读）。"},
-		{Name: "remote_write_file", Group: "remote", Description: "在远程电脑上写文件。"},
-		{Name: "remote_list_files", Group: "remote", Description: "列出远程电脑上的文件。"},
-		{Name: "remote_download", Group: "remote", Description: "由平台下载文件放到远程电脑上，记为来源，计入调用次数。"},
-		{Name: "remote_copy_from_nas", Group: "remote", Description: "把团队 NAS 里的文件（如插件取回的附件）复制到远程电脑上，二进制文件也可以。"},
-
 		{Name: "note_add", Group: "member", Description: "往团队白板贴条目：线索（附来源）、推断（注明依据）、疑点。"},
 		{Name: "note_list", Group: "member", Description: "查看团队白板（队长也可用）。"},
 		{Name: "send_message", Group: "member", Description: "给队长发消息，或填队友名字直接发给队友（队长收到抄送）；做不到、缺东西时标成阻碍（平台会记进报告）；多团队任务中也可以填代号发给任何参与者。"},
@@ -89,9 +82,6 @@ func Catalog() []core.ToolInfo {
 		{Name: "answer_team", Group: "commander", Description: "答复队长的请示，任务接着做。"},
 		{Name: "wait_for_mission", Group: "commander", Description: "看整个任务现在的状态；不会等待，结束时收到平台通知。"},
 		{Name: "get_mission", Group: "commander", Description: "查看任务的过程：各团队、阶段、状态和报告。"},
-		{Name: "list_remote_computers", Group: "commander", Description: "列出远程电脑和被授权的团队。"},
-		{Name: "grant_remote_computer", Group: "commander", Description: "授权团队使用远程电脑（总是先请你确认）。"},
-		{Name: "revoke_remote_computer", Group: "commander", Description: "取消团队使用远程电脑的授权。"},
 		{Name: "list_plugins", Group: "commander", Description: "列出插件、它们的工具和放行规则，以及被授权的团队。"},
 		{Name: "grant_plugin", Group: "commander", Description: "授权团队使用插件（总是先请你确认）。"},
 		{Name: "revoke_plugin", Group: "commander", Description: "取消团队使用插件的授权。"},

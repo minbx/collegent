@@ -41,8 +41,10 @@ type Server struct {
 	Sandbox   *sandbox.Client
 	Prompts   *prompts.Manager
 	Layers    *prompts.Layers
-	Remote    *remote.Manager
-	Plugins   *plugins.Manager
+	// Native: the remote computers, for checking the host of native
+	// sandbox mode; the remote computers module serves their page.
+	Native  *remote.Manager
+	Plugins *plugins.Manager
 	// Modules are the features registered in cmd/server/modules.go; their
 	// routes are served beside these (module.RouteProvider).
 	Modules *module.Registry
@@ -178,14 +180,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/settings/endpoints/{id}", admin(s.deleteEndpoint))
 	mux.HandleFunc("POST /api/settings/endpoints/{id}/test", admin(s.testEndpoint))
 	mux.HandleFunc("GET /api/settings/endpoints/{id}/models", admin(s.listProviderModels))
-	mux.HandleFunc("GET /api/settings/remote", admin(s.getRemote))
-	mux.HandleFunc("POST /api/settings/remote", admin(s.createRemote))
-	mux.HandleFunc("PUT /api/settings/remote/{id}", admin(s.updateRemote))
-	mux.HandleFunc("DELETE /api/settings/remote/{id}", admin(s.deleteRemote))
-	mux.HandleFunc("POST /api/settings/remote/{id}/scan", admin(s.scanRemote))
-	mux.HandleFunc("POST /api/settings/remote/{id}/trust", admin(s.trustRemote))
-	mux.HandleFunc("POST /api/settings/remote/{id}/test", admin(s.testRemote))
-	mux.HandleFunc("DELETE /api/settings/remote/{id}/grants/{team}", admin(s.revokeRemote))
 	mux.HandleFunc("GET /api/settings/plugins", admin(s.getPlugins))
 	mux.HandleFunc("POST /api/settings/plugins", admin(s.createPlugin))
 	mux.HandleFunc("PUT /api/settings/plugins/{id}", admin(s.updatePlugin))

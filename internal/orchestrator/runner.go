@@ -84,7 +84,7 @@ type Runner struct {
 	onAsk      func(convID string)
 	files      RunFileStore // a run's files for people and the Commander; nil without a sandbox service
 	prompts    PromptSource
-	remote     RemoteService
+	native     NativeHost
 	plugins    PluginService
 	approvals  runApprovals // plugin calls waiting for a person
 	mods       *module.Registry
@@ -142,7 +142,7 @@ type Options struct {
 	Tools     ToolSource
 	Sandbox   SandboxService // nil: no sandboxes
 	Prompts   PromptSource   // nil: built-in prompts
-	Remote    RemoteService  // nil: no remote computers
+	Native    NativeHost     // the host of native sandbox mode (a remote computer); nil: no native mode
 	Plugins   PluginService  // nil: no plugins
 	// Modules are the features registered in cmd/server/modules.go.
 	Modules    *module.Registry
@@ -167,7 +167,7 @@ type Options struct {
 func New(o Options) *Runner {
 	ctx, stop := context.WithCancelCause(context.Background())
 	r := &Runner{
-		store: o.Store, bus: o.Bus, endpoints: o.Endpoints, baseTools: o.BaseTools, toolSource: o.Tools, sandbox: o.Sandbox, prompts: o.Prompts, remote: o.Remote, plugins: o.Plugins, mods: o.Modules, traits: newTraitTable(o.Modules), layers: o.Layers,
+		store: o.Store, bus: o.Bus, endpoints: o.Endpoints, baseTools: o.BaseTools, toolSource: o.Tools, sandbox: o.Sandbox, prompts: o.Prompts, native: o.Native, plugins: o.Plugins, mods: o.Modules, traits: newTraitTable(o.Modules), layers: o.Layers,
 		maxTurns: o.MaxTurns, runTimeout: o.RunTimeout, limits: o.Limits, turnsUnlimited: o.TurnsUnlimited, restartPolicy: o.RestartPolicy, newSess: o.Sessions, log: o.Log,
 		baseCtx: ctx, stop: stop, cancels: map[string]context.CancelCauseFunc{}, pauses: map[string]string{}, solos: map[string]*soloInbox{},
 	}
@@ -373,13 +373,6 @@ func (r *Runner) Start(ctx context.Context, req StartRequest) (core.Run, error) 
 		return core.Run{}, badRequest("%s", err.Error())
 	}
 	sandboxOn := r.sandboxReady(ctx, kit.Snapshot)
-	var remotes []core.RemoteComputer
-	if r.remote != nil && req.Team != nil && req.Team.ID != "" {
-		remotes = withoutNative(r.remote.ForTeam(req.Team.ID), kit.Snapshot, sandboxOn)
-		if kit.Snapshot != nil {
-			kit.Snapshot.Remote = remoteRefs(remotes)
-		}
-	}
 	var plugins []core.Plugin
 	if r.plugins != nil && req.Team != nil && req.Team.ID != "" {
 		plugins = r.plugins.ForTeam(req.Team.ID)
@@ -435,6 +428,14 @@ func (r *Runner) Start(ctx context.Context, req StartRequest) (core.Run, error) 
 	}
 	nr.MissionID, nr.Label, nr.Stage, nr.ProjectID = mission.ID, mission.Label, req.Stage, mission.ProjectID
 
+	rs := &runState{r: r, research: kit.Tools, kit: kit, sandboxOn: sandboxOn, plugins: plugins, mission: *mission,
+		teamName: nr.TeamName, stage: req.Stage, project: mission.ProjectID}
+	if req.Team != nil {
+		rs.teamID = req.Team.ID
+	}
+	// Before the run is recorded: what the modules add to its tool snapshot
+	// (nr.Tools) is recorded with it.
+	r.loadModules(ctx, rs)
 	run, err := r.store.CreateRun(ctx, nr)
 	if err != nil {
 		return core.Run{}, err
@@ -443,16 +444,11 @@ func (r *Runner) Start(ctx context.Context, req StartRequest) (core.Run, error) 
 	for _, s := range seats {
 		agents = append(agents, s.info)
 	}
-	rs := &runState{id: run.ID, r: r, research: kit.Tools, kit: kit, sandboxOn: sandboxOn, remote: remotes, plugins: plugins, mission: *mission,
-		teamName: nr.TeamName, stage: req.Stage, hub: r.hubFor(*mission), project: mission.ProjectID}
+	rs.id, rs.hub = run.ID, r.hubFor(*mission)
 	rs.createdBy = req.UserID
 	rs.privateBriefs = req.PrivateBriefs
 	rs.noteSeats(seats...)
-	if req.Team != nil {
-		rs.teamID = req.Team.ID
-	}
 	rs.skills = r.loadSkills(ctx, rs.project)
-	r.loadModules(ctx, rs)
 	if rs.hub != nil {
 		rs.hub.track(run.ID)
 		if len(req.Reads) > 0 {
@@ -743,7 +739,7 @@ func (r *Runner) runSolo(ctx context.Context, rs *runState, s seat, prompt strin
 func (r *Runner) runSoloWith(ctx context.Context, rs *runState, s seat, prompt string, resume *soloResume) core.RunFinishedPayload {
 	ms := moduleSeat(rs, prompts.Researcher, s.info.ID)
 	notes := r.arrangeLines(ms, map[string]string{
-		"notes": toolNotes(prompts.Researcher, rs.mission.UseKB, rs.sandboxOn, nil), "vision": visionLine(rs.sandboxOn, s.model.Vision, prompts.Researcher), "skills": skillLine(rs.skills),
+		"notes": toolNotes(prompts.Researcher, rs.sandboxOn), "kb": kbLine(rs.mission.UseKB), "vision": visionLine(rs.sandboxOn, s.model.Vision, prompts.Researcher), "skills": skillLine(rs.skills),
 	})
 	sys := r.system(ctx, rs, prompts.Researcher, s, map[string]string{"tools": notes})
 	a, err := r.newAgent(rs, s, sys, tools.NewRegistry(r.arrangeTools(ctx, ms, map[string][]tools.Tool{
@@ -822,11 +818,10 @@ type runState struct {
 	research  []tools.Tool
 	mission   core.Mission // zero for conversations
 	kit       toolcfg.Kit
-	sandboxOn bool                  // agents get sandboxes (settings allow it and the service is up)
-	remote    []core.RemoteComputer // remote computers the team may use in this run
-	plugins   []core.Plugin         // plugins the team may use in this run
-	skills    []store.ProjectSkill  // the project's enabled skills when the run started (skill_agent.go)
-	memos     memos                 // private memos per agent
+	sandboxOn bool                 // agents get sandboxes (settings allow it and the service is up)
+	plugins   []core.Plugin        // plugins the team may use in this run
+	skills    []store.ProjectSkill // the project's enabled skills when the run started (skill_agent.go)
+	memos     memos                // private memos per agent
 	// reads: the files each agent read in this run, with the sha256 of
 	// their content then (read-before-write, see readbeforewrite.go).
 	reads    readStates
@@ -847,17 +842,8 @@ type runState struct {
 	timeout        time.Duration
 	// launched: when this launch began; the time limit counts from it.
 	launched time.Time
-	// nasSync: one pull of remote team directories at a time (and the
-	// seeding: seeded[computer] once the NAS was brought there).
-	nasSync sync.Mutex
-	seeded  map[string]bool
-	// seededFiles[computer]: the NAS files (nas/…) the seed brought there.
-	seededFiles map[string]map[string]bool
 	// pastTurns: per agent, the last turn number of a resumed run so far.
 	pastTurns map[string]int
-	// offered[computer]: the NAS files (nas/…) already sent there or come
-	// from there; the next seed brings only the others.
-	offered map[string]map[string]bool
 
 	// emitMu makes "persist + publish" atomic so live subscribers receive a
 	// run's events in ID order. Clients and the WebSocket de-duplicate by

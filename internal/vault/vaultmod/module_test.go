@@ -3,46 +3,22 @@ package vaultmod
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
-	"github.com/minbx/collegent/internal/auth"
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/module"
+	"github.com/minbx/collegent/internal/module/moduletest"
 	"github.com/minbx/collegent/internal/prompts"
 	"github.com/minbx/collegent/internal/tools"
 	"github.com/minbx/collegent/internal/vault/vaulttest"
 )
 
-// run is a run of team t-red in project p1.
-type run struct {
-	id, team string
-	vals     map[any]any
-	who      map[string]module.Participant // mission handles; nil: no mission
+func newRun(team string) *moduletest.Run {
+	return &moduletest.Run{RunID: "run-1", Project: "p1", Team: team}
 }
-
-func newRun(team string) *run { return &run{id: "run-1", team: team, vals: map[any]any{}} }
-
-func (r *run) ID() string        { return r.id }
-func (r *run) ProjectID() string { return "p1" }
-func (r *run) TeamID() string    { return r.team }
-func (r *run) Value(k any) any   { return r.vals[k] }
-func (r *run) SetValue(k, v any) { r.vals[k] = v }
-func (r *run) Participant(_ context.Context, h string) (module.Participant, error) {
-	if r.who == nil {
-		return module.Participant{}, module.ErrNoMission
-	}
-	p, ok := r.who[strings.ToUpper(h)]
-	if !ok {
-		return module.Participant{}, errNoHandle
-	}
-	return p, nil
-}
-
-var errNoHandle = errors.New("no such handle")
 
 func callTool(t *testing.T, ts []tools.Tool, name string, in any) (string, error) {
 	t.Helper()
@@ -114,7 +90,7 @@ func TestTeamWalletTools(t *testing.T) {
 		t.Fatalf("handle accepted outside a mission: %v", err)
 	}
 	// In one, it pays the team's active wallet.
-	rs.who = map[string]module.Participant{"K7": {ProjectID: "p1", TeamID: "t-blue"}}
+	rs.Handles = map[string]module.Participant{"K7": {ProjectID: "p1", TeamID: "t-blue"}}
 	if _, err := callTool(t, lt, "wallet_transfer", map[string]any{"chain": "base", "asset": "USDC", "amount": "1", "to": "k7", "reason": "x"}); err != nil || fv.Transfers[len(fv.Transfers)-1].To != vaulttest.BlueAddr {
 		t.Fatalf("handle K7: %v %+v", err, fv.Transfers)
 	}
@@ -142,7 +118,7 @@ func TestCommanderWalletTools(t *testing.T) {
 	fv := vaulttest.New()
 	m := New(fv, nil)
 	g := &gate{}
-	ts := m.Tools(context.Background(), module.Seat{Role: prompts.Commander, AgentID: "commander", Run: &run{id: "conv-1"}, Gate: g})
+	ts := m.Tools(context.Background(), module.Seat{Role: prompts.Commander, AgentID: "commander", Run: &moduletest.Run{RunID: "conv-1", Project: "p1"}, Gate: g})
 	out, err := callTool(t, ts, "wallet_transfer", map[string]any{"wallet": "红队金库", "chain": "base", "asset": "USDC", "amount": "2", "to": "蓝队", "reason": "拨款"})
 	if err != nil || !strings.Contains(out, "正在发送") {
 		t.Fatalf("%s %v", out, err)
@@ -172,32 +148,10 @@ func TestCommanderWalletTools(t *testing.T) {
 	}
 }
 
-// httpKit is module.HTTP with every request made by an admin whose password is "pw".
-type httpKit struct{}
-
-func (httpKit) wrap(f module.Handler) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		f(w, r, auth.User{ID: "u1", Username: "admin", Role: auth.RoleAdmin})
-	}
-}
-func (k httpKit) Viewer(f module.Handler) http.HandlerFunc   { return k.wrap(f) }
-func (k httpKit) Operator(f module.Handler) http.HandlerFunc { return k.wrap(f) }
-func (k httpKit) Admin(f module.Handler) http.HandlerFunc    { return k.wrap(f) }
-func (httpKit) Internal(w http.ResponseWriter, err error) {
-	module.WriteErr(w, http.StatusInternalServerError, err.Error())
-}
-func (httpKit) ProjectFilter(http.ResponseWriter, *http.Request) (string, bool) { return "p1", true }
-func (httpKit) ProjectFor(_ http.ResponseWriter, _ *http.Request, id string) (string, bool) {
-	return id, true
-}
-func (httpKit) ConfirmPassword(_ context.Context, _ auth.User, pw string) (bool, error) {
-	return pw == "pw", nil
-}
-
 func TestRoutes(t *testing.T) {
 	fv := vaulttest.New()
 	mux := http.NewServeMux()
-	New(fv, nil).Routes(mux, httpKit{})
+	New(fv, nil).Routes(mux, moduletest.HTTP{})
 	do := func(method, path, body string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, httptest.NewRequest(method, path, strings.NewReader(body)))
@@ -230,7 +184,7 @@ func TestTraitsCoverTheTools(t *testing.T) {
 	rs := newRun("t-red")
 	m.LoadRun(ctx, rs)
 	all := m.Tools(ctx, module.Seat{Role: prompts.Leader, AgentID: "leader", Run: rs})
-	all = append(all, m.Tools(ctx, module.Seat{Role: prompts.Commander, Run: &run{}, Gate: &gate{}})...)
+	all = append(all, m.Tools(ctx, module.Seat{Role: prompts.Commander, Run: &moduletest.Run{}, Gate: &gate{}})...)
 	traits := map[string]bool{}
 	for _, tr := range m.ToolTraits() {
 		traits[tr.Name] = true

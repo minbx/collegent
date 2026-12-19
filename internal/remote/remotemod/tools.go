@@ -1,4 +1,4 @@
-package orchestrator
+package remotemod
 
 import (
 	"archive/tar"
@@ -9,65 +9,13 @@ import (
 	"fmt"
 	"io"
 	"path"
-	"regexp"
 	"strings"
 
 	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/remote"
-	"github.com/minbx/collegent/internal/sandbox"
-	"github.com/minbx/collegent/internal/toolcfg"
 	"github.com/minbx/collegent/internal/tools"
 )
-
-// RemoteService is what the orchestrator needs from the remote computers.
-type RemoteService interface {
-	Computers() []core.RemoteComputer
-	Grants() map[string][]string
-	ForTeam(teamID string) []core.RemoteComputer
-	Grant(ctx context.Context, teamID, id string) error
-	Revoke(ctx context.Context, teamID, id string) error
-	Exec(ctx context.Context, w remote.Where, command string) (remote.Result, error)
-	Read(ctx context.Context, w remote.Where, p string, maxBytes int) (remote.File, error)
-	Write(ctx context.Context, w remote.Where, p string, data []byte) (string, error)
-	ListFiles(ctx context.Context, w remote.Where, p string) (string, []remote.Entry, error)
-	PullNAS(ctx context.Context, w remote.Where) (remote.NASPull, error)
-	SeedNAS(ctx context.Context, w remote.Where, tgz []byte) (bool, error)
-	// AddNAS unpacks files into the team directory, keeping the ones there.
-	AddNAS(ctx context.Context, w remote.Where, tgz []byte) (bool, error)
-	// ExecIn runs a command in given directories (native sandbox mode).
-	// fallback is the command for a machine where it cannot get its own
-	// /workspace, /nas and /tmp: with those paths rewritten.
-	// timeoutSec > 0 replaces the computer's time limit.
-	ExecIn(ctx context.Context, computer, workspace, nas, command, fallback string, timeoutSec int) (remote.Result, error)
-	// Reap ends the processes a finished run left on a computer.
-	Reap(ctx context.Context, computer, run string) (int, error)
-}
-
-// withoutNative leaves out the host computer of a native-mode run: its
-// members' commands already run there, in their sandbox directories. As a
-// remote computer as well it had a second workspace and a second $NAS on
-// the same machine (run 01a25085…adba: the leader's remote_run looked for the
-// team's downloads in the remote $NAS and found nothing).
-func withoutNative(cs []core.RemoteComputer, snap *core.ToolSnapshot, sandboxOn bool) []core.RemoteComputer {
-	if !sandboxOn || snap == nil || snap.Settings.SandboxMode != toolcfg.SandboxModeNative {
-		return cs
-	}
-	out := make([]core.RemoteComputer, 0, len(cs))
-	for _, c := range cs {
-		if c.ID != snap.Settings.NativeComputer {
-			out = append(out, c)
-		}
-	}
-	return out
-}
-
-func remoteRefs(cs []core.RemoteComputer) []core.RemoteRef {
-	var out []core.RemoteRef
-	for _, c := range cs {
-		out = append(out, core.RemoteRef{ID: c.ID, Name: c.Name, Host: c.Host, Description: c.Description})
-	}
-	return out
-}
 
 // remoteLine tells members which remote computers their team may use.
 func remoteLine(cs []core.RemoteComputer) string {
@@ -152,24 +100,22 @@ type rmFromNASInput struct {
 // maxFromNAS is the largest file remote_copy_from_nas carries.
 const maxFromNAS = 32 << 20
 
-// remoteTools gives a team member, or the leader, access to the computers its
+// teamTools give a team member, or the leader, access to the computers its
 // team was authorized to use when the run started.
-func (r *Runner) remoteTools(rs *runState, agentID string) []tools.Tool {
-	if r.remote == nil || len(rs.remote) == 0 {
-		return nil
-	}
+func (m *Module) teamTools(s module.Seat, cs []core.RemoteComputer) []tools.Tool {
+	run, agentID := s.Run, s.AgentID
 	pick := func(b rmBase) (remote.Where, error) {
 		id := strings.TrimSpace(b.Computer)
-		if id == "" && len(rs.remote) == 1 {
-			id = rs.remote[0].ID
+		if id == "" && len(cs) == 1 {
+			id = cs[0].ID
 		}
-		for _, c := range rs.remote {
+		for _, c := range cs {
 			if c.ID == id {
-				return remote.Where{Computer: id, Run: rs.id, Agent: agentID}, nil
+				return remote.Where{Computer: id, Run: run.ID(), Agent: agentID}, nil
 			}
 		}
 		var ids []string
-		for _, c := range rs.remote {
+		for _, c := range cs {
 			ids = append(ids, c.ID)
 		}
 		return remote.Where{}, fmt.Errorf("choose a computer your team may use: %s", strings.Join(ids, ", "))
@@ -178,7 +124,7 @@ func (r *Runner) remoteTools(rs *runState, agentID string) []tools.Tool {
 	where := func(ctx context.Context, b rmBase) (remote.Where, error) {
 		w, err := pick(b)
 		if err == nil {
-			r.seedNAS(ctx, rs, w)
+			m.seedNAS(ctx, s, w)
 		}
 		return w, err
 	}
@@ -193,12 +139,12 @@ func (r *Runner) remoteTools(rs *runState, agentID string) []tools.Tool {
 					return "", err
 				}
 				tools.Annotate(ctx, "computer", w.Computer)
-				res, err := r.remote.Exec(ctx, w, in.Command)
+				res, err := m.svc.Exec(ctx, w, in.Command)
 				if err != nil {
 					return "", err
 				}
-				stdout, c1 := clip(res.Stdout, 12000)
-				stderr, c2 := clip(res.Stderr, 4000)
+				stdout, c1 := tools.Clip(res.Stdout, 12000)
+				stderr, c2 := tools.Clip(res.Stderr, 4000)
 				out := map[string]any{"computer": w.Computer, "exit_code": res.ExitCode, "stdout": stdout, "stderr": stderr, "duration_ms": res.DurationMS}
 				if res.TimedOut {
 					out["timed_out"] = true
@@ -207,10 +153,10 @@ func (r *Runner) remoteTools(rs *runState, agentID string) []tools.Tool {
 					out["truncated"] = true
 				}
 				warnings := res.Warnings
-				if otherRunDirs(rs.id, in.Command) {
-					warnings = append(warnings, otherRunWarning)
+				if warn := s.Files.OtherRuns(in.Command); warn != "" {
+					warnings = append(warnings, warn)
 				}
-				if n, warn := r.syncNASAs(ctx, rs, w, howMade(in.Command)); n > 0 {
+				if n, warn := m.syncNASAs(ctx, s, w, s.Files.HowMade(in.Command)); n > 0 {
 					out["nas_synced"] = n
 				} else if warn != "" {
 					warnings = append(warnings, warn)
@@ -230,20 +176,20 @@ func (r *Runner) remoteTools(rs *runState, agentID string) []tools.Tool {
 				if max <= 0 {
 					max = 20000
 				}
-				f, err := r.remote.Read(ctx, w, in.Path, min(max*4, 1<<20))
+				f, err := m.svc.Read(ctx, w, in.Path, min(max*4, 1<<20))
 				if err != nil {
 					return "", err
 				}
 				// Reading the file is what lets this agent change it later: the
 				// gate remembers the content it saw (readbeforewrite.go).
-				r.recordRead(ctx, rs, agentID, "remote:"+w.Computer+":"+agentID, f.Path, r.remoteProbe(w))
+				s.Files.Read(ctx, "remote:"+w.Computer+":"+agentID, f.Path, m.probe(w))
 				if f.Binary {
 					return tools.ToJSON(map[string]any{"path": f.Path, "size": f.Size, "binary": true, "note": binaryNote}), nil
 				}
-				text, clipped := clip(f.Text, max)
+				text, clipped := tools.Clip(f.Text, max)
 				out := map[string]any{"path": f.Path, "size": f.Size, "truncated": f.Truncated || clipped, "content": text}
-				if otherRunDirs(rs.id, f.Path) {
-					out["warning"] = otherRunWarning
+				if warn := s.Files.OtherRuns(f.Path); warn != "" {
+					out["warning"] = warn
 				}
 				return tools.ToJSON(out), nil
 			}),
@@ -254,27 +200,27 @@ func (r *Runner) remoteTools(rs *runState, agentID string) []tools.Tool {
 				if err != nil {
 					return "", err
 				}
-				key, shared := nasKey(in.Path, true)
+				key, shared := s.Files.NASKey(in.Path, true)
 				if shared {
-					if err := r.guardCommandOutput(ctx, rs, key); err != nil {
+					if err := s.Files.GuardHandWrite(ctx, key); err != nil {
 						return "", err
 					}
 				}
-				probe := r.remoteProbe(w)
-				if err := r.readBeforeWrite(ctx, rs, agentID, "remote:"+w.Computer+":"+agentID, in.Path, probe); err != nil {
+				probe := m.probe(w)
+				if err := s.Files.BeforeWrite(ctx, "remote:"+w.Computer+":"+agentID, in.Path, probe); err != nil {
 					return "", err
 				}
-				p, err := r.remote.Write(ctx, w, in.Path, []byte(in.Content))
+				p, err := m.svc.Write(ctx, w, in.Path, []byte(in.Content))
 				if err != nil {
 					return "", err
 				}
-				r.recordWritten(ctx, rs, agentID, "remote:"+w.Computer+":"+agentID, p, probe)
-				_, warn := r.syncNAS(ctx, rs, w)
+				s.Files.Written(ctx, "remote:"+w.Computer+":"+agentID, p, probe)
+				_, warn := m.syncNAS(ctx, s, w)
 				if shared {
-					r.setOrigin(rs, key, agentID, madeByHand, w.Computer)
+					s.Files.SetOrigin(key, module.MadeByHand, w.Computer)
 				}
-				if otherRunDirs(rs.id, p) {
-					warn += " " + otherRunWarning
+				if other := s.Files.OtherRuns(p); other != "" {
+					warn += " " + other
 				}
 				return strings.TrimSpace("已写入 " + w.Computer + ":" + p + " " + warn), nil
 			}),
@@ -284,13 +230,13 @@ func (r *Runner) remoteTools(rs *runState, agentID string) []tools.Tool {
 				if err != nil {
 					return "", err
 				}
-				dir, es, err := r.remote.ListFiles(ctx, w, in.Path)
+				dir, es, err := m.svc.ListFiles(ctx, w, in.Path)
 				if err != nil {
 					return "", err
 				}
 				out := map[string]any{"computer": w.Computer, "directory": dir, "entries": es}
-				if otherRunDirs(rs.id, dir) {
-					out["warning"] = otherRunWarning
+				if warn := s.Files.OtherRuns(dir); warn != "" {
+					out["warning"] = warn
 				}
 				return tools.ToJSON(out), nil
 			}),
@@ -299,7 +245,8 @@ func (r *Runner) remoteTools(rs *runState, agentID string) []tools.Tool {
 		"Copy a file from the platform's team NAS (/nas/..., e.g. an attachment a plugin saved under /nas/files/) onto a remote computer. "+
 			"Use it for files that reached the NAS after this computer was first used in the run; binary files are fine (up to 32 MB).",
 		func(ctx context.Context, _ tools.Env, in rmFromNASInput) (string, error) {
-			if r.sandbox == nil || !rs.sandboxOn {
+			nas := run.NAS()
+			if nas == nil {
 				return "", errors.New("this run has no platform NAS to copy from")
 			}
 			from := strings.TrimSpace(in.From)
@@ -310,8 +257,7 @@ func (r *Runner) remoteTools(rs *runState, agentID string) []tools.Tool {
 			if err != nil {
 				return "", err
 			}
-			res, err := r.sandbox.Read(ctx, sandbox.ReadRequest{Who: sandbox.Who{Run: rs.id, Agent: agentID, Access: sandbox.AccessNASRead},
-				Path: from, MaxBytes: maxFromNAS, Raw: true})
+			resPath, data, err := nas.Read(ctx, agentID, from, maxFromNAS)
 			if err != nil {
 				return "", err
 			}
@@ -320,20 +266,20 @@ func (r *Runner) remoteTools(rs *runState, agentID string) []tools.Tool {
 				if p == "" {
 					p = "files/"
 				}
-				p += path.Base(res.Path)
+				p += path.Base(resPath)
 			}
-			probe := r.remoteProbe(w)
-			if err := r.readBeforeWrite(ctx, rs, agentID, "remote:"+w.Computer+":"+agentID, p, probe); err != nil {
+			probe := m.probe(w)
+			if err := s.Files.BeforeWrite(ctx, "remote:"+w.Computer+":"+agentID, p, probe); err != nil {
 				return "", err
 			}
-			saved, err := r.remote.Write(ctx, w, p, res.Data)
+			saved, err := m.svc.Write(ctx, w, p, data)
 			if err != nil {
 				return "", err
 			}
-			r.recordWritten(ctx, rs, agentID, "remote:"+w.Computer+":"+agentID, saved, probe)
-			return tools.ToJSON(map[string]any{"computer": w.Computer, "path": saved, "size": len(res.Data)}), nil
+			s.Files.Written(ctx, "remote:"+w.Computer+":"+agentID, saved, probe)
+			return tools.ToJSON(map[string]any{"computer": w.Computer, "path": saved, "size": len(data)}), nil
 		}))
-	if rs.kit.Downloader != nil {
+	if run.Downloader() != nil {
 		dl := tools.NewFunc("remote_download",
 			"Have the platform download a file from a public URL onto a remote computer. It is checked against the domain rules, "+
 				"recorded as a source (cite the returned source_id) and counts toward the web call budget. "+
@@ -345,10 +291,10 @@ func (r *Runner) remoteTools(rs *runState, agentID string) []tools.Tool {
 				}
 				p := strings.TrimSpace(in.Path)
 				named := p != "" && !strings.HasSuffix(p, "/")
-				probe := r.remoteProbe(w)
+				probe := m.probe(w)
 				if named {
 					// Refuse an overwrite before spending a download on it.
-					if err := r.readBeforeWrite(ctx, rs, agentID, "remote:"+w.Computer+":"+agentID, p, probe); err != nil {
+					if err := s.Files.BeforeWrite(ctx, "remote:"+w.Computer+":"+agentID, p, probe); err != nil {
 						return "", err
 					}
 				}
@@ -356,8 +302,8 @@ func (r *Runner) remoteTools(rs *runState, agentID string) []tools.Tool {
 					if p == "" {
 						p = "downloads/"
 					}
-					p += downloadName(in.URL)
-					if err := r.readBeforeWrite(ctx, rs, agentID, "remote:"+w.Computer+":"+agentID, p, probe); err != nil {
+					p += tools.DownloadName(in.URL)
+					if err := s.Files.BeforeWrite(ctx, "remote:"+w.Computer+":"+agentID, p, probe); err != nil {
 						return "", err
 					}
 				}
@@ -367,10 +313,10 @@ func (r *Runner) remoteTools(rs *runState, agentID string) []tools.Tool {
 				if strings.HasPrefix(dest, "/nas/") {
 					dest = "nas/" + strings.TrimPrefix(dest, "/nas/")
 				}
-				got, id, err := streamDownload(ctx, rs.kit.Downloader, env, in.URL, dest,
-					func(cmd string) (remote.Result, error) { return r.remote.Exec(ctx, w, cmd) },
+				got, id, err := tools.StreamDownload(ctx, run.Downloader(), env, in.URL, dest,
+					func(cmd string) (tools.ShellResult, error) { return shellResult(m.svc.Exec(ctx, w, cmd)) },
 					func(max int) (string, bool) {
-						f, err := r.remote.Read(ctx, w, dest, max)
+						f, err := m.svc.Read(ctx, w, dest, max)
 						if err != nil || f.Binary {
 							return "", false
 						}
@@ -379,11 +325,11 @@ func (r *Runner) remoteTools(rs *runState, agentID string) []tools.Tool {
 				if err != nil {
 					return "", err
 				}
-				r.recordWritten(ctx, rs, agentID, "remote:"+w.Computer+":"+agentID, dest, probe)
-				r.syncNAS(ctx, rs, w)
-				return tools.ToJSON(map[string]any{"computer": w.Computer, "path": dest, "source_id": id, "url": got.finalURL, "content_type": got.contentType, "size": got.size}), nil
+				s.Files.Written(ctx, "remote:"+w.Computer+":"+agentID, dest, probe)
+				m.syncNAS(ctx, s, w)
+				return tools.ToJSON(map[string]any{"computer": w.Computer, "path": dest, "source_id": id, "url": got.FinalURL, "content_type": got.ContentType, "size": got.Size}), nil
 			})
-		ts = append(ts, tools.WithBudget(rs.kit.Budget, dl)...)
+		ts = append(ts, tools.WithBudget(run.Budget(), dl)...)
 	}
 	return ts
 }
@@ -392,43 +338,33 @@ func (r *Runner) remoteTools(rs *runState, agentID string) []tools.Tool {
 // computer back to the platform's team NAS, where the leader, members
 // without that computer, the Commander and the user see them. It returns how
 // many files it copied, or a warning for the agent when it could not.
-func (r *Runner) syncNAS(ctx context.Context, rs *runState, w remote.Where) (int, string) {
-	return r.syncNASAs(ctx, rs, w, madeByCommand)
-}
-
-// handWrite: a command whose output file content is typed into the command
-// itself (here-documents, echo or printf into a file).
-var (
-	handWrite = regexp.MustCompile(`<<-?\s*['"]?\w+['"]?|(^|[;&|(\s])(echo|printf)\b[^;&|]*[^>&0-9]>>?\s*[^&\s]`)
-	// redirections that write no file: into /dev/null, or one stream into another (2>&1)
-	noFile = regexp.MustCompile(`[0-9]*>>?\s*/dev/null|[0-9]*>&[0-9]`)
-)
-
-func writesByHand(command string) bool {
-	return handWrite.MatchString(noFile.ReplaceAllString(command, ""))
+func (m *Module) syncNAS(ctx context.Context, s module.Seat, w remote.Where) (int, string) {
+	return m.syncNASAs(ctx, s, w, module.MadeByCommand)
 }
 
 // syncNASAs is syncNAS recording how the files were made.
-func (r *Runner) syncNASAs(ctx context.Context, rs *runState, w remote.Where, how string) (int, string) {
-	if !rs.sandboxOn || r.sandbox == nil {
+func (m *Module) syncNASAs(ctx context.Context, s module.Seat, w remote.Where, how string) (int, string) {
+	nas := s.Run.NAS()
+	st := state(s.Run)
+	if nas == nil || st == nil {
 		return 0, ""
 	}
-	rs.nasSync.Lock()
-	defer rs.nasSync.Unlock()
-	pull, err := r.remote.PullNAS(ctx, w)
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	pull, err := m.svc.PullNAS(ctx, w)
 	switch {
 	case errors.Is(err, remote.ErrPullTooBig):
 		return 0, "$NAS 里新增的文件加起来超过 30 MB，这次没有同步回平台；把不需要交付的大文件移出 $NAS。"
 	case err != nil:
-		r.log.Warn("pull remote team directory", "run", rs.id, "computer", w.Computer, "err", err)
+		m.log.Warn("pull remote team directory", "run", s.Run.ID(), "computer", w.Computer, "err", err)
 		return 0, "$NAS 这次没能同步回平台：" + err.Error()
 	}
 	n, warn := 0, ""
 	if len(pull.Archive) > 0 {
-		n, warn = r.unpackNAS(ctx, rs, w, how, pull.Archive)
+		n, warn = m.unpackNAS(ctx, s, nas, w, how, pull.Archive)
 	}
 	if pull.Listed {
-		n += r.dropRemoved(ctx, rs, w, pull.Files)
+		n += m.dropRemoved(ctx, s, nas, st, w, pull.Files)
 	}
 	return n, warn
 }
@@ -438,20 +374,16 @@ func (r *Runner) syncNASAs(ctx context.Context, rs *runState, w remote.Where, ho
 // longer in its team directory: deleted or moved away there (run 01a1d374
 // left the platform NAS with both the old and the new paths). A file the
 // computer never had — one a member wrote on its own computer — stays.
-func (r *Runner) dropRemoved(ctx context.Context, rs *runState, w remote.Where, files []string) int {
-	if r.files == nil {
-		return 0
-	}
+func (m *Module) dropRemoved(ctx context.Context, s module.Seat, nas module.NAS, st *runState, w remote.Where, files []string) int {
 	present := make(map[string]bool, len(files))
 	for _, f := range files {
 		present["nas/"+path.Clean(f)] = true
 	}
-	es, err := r.files.Tree(ctx, rs.id)
+	es, err := nas.Tree(ctx)
 	if err != nil {
 		return 0
 	}
-	origins := r.origins(ctx, rs.id)
-	who := sandbox.Who{Run: rs.id, Agent: w.Agent, Access: sandbox.AccessMember}
+	origins := s.Files.Origins(ctx)
 	var gone []string
 	for _, e := range es {
 		key := strings.TrimPrefix(path.Clean("/"+e.Path), "/")
@@ -459,28 +391,24 @@ func (r *Runner) dropRemoved(ctx context.Context, rs *runState, w remote.Where, 
 			continue
 		}
 		o, known := origins[key]
-		if !(known && o.Computer == w.Computer) && !rs.seededFiles[w.Computer][key] {
+		if !(known && o.Computer == w.Computer) && !st.seededFiles[w.Computer][key] {
 			continue
 		}
-		if err := r.sandbox.Delete(ctx, sandbox.DeleteRequest{Who: who, Path: "/" + key}); err != nil {
-			r.log.Warn("drop a file removed on a remote computer", "run", rs.id, "path", key, "err", err)
+		if err := nas.Delete(ctx, w.Agent, "/"+key); err != nil {
+			m.log.Warn("drop a file removed on a remote computer", "run", s.Run.ID(), "path", key, "err", err)
 			continue
 		}
-		delete(rs.seededFiles[w.Computer], key)
+		delete(st.seededFiles[w.Computer], key)
 		gone = append(gone, key)
 	}
 	if len(gone) > 0 {
-		r.log.Info("dropped files removed on a remote computer", "run", rs.id, "computer", w.Computer, "files", len(gone))
+		m.log.Info("dropped files removed on a remote computer", "run", s.Run.ID(), "computer", w.Computer, "files", len(gone))
 	}
 	return len(gone)
 }
 
 // unpackNAS writes the files of a pulled archive to the platform NAS.
-func (r *Runner) unpackNAS(ctx context.Context, rs *runState, w remote.Where, how string, data []byte) (int, string) {
-	var lim sandbox.Limits
-	if rs.kit.Snapshot != nil {
-		lim = limitsOf(rs.kit.Snapshot.Settings)
-	}
+func (m *Module) unpackNAS(ctx context.Context, s module.Seat, nas module.NAS, w remote.Where, how string, data []byte) (int, string) {
 	zr, err := gzip.NewReader(bytes.NewReader(data))
 	if err != nil {
 		return 0, "$NAS 这次没能同步回平台：" + err.Error()
@@ -503,126 +431,17 @@ func (r *Runner) unpackNAS(ctx context.Context, rs *runState, w remote.Where, ho
 		if err != nil {
 			return n, "$NAS 这次只同步回平台一部分：" + err.Error()
 		}
-		who := sandbox.Who{Run: rs.id, Agent: w.Agent, Access: sandbox.AccessMember}
-		if _, err := r.sandbox.Write(ctx, sandbox.WriteRequest{Who: who, Limits: lim, Path: "/nas/" + name, Data: b}); err != nil {
+		if err := nas.Write(ctx, w.Agent, "/nas/"+name, b); err != nil {
 			if failed == "" {
 				failed = name + "：" + err.Error()
 			}
 			continue
 		}
-		r.setOrigin(rs, "nas/"+name, w.Agent, how, w.Computer)
+		s.Files.SetOrigin("nas/"+name, how, w.Computer)
 		n++
 	}
 	if failed != "" {
 		return n, "有文件没能同步回平台（" + failed + "）"
 	}
 	return n, ""
-}
-
-// ---- Commander: authorizations ----
-
-type grantInput struct {
-	Team     string `json:"team" jsonschema:"required"`
-	Computer string `json:"computer" jsonschema:"required,description=Remote computer ID or name"`
-	Reason   string `json:"reason,omitempty"`
-}
-
-type revokeInput struct {
-	Team            string `json:"team" jsonschema:"required"`
-	Computer        string `json:"computer" jsonschema:"required"`
-	RequestedByUser bool   `json:"requested_by_user" jsonschema:"required,description=true only when the user's own messages explicitly asked for this"`
-	Reason          string `json:"reason,omitempty"`
-}
-
-func (m *ChatManager) findComputer(ref string) (core.RemoteComputer, error) {
-	ref = strings.TrimSpace(ref)
-	var names []string
-	for _, c := range m.r.remote.Computers() {
-		if c.ID == ref || c.Name == ref {
-			return c, nil
-		}
-		names = append(names, c.ID+"（"+c.Name+"）")
-	}
-	if len(names) == 0 {
-		return core.RemoteComputer{}, errors.New("no remote computers are configured; an admin adds them under 工具 › 远程电脑")
-	}
-	return core.RemoteComputer{}, fmt.Errorf("unknown remote computer %q; available: %s", ref, strings.Join(names, ", "))
-}
-
-func (m *ChatManager) remoteTools(convID string, cs *chatState) []tools.Tool {
-	if m.r.remote == nil {
-		return nil
-	}
-	return []tools.Tool{
-		tools.NewFunc("list_remote_computers", "List the remote computers (SSH machines with special environments) and which teams may use them.",
-			func(ctx context.Context, _ tools.Env, _ struct{}) (string, error) {
-				teams, err := m.st.ListTeams(ctx, cs.project)
-				if err != nil {
-					return "", err
-				}
-				byComputer := map[string][]string{}
-				for _, t := range teams {
-					for _, id := range m.r.remote.Grants()[t.ID] {
-						byComputer[id] = append(byComputer[id], t.Name)
-					}
-				}
-				var out []map[string]any
-				for _, c := range m.r.remote.Computers() {
-					out = append(out, map[string]any{"id": c.ID, "name": c.Name, "description": c.Description, "ready": c.Ready(),
-						"authorized_teams": byComputer[c.ID]})
-				}
-				return tools.ToJSON(map[string]any{"computers": out}), nil
-			}),
-		tools.NewFunc("grant_remote_computer",
-			"Authorize a team to use a remote computer in its future runs. Always asks the user to confirm: the computer is not sandboxed.",
-			func(ctx context.Context, _ tools.Env, in grantInput) (string, error) {
-				t, err := m.findTeam(ctx, cs, in.Team)
-				if err != nil {
-					return "", err
-				}
-				c, err := m.findComputer(in.Computer)
-				if err != nil {
-					return "", err
-				}
-				g, err := m.pass(ctx, convID, cs, gate{action: "grant_remote_computer",
-					title:  fmt.Sprintf("允许团队「%s」使用远程电脑「%s」", t.Name, c.Name),
-					detail: fmt.Sprintf("%s@%s。远程电脑不是隔离环境：队员的命令会以这个账号直接在那台机器上执行，有它的全部权限和网络。", c.User, c.Host),
-					reason: in.Reason, explicit: true, always: true})
-				if err != nil {
-					return declined(err)
-				}
-				if err := m.r.remote.Grant(ctx, t.ID, c.ID); err != nil {
-					m.done(cs, g, nil, err.Error())
-					return "", err
-				}
-				m.done(cs, g, nil, "")
-				msg := fmt.Sprintf("已允许团队「%s」使用远程电脑「%s」，从它之后开始的任务生效。", t.Name, c.Name)
-				if !c.Ready() {
-					msg += "注意：这台电脑目前未启用或主机指纹还没确认，管理员在「工具 › 远程电脑」处理后才能用。"
-				}
-				return msg, nil
-			}),
-		tools.NewFunc("revoke_remote_computer", "Stop a team from using a remote computer (from its next run on).",
-			func(ctx context.Context, _ tools.Env, in revokeInput) (string, error) {
-				t, err := m.findTeam(ctx, cs, in.Team)
-				if err != nil {
-					return "", err
-				}
-				c, err := m.findComputer(in.Computer)
-				if err != nil {
-					return "", err
-				}
-				g, err := m.pass(ctx, convID, cs, gate{action: "revoke_remote_computer",
-					title: fmt.Sprintf("取消团队「%s」使用远程电脑「%s」的授权", t.Name, c.Name), reason: in.Reason, explicit: in.RequestedByUser})
-				if err != nil {
-					return declined(err)
-				}
-				if err := m.r.remote.Revoke(ctx, t.ID, c.ID); err != nil {
-					m.done(cs, g, nil, err.Error())
-					return "", err
-				}
-				m.done(cs, g, nil, "")
-				return fmt.Sprintf("已取消团队「%s」使用远程电脑「%s」的授权。", t.Name, c.Name), nil
-			}),
-	}
 }

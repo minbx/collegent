@@ -304,3 +304,18 @@ func sizeText(n int64) string {
 	}
 	return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
 }
+
+// maxRawFile: the most of a run file rawFile reads.
+const maxRawFile = 32 << 20
+
+func (r *Runner) rawFile(ctx context.Context, run, p string) ([]byte, error) {
+	resp, err := r.files.Raw(ctx, run, p)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return nil, fmt.Errorf("status %d", resp.StatusCode)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, maxRawFile+1))
+}

@@ -8,23 +8,21 @@ import (
 )
 
 // reapRun ends what a finished run left running on the computers its agents
-// used: the host in native mode and the team's remote computers. Not for a
-// run that is paused or cut off by a server shutdown: it carries on, and its
-// background programs with it.
+// used: the host in native mode, then whatever the modules clean up (the
+// team's remote computers). Not for a run that is paused or cut off by a
+// server shutdown: it carries on, and its background programs with it.
 func (r *Runner) reapRun(rs *runState) {
-	if r.remote == nil {
+	defer r.finishModules(rs)
+	if r.native == nil {
 		return
 	}
 	var computers []string
 	if s := rs.kit.Snapshot; s != nil && rs.sandboxOn && s.Settings.SandboxMode == toolcfg.SandboxModeNative && s.Settings.NativeComputer != "" {
 		computers = append(computers, s.Settings.NativeComputer)
 	}
-	for _, c := range rs.remote {
-		computers = append(computers, c.ID)
-	}
 	for _, c := range computers {
 		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-		n, err := r.remote.Reap(ctx, c, rs.id)
+		n, err := r.native.Reap(ctx, c, rs.id)
 		cancel()
 		switch {
 		case err != nil:

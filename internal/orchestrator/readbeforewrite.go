@@ -29,6 +29,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/remote"
 	"github.com/minbx/collegent/internal/sandbox"
 	"github.com/minbx/collegent/internal/tools"
@@ -37,8 +38,6 @@ import (
 const (
 	// maxHashBytes: how much of a file the gate reads to hash it (sandbox).
 	maxHashBytes = 64 << 20
-	// maxRemoteHashBytes: the same over SSH, where large transfers are slow.
-	maxRemoteHashBytes = 8 << 20
 )
 
 // fileReadState is what the gate remembers about one file an agent read: the
@@ -103,15 +102,10 @@ func (s *readStates) RefusedCount() int {
 }
 
 // fileSnapshot is what a probe saw on disk right now.
-type fileSnapshot struct {
-	Path   string // absolute path the tool resolved
-	Exists bool
-	Hash   string // sha256 hex; "" when the file is too large or binary to hash
-	Size   int64
-}
+type fileSnapshot = module.FileState
 
 // fileProbe looks at one path the way the tool about to write it would.
-type fileProbe func(ctx context.Context, path string) (fileSnapshot, error)
+type fileProbe = module.Probe
 
 func hashBytes(b []byte) string {
 	sum := sha256.Sum256(b)
@@ -226,27 +220,5 @@ func (r *Runner) sandboxProbe(who sandbox.Who) fileProbe {
 			return fileSnapshot{}, err
 		}
 		return fileSnapshot{Path: small.Path, Exists: true, Size: small.Size}, nil
-	}
-}
-
-// remoteProbe hashes a file on a remote computer (for text files the bytes
-// read back are the file's bytes).
-func (r *Runner) remoteProbe(w remote.Where) fileProbe {
-	return func(ctx context.Context, p string) (fileSnapshot, error) {
-		f, err := r.remote.Read(ctx, w, p, maxRemoteHashBytes)
-		if err != nil {
-			if fileMissing(err) {
-				return fileSnapshot{}, nil
-			}
-			return fileSnapshot{}, err
-		}
-		if f.Path == "" {
-			return fileSnapshot{}, nil // nothing read back: treat it as not there
-		}
-		snap := fileSnapshot{Path: f.Path, Exists: true, Size: f.Size}
-		if !f.Truncated && !f.Binary {
-			snap.Hash = hashBytes([]byte(f.Text))
-		}
-		return snap, nil
 	}
 }

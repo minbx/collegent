@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"path"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/module"
 )
 
 // Where the files of a team's shared directory came from. A test log, a
@@ -24,11 +26,11 @@ type originStore interface {
 }
 
 const (
-	madeByHand    = "written"
-	madeByCommand = "command"
+	madeByHand    = module.MadeByHand
+	madeByCommand = module.MadeByCommand
 	// madeMixed: a command's output with text the command itself wrote in
 	// (echo, heredoc), e.g. a log with a header around real test output.
-	madeMixed = "mixed"
+	madeMixed = module.MadeMixed
 )
 
 // howMade says how a command made the files it wrote: by running programs,
@@ -42,6 +44,18 @@ func howMade(command string) string {
 	default:
 		return madeByHand // the content is in the command, not produced by it
 	}
+}
+
+// handWrite: a command whose output file content is typed into the command
+// itself (here-documents, echo or printf into a file).
+var (
+	handWrite = regexp.MustCompile(`<<-?\s*['"]?\w+['"]?|(^|[;&|(\s])(echo|printf)\b[^;&|]*[^>&0-9]>>?\s*[^&\s]`)
+	// redirections that write no file: into /dev/null, or one stream into another (2>&1)
+	noFile = regexp.MustCompile(`[0-9]*>>?\s*/dev/null|[0-9]*>&[0-9]`)
+)
+
+func writesByHand(command string) bool {
+	return handWrite.MatchString(noFile.ReplaceAllString(command, ""))
 }
 
 // nasKey turns a path an agent gave into the run file tree's name for it

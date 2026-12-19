@@ -236,11 +236,6 @@ export interface KBHit {
   entry: core.KBEntry;
   score: number /* float64 */;
 }
-export interface RemoteGrant {
-  team_id: string;
-  team_name: string;
-  computer_id: string;
-}
 /**
  * PluginOverview is the plugins page: the plugins and which teams may use them.
  */
@@ -263,18 +258,6 @@ export interface PluginInput extends core.Plugin {
 }
 export interface PluginPolicyInput {
   policy: core.PluginPolicy;
-}
-export interface RemoteOverview {
-  computers: core.RemoteComputer[];
-  grants: RemoteGrant[];
-}
-export interface TrustRequest {
-  fingerprint: string;
-}
-export interface RemoteTestResult {
-  ok: boolean;
-  output: string;
-  error?: string;
 }
 export interface PromptVariant {
   match: string;
