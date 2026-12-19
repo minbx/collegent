@@ -243,8 +243,6 @@ func progressPhrase(a progressAction) string {
 		return "审核了白板条目"
 	case "note_list":
 		return "看了白板"
-	case "confidential_note":
-		return "私下记了一笔"
 	case "memo_write":
 		return "记了私人备忘"
 	case "memo_read":

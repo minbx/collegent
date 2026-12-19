@@ -114,20 +114,5 @@ func (r *Runner) guardCommandOutput(ctx context.Context, rs *runState, key strin
 
 // describeOrigin says in a few words where a file came from.
 func describeOrigin(o core.FileOrigin, names map[string]string) string {
-	who := names[o.Agent]
-	if who == "" {
-		who = o.Agent
-	}
-	switch {
-	case o.How == madeByHand:
-		return who + "用文件工具手写的"
-	case o.How == madeMixed && o.Computer != "":
-		return who + "在远程电脑 " + o.Computer + " 上运行命令产生的，夹有命令里手写的内容（echo/heredoc）"
-	case o.How == madeMixed:
-		return who + "在自己电脑上运行命令产生的，夹有命令里手写的内容（echo/heredoc）"
-	case o.Computer != "":
-		return who + "在远程电脑 " + o.Computer + " 上运行命令产生的"
-	default:
-		return who + "在自己电脑上运行命令产生的"
-	}
+	return module.DescribeOrigin(o, names)
 }

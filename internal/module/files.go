@@ -75,3 +75,24 @@ type NASFile struct {
 	Size     int64
 	Modified time.Time
 }
+
+// DescribeOrigin says in a few words where a file came from; names gives
+// the agents' names by ID.
+func DescribeOrigin(o core.FileOrigin, names map[string]string) string {
+	who := names[o.Agent]
+	if who == "" {
+		who = o.Agent
+	}
+	switch {
+	case o.How == MadeByHand:
+		return who + "用文件工具手写的"
+	case o.How == MadeMixed && o.Computer != "":
+		return who + "在远程电脑 " + o.Computer + " 上运行命令产生的，夹有命令里手写的内容（echo/heredoc）"
+	case o.How == MadeMixed:
+		return who + "在自己电脑上运行命令产生的，夹有命令里手写的内容（echo/heredoc）"
+	case o.Computer != "":
+		return who + "在远程电脑 " + o.Computer + " 上运行命令产生的"
+	default:
+		return who + "在自己电脑上运行命令产生的"
+	}
+}

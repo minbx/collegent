@@ -2,6 +2,7 @@ package moduletest
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/minbx/collegent/internal/config"
 	"github.com/minbx/collegent/internal/core"
@@ -19,6 +20,12 @@ type Host struct {
 	Asked  []module.Ask
 	// Events are what was emitted.
 	Events []core.Event
+	// Files are the runs' files (nil: none kept).
+	Files module.RunFiles
+	// Runs are the agent runs started, each recorded as run-<n> (Created
+	// called); RunErr fails the start.
+	Runs   []module.AgentRun
+	RunErr error
 }
 
 func (h *Host) Traits() module.Traits { return Traits(h.Kinds) }
@@ -49,9 +56,26 @@ func (h *Host) Emit(_ context.Context, ev core.Event) error {
 	return nil
 }
 
+func (h *Host) RunFiles() module.RunFiles { return h.Files }
+
+func (h *Host) StartAgentRun(ctx context.Context, a module.AgentRun) (core.Run, error) {
+	if h.RunErr != nil {
+		return core.Run{}, h.RunErr
+	}
+	h.Runs = append(h.Runs, a)
+	run := core.Run{ID: fmt.Sprintf("run-%d", len(h.Runs)), Kind: a.Kind, Prompt: a.Task, ProjectID: a.ProjectID}
+	if a.Created != nil {
+		if err := a.Created(ctx, run); err != nil {
+			return core.Run{}, err
+		}
+	}
+	return run, nil
+}
+
 // Traits gives each tool its kind; none is read-only or risky.
 type Traits map[string]module.ToolKind
 
 func (t Traits) Kind(name string) module.ToolKind { return t[name] }
 func (Traits) ReadOnly(string) bool               { return false }
 func (Traits) Risky(string) bool                  { return false }
+func (Traits) Audit(string) string                { return "" }

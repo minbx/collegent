@@ -9,7 +9,6 @@ import "github.com/minbx/collegent/internal/store"
 // TestStoreAssertionsChecked fails when a new lookup is not listed here or
 // next to its interface.
 var (
-	_ auditStore              = (*store.Store)(nil)
 	_ backlogEvents           = (*store.Store)(nil)
 	_ eventLister             = (*store.Store)(nil)
 	_ eventStore              = (*store.Store)(nil)

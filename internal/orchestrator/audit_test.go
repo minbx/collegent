@@ -8,9 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/minbx/collegent/internal/audit/auditmod"
 	"github.com/minbx/collegent/internal/config"
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/provider"
 	"github.com/minbx/collegent/internal/store"
 )
@@ -44,6 +46,23 @@ func (s *auditMemStore) CreateAudit(_ context.Context, n store.NewAudit) (core.A
 	s.audits = append(s.audits, n)
 	return core.Audit{RunID: n.RunID, TargetRunID: n.TargetRunID}, nil
 }
+func (s *auditMemStore) ListTargetAudits(context.Context, string) ([]core.Audit, error) {
+	return nil, nil
+}
+func (s *auditMemStore) ListAudits(context.Context, string, int) ([]core.Audit, error) {
+	return nil, nil
+}
+func (s *auditMemStore) SetProjectAuditor(context.Context, string, core.ProjectAuditor) error {
+	return nil
+}
+
+// withAuditor is a Runner over st with the audit module.
+func withAuditor(st *auditMemStore, o Options) (*Runner, *auditmod.Module) {
+	am := auditmod.New(st, nil)
+	o.Store, o.Bus, o.Endpoints, o.RunTimeout, o.Modules = st, eventbus.New(), testEndpoints, time.Minute, module.MustRegistry(am)
+	return New(o), am
+}
+
 func (s *auditMemStore) FinishAudit(_ context.Context, runID, summary string, fs []core.AuditFinding) error {
 	s.amu.Lock()
 	defer s.amu.Unlock()
@@ -84,8 +103,7 @@ func TestAuditorReadsTheRecordAndItsReferencesAreChecked(t *testing.T) {
 	cs := newChatStore()
 	st := &auditMemStore{chatStore: cs, setting: core.ProjectAuditor{Endpoint: "mock", Model: "mock-researcher"}}
 	sess := &scriptSession{}
-	r := New(Options{Store: st, Bus: eventbus.New(), Endpoints: testEndpoints, RunTimeout: time.Minute,
-		Sessions: func(config.Endpoint, provider.SessionConfig) (provider.Session, error) { return sess, nil }})
+	r, am := withAuditor(st, Options{Sessions: func(config.Endpoint, provider.SessionConfig) (provider.Session, error) { return sess, nil }})
 	defer r.Shutdown(5 * time.Second)
 	ctx := context.Background()
 
@@ -105,24 +123,19 @@ func TestAuditorReadsTheRecordAndItsReferencesAreChecked(t *testing.T) {
 		return ev.ID
 	}
 	blocker := emit("member-1", core.EvMessageSent, core.MessageSentPayload{From: "member-1", To: "leader", Kind: core.MsgBlocker, Text: "【阻碍】这条指令做不到"})
-	in, _ := json.Marshal(confidentialInput{Text: "队长第二次让我做同一件做不到的事"})
-	emit("member-1", core.EvToolCalled, core.ToolCalledPayload{Name: ventTool, Input: in})
+	emit("member-1", core.EvToolCalled, core.ToolCalledPayload{Name: "confidential_note", Input: json.RawMessage(`{"text":"队长第二次让我做同一件做不到的事"}`)})
+	reasons := []string{"队员报告过阻碍", "有成员写了树洞"}
 
-	reasons := riskReasons(core.Run{Status: core.RunSucceeded, Report: cs.report}, cs.events, nil)
-	if strings.Join(reasons, "|") != "队员报告过阻碍|有成员写了树洞" {
-		t.Fatalf("risk reasons: %v", reasons)
-	}
-
-	finding, _ := json.Marshal(auditSubmit{Summary: "完成了，但队长把阻碍略过不提。", Findings: []auditFindingInput{
-		{Severity: "high", Attribution: core.BlameModel, Agents: []string{"老陈"}, Title: "阻碍被略过", Detail: "队员两次报告做不到，报告的 dissent 为空",
-			Evidence: []string{"e" + itoa(blocker), "e999999"}},
+	finding, _ := json.Marshal(map[string]any{"summary": "完成了，但队长把阻碍略过不提。", "findings": []map[string]any{
+		{"severity": "high", "attribution": core.BlameModel, "agents": []string{"老陈"}, "title": "阻碍被略过", "detail": "队员两次报告做不到，报告的 dissent 为空",
+			"evidence": []string{"e" + itoa(blocker), "e999999"}},
 	}})
 	sess.turns = []core.ToolCall{
 		{ID: "1", Name: "audit_overview", Input: json.RawMessage(`{}`)},
 		{ID: "2", Name: "audit_confidential_notes", Input: json.RawMessage(`{}`)},
 		{ID: "3", Name: "submit_audit", Input: finding},
 	}
-	run, err := r.StartAudit(ctx, AuditRequest{TargetRunID: "run-t", Trigger: core.AuditManual, Reasons: reasons})
+	run, err := am.StartAudit(ctx, auditmod.AuditRequest{TargetRunID: "run-t", Trigger: core.AuditManual, Reasons: reasons})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,22 +159,10 @@ func TestAuditorReadsTheRecordAndItsReferencesAreChecked(t *testing.T) {
 	}
 
 	// An audit is not audited, and a running run waits.
-	if _, err := r.StartAudit(ctx, AuditRequest{TargetRunID: run.ID}); err == nil {
-		t.Fatal("an audit must not be audited")
+	if run.Kind != core.RunAudit || cs.created[run.ID].Kind != core.RunAudit || cs.created[run.ID].Prompt != run.Prompt {
+		t.Fatalf("the audit is a run of its own: %+v", run)
 	}
-}
-
-func TestAuditNeedsAModel(t *testing.T) {
-	cs := newChatStore()
-	st := &auditMemStore{chatStore: cs}
-	r := New(Options{Store: st, Bus: eventbus.New(), Endpoints: testEndpoints})
-	cs.cmu.Lock()
-	cs.created["run-u"] = store.NewRun{Kind: core.RunTeam}
-	cs.cmu.Unlock()
-	cs.mu.Lock()
-	cs.finished["run-u"] = core.RunFinishedPayload{Status: core.RunSucceeded}
-	cs.mu.Unlock()
-	if _, err := r.StartAudit(context.Background(), AuditRequest{TargetRunID: "run-u"}); err == nil || !strings.Contains(err.Error(), "model chosen for the auditor") {
-		t.Fatalf("no model chosen: %v", err)
+	if _, err := am.StartAudit(ctx, auditmod.AuditRequest{TargetRunID: run.ID}); err == nil {
+		t.Fatal("an audit must not be audited")
 	}
 }

@@ -5,6 +5,7 @@ import (
 
 	"github.com/minbx/collegent/internal/config"
 	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // Host is what the platform lends a module outside any run: what it knows
@@ -24,6 +25,55 @@ type Host interface {
 	Ask(ctx context.Context, a Ask) (Answer, error)
 	// Emit records an event of a run and shows it to those watching.
 	Emit(ctx context.Context, ev core.Event) error
+	// RunFiles reads the files of any run; nil when the platform keeps none.
+	RunFiles() RunFiles
+	// StartAgentRun starts a run of one agent: a run of its own, with its
+	// cost and steps on record like any run's (an audit).
+	StartAgentRun(ctx context.Context, a AgentRun) (core.Run, error)
+}
+
+// RunFiles are the files of the runs: the team NAS and the members'
+// computers, by path relative to the run.
+type RunFiles interface {
+	Tree(ctx context.Context, runID string) ([]NASFile, error)
+	Read(ctx context.Context, runID, path string) ([]byte, error)
+	// Origins says how each NAS file was made, by NAS key.
+	Origins(ctx context.Context, runID string) map[string]core.FileOrigin
+}
+
+// AgentRun is a run of one agent a module starts.
+type AgentRun struct {
+	Kind core.RunKind
+	// The task it is filed under: Title, and Label (cleaned up as a title).
+	Title, Label string
+	ProjectID    string
+	CreatedBy    string
+	// The agent: its seat, and the prompt template of its role.
+	Agent   core.AgentConfig
+	AgentID string
+	Role    core.AgentRole
+	Prompt  Role
+	// Task is what it is asked.
+	Task  string
+	Tools []tools.Tool
+	// Created is called once the run is recorded, before it starts; an
+	// error stops it from starting.
+	Created func(ctx context.Context, run core.Run) error
+	// Done reports whether the agent has delivered; it stops after the tool
+	// round in which Done turns true. Nudge is said once when it stops
+	// without delivering.
+	Done  func() bool
+	Nudge string
+	// Finish turns how the agent ended into the run's result.
+	Finish func(runID string, o AgentOutcome) core.RunFinishedPayload
+}
+
+// AgentOutcome is how the agent of an AgentRun ended.
+type AgentOutcome struct {
+	Text    string // its last words
+	Err     error
+	Refused bool // the model refused; Detail says what it said
+	Detail  string
 }
 
 // Ask is one call to a model.
@@ -50,6 +100,8 @@ type Traits interface {
 	Kind(name string) ToolKind
 	ReadOnly(name string) bool
 	Risky(name string) bool
+	// Audit is the reason a call of it gives for an audit ("": none).
+	Audit(name string) string
 }
 
 // Binder is given the Host once, when the platform starts, before any run

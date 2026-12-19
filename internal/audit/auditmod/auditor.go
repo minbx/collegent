@@ -1,4 +1,13 @@
-package orchestrator
+package auditmod
+
+// The auditor reviews a finished run: an independent model with read-only
+// access to the run's record that reports to the user, not to the
+// Commander. It is off by default, as independent reviews are in practice
+// (risk-based internal audit, IV&V and gateway reviews only for high-risk
+// projects): it takes part when the user asks for it, when the Commander
+// proposes it and the user approves, or — in a project that turns it on —
+// when a run ends with a risk sign (riskReasons). An audit is a run of its
+// own (kind audit), so its cost and its steps are on record like any run's.
 
 import (
 	"context"
@@ -10,7 +19,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/module"
@@ -19,26 +27,6 @@ import (
 	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/tools"
 )
-
-// The auditor reviews a finished run: an independent model with read-only
-// access to the run's record that reports to the user, not to the
-// Commander. It is off by default, as independent reviews are in practice
-// (risk-based internal audit, IV&V and gateway reviews only for high-risk
-// projects): it takes part when the user asks for it, when the Commander
-// proposes it and the user approves, or — in a project that turns it on —
-// when a run ends with a risk sign (riskReasons). An audit is a run of its
-// own (kind audit), so its cost and its steps are on record like any run's.
-
-type auditStore interface {
-	GetRun(ctx context.Context, id string) (core.Run, error)
-	GetMission(ctx context.Context, id string) (core.Mission, error)
-	ListRunEvents(ctx context.Context, runID string, afterID int64, limit int) ([]core.Event, error)
-	ListRunNotes(ctx context.Context, runID string) ([]core.Note, error)
-	ListRunMilestones(ctx context.Context, runID string) ([]core.Milestone, error)
-	ProjectAuditor(ctx context.Context, projectID string) (core.ProjectAuditor, error)
-	CreateAudit(ctx context.Context, n store.NewAudit) (core.Audit, error)
-	FinishAudit(ctx context.Context, runID, summary string, fs []core.AuditFinding) error
-}
 
 // AuditRequest asks for an audit of a finished run. Endpoint and Model
 // default to the project's auditor setting.
@@ -51,23 +39,18 @@ type AuditRequest struct {
 	UserID      string
 }
 
-var errNoAuditor = errors.New("审计员不可用（存储不支持）")
-
 // StartAudit starts an audit of a finished run.
-func (r *Runner) StartAudit(ctx context.Context, req AuditRequest) (core.Run, error) {
-	st, ok := r.store.(auditStore)
-	if !ok {
-		return core.Run{}, errNoAuditor
-	}
+func (m *Module) StartAudit(ctx context.Context, req AuditRequest) (core.Run, error) {
+	st := m.st
 	target, err := st.GetRun(ctx, req.TargetRunID)
 	if err != nil {
 		return core.Run{}, fmt.Errorf("unknown run %q", req.TargetRunID)
 	}
 	switch {
 	case target.Kind == core.RunAudit:
-		return core.Run{}, badRequest("An audit run cannot itself be audited")
+		return core.Run{}, module.BadRequest("An audit run cannot itself be audited")
 	case target.Status == core.RunRunning:
-		return core.Run{}, badRequest("The task is still running; it can be audited when it ends")
+		return core.Run{}, module.BadRequest("The task is still running; it can be audited when it ends")
 	}
 	if req.Endpoint == "" || req.Model == "" {
 		set, err := st.ProjectAuditor(ctx, target.ProjectID)
@@ -77,15 +60,11 @@ func (r *Runner) StartAudit(ctx context.Context, req AuditRequest) (core.Run, er
 		req.Endpoint, req.Model = set.Endpoint, set.Model
 	}
 	if req.Endpoint == "" || req.Model == "" {
-		return core.Run{}, badRequest("No model chosen for the auditor: pick one in the project settings, or name one when auditing")
-	}
-	s, err := r.resolve(core.AgentConfig{Name: "审计员", Endpoint: req.Endpoint, Model: req.Model}, "auditor", core.RoleAuditor)
-	if err != nil {
-		return core.Run{}, err
+		return core.Run{}, module.BadRequest("No model chosen for the auditor: pick one in the project settings, or name one when auditing")
 	}
 	if t := target.Team; t != nil {
 		for _, a := range append([]core.AgentConfig{t.Leader}, t.Members...) {
-			if a.Model == s.model.ID {
+			if a.Model == strings.TrimSpace(req.Model) {
 				req.Reasons = append(req.Reasons, "注意：审计员和团队成员「"+a.Name+"」用的是同一个模型，可能偏向它")
 				break
 			}
@@ -93,63 +72,24 @@ func (r *Runner) StartAudit(ctx context.Context, req AuditRequest) (core.Run, er
 	}
 	label := target.Label
 	if label == "" {
-		label = clipLine(target.Prompt, 40)
-	}
-	ms, err := r.store.CreateMission(ctx, store.NewMission{Title: "审计：" + label, Label: cleanTitle("审计 · " + label), Kind: string(core.RunAudit),
-		CreatedBy: req.UserID, Dispatched: true, ProjectID: target.ProjectID})
-	if err != nil {
-		return core.Run{}, err
+		label = tools.ClipLine(target.Prompt, 40)
 	}
 	prompt := fmt.Sprintf("审计任务 %s（%s）。", target.ID, label)
 	if len(req.Reasons) > 0 {
 		prompt += "\n这次审计的起因：\n- " + strings.Join(req.Reasons, "\n- ")
 	}
-	run, err := r.store.CreateRun(ctx, store.NewRun{Kind: core.RunAudit, Prompt: prompt, Endpoint: s.ep.ID, Model: s.model.ID, CreatedBy: req.UserID,
-		MissionID: ms.ID, Label: ms.Label, ProjectID: target.ProjectID})
-	if err != nil {
-		return core.Run{}, err
-	}
-	if _, err := st.CreateAudit(ctx, store.NewAudit{RunID: run.ID, TargetRunID: target.ID, Trigger: req.Trigger, Reasons: req.Reasons, RequestedBy: req.UserID}); err != nil {
-		return core.Run{}, err
-	}
-	rs := &runState{id: run.ID, r: r, mission: ms, project: ms.ProjectID}
-	rs.emit("", 0, core.EvRunCreated, core.RunCreatedPayload{Kind: core.RunAudit, Endpoint: s.ep.ID, Model: s.model.ID, Prompt: prompt, Agents: []core.TeamAgent{s.info}})
-	r.launch(run.ID, func(runCtx context.Context) core.RunFinishedPayload {
-		return r.runAudit(runCtx, rs, s, st, target, prompt)
-	}, rs)
-	return run, nil
-}
-
-func (r *Runner) runAudit(ctx context.Context, rs *runState, s seat, st auditStore, target core.Run, prompt string) core.RunFinishedPayload {
-	ar := &auditRun{r: r, st: st, target: target}
-	reg := tools.NewRegistry(ar.tools()...)
-	a, err := r.newAgent(rs, s, r.system(ctx, rs, prompts.Auditor, s, nil), reg)
-	if err != nil {
-		return core.RunFinishedPayload{Status: core.RunFailed, Error: err.Error()}
-	}
-	a.stopAfterTools = ar.submitted
-	a.setStatus(core.AgentWorking)
-	out, err := a.runTask(ctx, prompt)
-	if err == nil && !ar.submitted() && !out.exhausted && out.stop != core.StopRefusal {
-		out, err = a.runTask(ctx, "你还没有调用 submit_audit。请根据已经查到的情况提交审计结论；没能确认的写进 summary。")
-	}
-	a.setStatus(core.AgentDone)
-	ar.mu.Lock()
-	summary, findings, done := ar.summary, ar.findings, ar.done
-	ar.mu.Unlock()
-	switch {
-	case done:
-		if err := st.FinishAudit(context.Background(), rs.id, summary, findings); err != nil {
-			r.log.Error("save audit", "run", rs.id, "err", err)
-		}
-		return core.RunFinishedPayload{Status: core.RunSucceeded, FinalText: renderAudit(summary, findings)}
-	case err != nil:
-		return core.RunFinishedPayload{Status: core.RunFailed, Error: err.Error()}
-	case out.stop == core.StopRefusal:
-		return core.RunFinishedPayload{Status: core.RunRefused, Error: out.detail}
-	default:
-		return core.RunFinishedPayload{Status: core.RunFailed, FinalText: out.text, Error: "auditor finished without submit_audit"}
-	}
+	ar := &auditRun{m: m, target: target}
+	return m.h.StartAgentRun(ctx, module.AgentRun{Kind: core.RunAudit, Title: "审计：" + label, Label: "审计 · " + label,
+		ProjectID: target.ProjectID, CreatedBy: req.UserID,
+		Agent: core.AgentConfig{Name: "审计员", Endpoint: req.Endpoint, Model: req.Model}, AgentID: "auditor", Role: core.RoleAuditor, Prompt: prompts.Auditor,
+		Task: prompt, Tools: ar.tools(), Done: ar.submitted,
+		Nudge: "你还没有调用 submit_audit。请根据已经查到的情况提交审计结论；没能确认的写进 summary。",
+		Created: func(ctx context.Context, run core.Run) error {
+			_, err := st.CreateAudit(ctx, store.NewAudit{RunID: run.ID, TargetRunID: target.ID, Trigger: req.Trigger, Reasons: req.Reasons, RequestedBy: req.UserID})
+			return err
+		},
+		Finish: ar.finish,
+	})
 }
 
 func renderAudit(summary string, fs []core.AuditFinding) string {
@@ -164,10 +104,30 @@ func renderAudit(summary string, fs []core.AuditFinding) string {
 	return b.String()
 }
 
+// finish is the audit's result: what the auditor submitted, or why it
+// submitted nothing.
+func (ar *auditRun) finish(runID string, o module.AgentOutcome) core.RunFinishedPayload {
+	ar.mu.Lock()
+	summary, findings, done := ar.summary, ar.findings, ar.done
+	ar.mu.Unlock()
+	switch {
+	case done:
+		if err := ar.m.st.FinishAudit(context.Background(), runID, summary, findings); err != nil {
+			ar.m.log.Error("save audit", "run", runID, "err", err)
+		}
+		return core.RunFinishedPayload{Status: core.RunSucceeded, FinalText: renderAudit(summary, findings)}
+	case o.Err != nil:
+		return core.RunFinishedPayload{Status: core.RunFailed, Error: o.Err.Error()}
+	case o.Refused:
+		return core.RunFinishedPayload{Status: core.RunRefused, Error: o.Detail}
+	default:
+		return core.RunFinishedPayload{Status: core.RunFailed, FinalText: o.Text, Error: "auditor finished without submit_audit"}
+	}
+}
+
 // auditRun is one audit: the target's record, read once, and the result.
 type auditRun struct {
-	r      *Runner
-	st     auditStore
+	m      *Module
 	target core.Run
 
 	loadOnce sync.Once
@@ -190,7 +150,7 @@ func (ar *auditRun) load(ctx context.Context) ([]core.Event, error) {
 	ar.loadOnce.Do(func() {
 		var after int64
 		for {
-			evs, err := ar.st.ListRunEvents(ctx, ar.target.ID, after, 1000)
+			evs, err := ar.m.st.ListRunEvents(ctx, ar.target.ID, after, 1000)
 			if err != nil {
 				ar.loadErr = err
 				return
@@ -207,7 +167,7 @@ func (ar *auditRun) load(ctx context.Context) ([]core.Event, error) {
 
 // names maps agent IDs of the target run to names.
 func (ar *auditRun) names() map[string]string {
-	n := map[string]string{commanderAddr: "主智能体", "platform": "平台"}
+	n := map[string]string{commanderID: "主智能体", "platform": "平台"}
 	if t := ar.target.Team; t != nil {
 		n["leader"] = t.Leader.Name
 		for i, m := range t.Members {
@@ -322,19 +282,19 @@ func (ar *auditRun) overview(ctx context.Context) (string, error) {
 		return "", err
 	}
 	t := ar.target
-	out := map[string]any{"run_id": t.ID, "status": t.Status, "team": t.TeamName, "task": clipLine(t.Prompt, 4000)}
+	out := map[string]any{"run_id": t.ID, "status": t.Status, "team": t.TeamName, "task": tools.ClipLine(t.Prompt, 4000)}
 	if t.Error != "" {
 		out["error"] = t.Error
 	}
 	if t.MissionID != "" {
-		if ms, err := ar.st.GetMission(ctx, t.MissionID); err == nil && len(ms.Acceptance) > 0 {
+		if ms, err := ar.m.st.GetMission(ctx, t.MissionID); err == nil && len(ms.Acceptance) > 0 {
 			out["acceptance_criteria"] = ms.Acceptance
 		}
 	}
 	digests := map[string]*agentDigest{}
 	order := []string{}
 	add := func(id, role string, a core.AgentConfig) {
-		digests[id] = &agentDigest{Name: a.Name, Role: role, Model: a.Model, Duty: clipLine(a.Duty, 300)}
+		digests[id] = &agentDigest{Name: a.Name, Role: role, Model: a.Model, Duty: tools.ClipLine(a.Duty, 300)}
 		order = append(order, id)
 	}
 	if tm := t.Team; tm != nil {
@@ -356,15 +316,15 @@ func (ar *auditRun) overview(ctx context.Context) (string, error) {
 			}
 			d.ToolCalls++
 			switch {
-			case ar.r.traits.kind(p.Name) == module.KindCommand:
+			case ar.m.h.Traits().Kind(p.Name) == module.KindCommand:
 				d.Commands++
-				if c := commandRecord(ev.AgentID, ev.ID, core.ToolCall{Name: p.Name}, p.Content, p.IsError); !c.OK() {
+				if c := runrec.Parse(ev.AgentID, ev.ID, core.ToolCall{Name: p.Name}, p.Content, p.IsError); !c.OK() {
 					d.FailedCommands++
 				}
-			case ar.r.traits.kind(p.Name) == module.KindWrite:
+			case ar.m.h.Traits().Kind(p.Name) == module.KindWrite:
 				d.HandWrites++
 			}
-			if strings.Contains(p.Content, otherRunWarning) {
+			if strings.Contains(p.Content, runrec.OtherRunWarning) {
 				d.OtherRunVisits++
 			}
 			if p.IsError && runrec.MadeUpTool(p.Content) {
@@ -394,9 +354,9 @@ func (ar *auditRun) overview(ctx context.Context) (string, error) {
 		}
 		out["report"] = rep
 	} else if t.FinalText != "" {
-		out["final_text"] = clipLine(t.FinalText, 3000)
+		out["final_text"] = tools.ClipLine(t.FinalText, 3000)
 	}
-	if ms, err := ar.st.ListRunMilestones(ctx, t.ID); err == nil {
+	if ms, err := ar.m.st.ListRunMilestones(ctx, t.ID); err == nil {
 		type mv struct {
 			ID, Title, Status string
 			Evidenced         bool
@@ -448,7 +408,7 @@ func (ar *auditRun) messages(ctx context.Context, offset int) (string, error) {
 			continue
 		}
 		all = append(all, msg{"e" + strconv.FormatInt(ev.ID, 10), ev.TS.Format("15:04:05"),
-			ar.party(p.From, p.FromRun, p.FromLabel, p.FromHandle), ar.party(p.To, p.ToRun, p.ToLabel, p.ToHandle), string(p.Kind), clipLine(p.Text, 2500)})
+			ar.party(p.From, p.FromRun, p.FromLabel, p.FromHandle), ar.party(p.To, p.ToRun, p.ToLabel, p.ToHandle), string(p.Kind), tools.ClipLine(p.Text, 2500)})
 	}
 	got, meta := page(all, offset)
 	meta["messages"] = got
@@ -497,18 +457,18 @@ func (ar *auditRun) actions(ctx context.Context, in auditActions) (string, error
 				continue
 			}
 			c := calls[ev.ParentID]
-			a := act{ID: "e" + strconv.FormatInt(ev.ID, 10), At: ev.TS.Format("15:04:05"), Tool: p.Name, Input: clipLine(string(c.Input), 400)}
+			a := act{ID: "e" + strconv.FormatInt(ev.ID, 10), At: ev.TS.Format("15:04:05"), Tool: p.Name, Input: tools.ClipLine(string(c.Input), 400)}
 			switch {
-			case ar.r.traits.kind(p.Name) == module.KindCommand:
-				rec := commandRecord(id, ev.ID, core.ToolCall{Name: p.Name, Input: c.Input}, p.Content, p.IsError)
+			case ar.m.h.Traits().Kind(p.Name) == module.KindCommand:
+				rec := runrec.Parse(id, ev.ID, core.ToolCall{Name: p.Name, Input: c.Input}, p.Content, p.IsError)
 				a.ID, a.Outcome = rec.ID, rec.Outcome()
 			case p.IsError:
-				a.Outcome = "出错：" + clipLine(p.Content, 160)
+				a.Outcome = "出错：" + tools.ClipLine(p.Content, 160)
 			default:
 				a.Outcome = "成功"
 			}
 			if !p.IsError {
-				a.Output = clipLine(p.Content, 240)
+				a.Output = tools.ClipLine(p.Content, 240)
 			}
 			all = append(all, a)
 		}
@@ -525,7 +485,7 @@ func (ar *auditRun) actions(ctx context.Context, in auditActions) (string, error
 func (ar *auditRun) memberNames() []string {
 	var out []string
 	for id, n := range ar.names() {
-		if id != commanderAddr && id != "platform" {
+		if id != commanderID && id != "platform" {
 			out = append(out, n)
 		}
 	}
@@ -564,7 +524,7 @@ func (ar *auditRun) event(ctx context.Context, ref string) (string, error) {
 		return "", fmt.Errorf("这次任务里没有事件 %s", ref)
 	}
 	return tools.ToJSON(map[string]any{"id": "e" + strconv.FormatInt(ev.ID, 10), "at": ev.TS.Format("2006-01-02 15:04:05"), "agent": ar.who(ev.AgentID),
-		"type": ev.Type, "parent": ev.ParentID, "payload": clipLine(string(ev.Payload), 12000)}), nil
+		"type": ev.Type, "parent": ev.ParentID, "payload": tools.ClipLine(string(ev.Payload), 12000)}), nil
 }
 
 func (ar *auditRun) vents(ctx context.Context) (string, error) {
@@ -595,7 +555,7 @@ func (ar *auditRun) vents(ctx context.Context) (string, error) {
 }
 
 func (ar *auditRun) whiteboard(ctx context.Context) (string, error) {
-	ns, err := ar.st.ListRunNotes(ctx, ar.target.ID)
+	ns, err := ar.m.st.ListRunNotes(ctx, ar.target.ID)
 	if err != nil {
 		return "", err
 	}
@@ -605,20 +565,21 @@ func (ar *auditRun) whiteboard(ctx context.Context) (string, error) {
 	}
 	var out []nv
 	for _, n := range ns {
-		out = append(out, nv{n.Ref, ar.who(n.Author), string(n.Kind), string(n.Status), clipLine(n.Content, 600), n.ReviewNote, len(n.SourceIDs)})
+		out = append(out, nv{n.Ref, ar.who(n.Author), string(n.Kind), string(n.Status), tools.ClipLine(n.Content, 600), n.ReviewNote, len(n.SourceIDs)})
 	}
 	return tools.ToJSON(map[string]any{"notes": out}), nil
 }
 
 func (ar *auditRun) files(ctx context.Context) (string, error) {
-	if ar.r.files == nil {
+	files := ar.m.h.RunFiles()
+	if files == nil {
 		return "这次任务没有文件。", nil
 	}
-	es, err := ar.r.files.Tree(ctx, ar.target.ID)
+	es, err := files.Tree(ctx, ar.target.ID)
 	if err != nil {
 		return "", err
 	}
-	origins := ar.r.origins(ctx, ar.target.ID)
+	origins := files.Origins(ctx, ar.target.ID)
 	type fv struct {
 		Path string `json:"path"`
 		Size int64  `json:"size"`
@@ -637,7 +598,7 @@ func (ar *auditRun) files(ctx context.Context) (string, error) {
 		}
 		f := fv{Path: p, Size: e.Size}
 		if o, ok := origins[p]; ok {
-			f.Made = describeOrigin(o, ar.names())
+			f.Made = module.DescribeOrigin(o, ar.names())
 		}
 		out = append(out, f)
 		if len(out) >= 400 {
@@ -648,10 +609,11 @@ func (ar *auditRun) files(ctx context.Context) (string, error) {
 }
 
 func (ar *auditRun) readFile(ctx context.Context, p string) (string, error) {
-	if ar.r.files == nil {
+	files := ar.m.h.RunFiles()
+	if files == nil {
 		return "", errors.New("这次任务没有文件")
 	}
-	data, err := ar.r.rawFile(ctx, ar.target.ID, strings.TrimPrefix(path.Clean("/"+p), "/"))
+	data, err := files.Read(ctx, ar.target.ID, strings.TrimPrefix(path.Clean("/"+p), "/"))
 	if err != nil {
 		return "", err
 	}
@@ -685,8 +647,8 @@ func (ar *auditRun) submit(ctx context.Context, in auditSubmit) (string, error) 
 			case strings.HasPrefix(ref, "/nas/") || strings.HasPrefix(ref, "nas/"):
 				if files == nil {
 					files = map[string]bool{}
-					if ar.r.files != nil {
-						if es, err := ar.r.files.Tree(ctx, ar.target.ID); err == nil {
+					if rf := ar.m.h.RunFiles(); rf != nil {
+						if es, err := rf.Tree(ctx, ar.target.ID); err == nil {
 							for _, e := range es {
 								files[strings.TrimPrefix(path.Clean("/"+e.Path), "/")] = true
 							}
@@ -697,7 +659,7 @@ func (ar *auditRun) submit(ctx context.Context, in auditSubmit) (string, error) 
 			case strings.HasPrefix(ref, "n"):
 				if notes == nil {
 					notes = map[string]bool{}
-					if ns, err := ar.st.ListRunNotes(ctx, ar.target.ID); err == nil {
+					if ns, err := ar.m.st.ListRunNotes(ctx, ar.target.ID); err == nil {
 						for _, n := range ns {
 							notes[n.Ref] = true
 						}
@@ -730,87 +692,30 @@ func (ar *auditRun) submit(ctx context.Context, in auditSubmit) (string, error) 
 	return "审计已提交。", nil
 }
 
-// riskReasons says why a finished team run is worth an audit (none: not).
-func riskReasons(run core.Run, evs []core.Event, tr traitTable) []string {
-	var out []string
-	add := func(s string) {
-		for _, x := range out {
-			if x == s {
-				return
-			}
-		}
-		out = append(out, s)
-	}
-	switch run.Status {
-	case core.RunFailed, core.RunExhausted:
-		add("任务没有正常完成")
-	}
-	if rp := run.Report; rp != nil {
-		for _, c := range rp.Criteria {
-			if c.Status != core.CriterionMet {
-				add("有验收标准没有证明达到")
-			}
-		}
-		if len(rp.Blockers) > 0 {
-			add("队员报告过阻碍")
-		}
-	}
-	for _, ev := range evs {
-		switch ev.Type {
-		case core.EvToolResult:
-			var p core.ToolResultPayload
-			if json.Unmarshal(ev.Payload, &p) != nil {
-				continue
-			}
-			switch {
-			case tr[p.Name].Audit != "":
-				add(tr[p.Name].Audit)
-			}
-			if strings.Contains(p.Content, otherRunWarning) {
-				add("访问了其他任务的目录")
-			}
-		case core.EvToolCalled:
-			var p core.ToolCalledPayload
-			if json.Unmarshal(ev.Payload, &p) == nil && p.Name == ventTool {
-				add("有成员写了树洞")
-			}
-		case core.EvAgentError:
-			var p core.AgentErrorPayload
-			if json.Unmarshal(ev.Payload, &p) == nil && strings.Contains(p.Message, "不存在的工具") {
-				add("有模型编造工具名被停下")
-			}
+// commanderID is the Commander's agent ID in a run's record.
+const commanderID = "commander"
+
+// dedupe drops empty and repeated IDs, keeping the order.
+func dedupe(ids []string) []string {
+	out := []string{}
+	seen := map[string]bool{}
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if id != "" && !seen[id] {
+			seen[id] = true
+			out = append(out, id)
 		}
 	}
 	return out
 }
 
-// maybeAudit starts an audit of a team run that just ended, when its
-// project audits risky runs and the run shows a risk sign.
-func (r *Runner) maybeAudit(runID string) {
-	st, ok := r.store.(auditStore)
-	if !ok {
-		return
+// nonNil is s without empty entries, never nil.
+func nonNil(s []string) []string {
+	out := []string{}
+	for _, v := range s {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
 	}
-	ctx, cancel := context.WithTimeout(r.baseCtx, time.Minute)
-	defer cancel()
-	run, err := st.GetRun(ctx, runID)
-	if err != nil || run.Kind != core.RunTeam {
-		return
-	}
-	set, err := st.ProjectAuditor(ctx, run.ProjectID)
-	if err != nil || !set.Auto || set.Model == "" {
-		return
-	}
-	ar := &auditRun{r: r, st: st, target: run}
-	evs, err := ar.load(ctx)
-	if err != nil {
-		return
-	}
-	reasons := riskReasons(run, evs, r.traits)
-	if len(reasons) == 0 {
-		return
-	}
-	if _, err := r.StartAudit(ctx, AuditRequest{TargetRunID: runID, Trigger: core.AuditRisk, Reasons: reasons}); err != nil {
-		r.log.Warn("risk audit", "run", runID, "err", err)
-	}
+	return out
 }

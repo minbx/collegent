@@ -169,10 +169,10 @@ func (m *Module) RewriteMissionLesson(ctx context.Context, missionID string) err
 		return err
 	}
 	if src.FinishedAt.IsZero() {
-		return badRequest("The task has not ended yet")
+		return module.BadRequest("The task has not ended yet")
 	}
 	if len(src.Runs) == 0 {
-		return badRequest("The task has no run")
+		return module.BadRequest("The task has no run")
 	}
 	if err := st.DeleteUnreviewedLesson(ctx, missionID); err != nil {
 		return err

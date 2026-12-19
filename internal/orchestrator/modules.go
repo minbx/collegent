@@ -22,6 +22,7 @@ import (
 	"github.com/minbx/collegent/internal/prompts"
 	"github.com/minbx/collegent/internal/provider"
 	"github.com/minbx/collegent/internal/sandbox"
+	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/tools"
 )
 
@@ -32,9 +33,9 @@ import (
 // registration order. Caddy orders its HTTP handlers the same way.
 var toolLayout = map[prompts.Role][]string{
 	prompts.Researcher: {"research", "own", "skills", "sandbox", "image"},
-	prompts.Member:     {"research", "team", "confidential", "own", "skills", "sandbox", "image", "remote", "plugins", "mission", "vault"},
-	prompts.Leader:     {"team", "ask", "confidential", "research", "remote", "own", "skills", "sandbox", "image", "plugins", "mission", "vault"},
-	prompts.Commander:  {"research", "commander", "dossier", "commander-teams", "remote", "plugins", "vault", "files", "prompts", "default-prompts", "skills"},
+	prompts.Member:     {"research", "team", "audit", "own", "skills", "sandbox", "image", "remote", "plugins", "mission", "vault"},
+	prompts.Leader:     {"team", "ask", "audit", "research", "remote", "own", "skills", "sandbox", "image", "plugins", "mission", "vault"},
+	prompts.Commander:  {"research", "commander", "dossier", "commander-teams", "audit", "commander-end", "remote", "plugins", "vault", "files", "prompts", "default-prompts", "skills"},
 }
 
 // lineLayout is the order of the notes in the {{tools}} part of the system
@@ -364,6 +365,10 @@ func (g commanderGate) Done(a module.Approval, failure string) {
 	g.m.done(g.cs, gateResult{id: a.ID, decision: decision{approved: true, by: a.By, comment: a.Comment}}, nil, failure)
 }
 
+func (g commanderGate) Started(a module.Approval, runIDs ...string) {
+	g.m.done(g.cs, gateResult{id: a.ID, decision: decision{approved: true, by: a.By, comment: a.Comment}}, runIDs, "")
+}
+
 func (g commanderGate) FindTeam(ctx context.Context, ref string) (core.Team, error) {
 	return g.m.findTeam(ctx, g.cs, ref)
 }
@@ -396,6 +401,7 @@ var builtinKinds = map[string]module.ToolKind{
 func (t traitTable) Kind(name string) module.ToolKind { return t.kind(name) }
 func (t traitTable) ReadOnly(name string) bool        { return t.readOnly(name) }
 func (t traitTable) Risky(name string) bool           { return t.risky(name) }
+func (t traitTable) Audit(name string) string         { return t[name].Audit }
 
 func (t traitTable) kind(name string) module.ToolKind {
 	if k, ok := builtinKinds[name]; ok {
@@ -523,4 +529,85 @@ func (r *Runner) runEnded(rs *runState, status core.RunStatus) {
 	for _, m := range module.Each[module.RunEnder](r.mods) {
 		m.RunEnded(r.baseCtx, e)
 	}
+}
+
+func (h hostView) RunFiles() module.RunFiles {
+	if h.r.files == nil {
+		return nil
+	}
+	return runFilesView{h.r}
+}
+
+// runFilesView is the run files as modules read them.
+type runFilesView struct{ r *Runner }
+
+func (v runFilesView) Tree(ctx context.Context, runID string) ([]module.NASFile, error) {
+	es, err := v.r.files.Tree(ctx, runID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]module.NASFile, 0, len(es))
+	for _, e := range es {
+		out = append(out, module.NASFile{Path: e.Path, Dir: e.Dir, Size: e.Size, Modified: e.Modified})
+	}
+	return out, nil
+}
+
+func (v runFilesView) Read(ctx context.Context, runID, p string) ([]byte, error) {
+	return v.r.rawFile(ctx, runID, p)
+}
+
+func (v runFilesView) Origins(ctx context.Context, runID string) map[string]core.FileOrigin {
+	return v.r.origins(ctx, runID)
+}
+
+// StartAgentRun files the run under a task of its own, records it and
+// launches its agent.
+func (h hostView) StartAgentRun(ctx context.Context, a module.AgentRun) (core.Run, error) {
+	r := h.r
+	s, err := r.resolve(a.Agent, a.AgentID, a.Role)
+	if err != nil {
+		return core.Run{}, err
+	}
+	ms, err := r.store.CreateMission(ctx, store.NewMission{Title: a.Title, Label: cleanTitle(a.Label), Kind: string(a.Kind),
+		CreatedBy: a.CreatedBy, Dispatched: true, ProjectID: a.ProjectID})
+	if err != nil {
+		return core.Run{}, err
+	}
+	run, err := r.store.CreateRun(ctx, store.NewRun{Kind: a.Kind, Prompt: a.Task, Endpoint: s.ep.ID, Model: s.model.ID, CreatedBy: a.CreatedBy,
+		MissionID: ms.ID, Label: ms.Label, ProjectID: a.ProjectID})
+	if err != nil {
+		return core.Run{}, err
+	}
+	if a.Created != nil {
+		if err := a.Created(ctx, run); err != nil {
+			return core.Run{}, err
+		}
+	}
+	rs := &runState{id: run.ID, r: r, mission: ms, project: ms.ProjectID}
+	rs.emit("", 0, core.EvRunCreated, core.RunCreatedPayload{Kind: a.Kind, Endpoint: s.ep.ID, Model: s.model.ID, Prompt: a.Task, Agents: []core.TeamAgent{s.info}})
+	r.launch(run.ID, func(runCtx context.Context) core.RunFinishedPayload {
+		return r.runAgentRun(runCtx, rs, s, a)
+	}, rs)
+	return run, nil
+}
+
+// runAgentRun is the agent of an AgentRun at work.
+func (r *Runner) runAgentRun(ctx context.Context, rs *runState, s seat, a module.AgentRun) core.RunFinishedPayload {
+	ag, err := r.newAgent(rs, s, r.system(ctx, rs, a.Prompt, s, nil), tools.NewRegistry(a.Tools...))
+	if err != nil {
+		return core.RunFinishedPayload{Status: core.RunFailed, Error: err.Error()}
+	}
+	done := a.Done
+	if done == nil {
+		done = func() bool { return false }
+	}
+	ag.stopAfterTools = done
+	ag.setStatus(core.AgentWorking)
+	out, err := ag.runTask(ctx, a.Task)
+	if err == nil && a.Nudge != "" && !done() && !out.exhausted && out.stop != core.StopRefusal {
+		out, err = ag.runTask(ctx, a.Nudge)
+	}
+	ag.setStatus(core.AgentDone)
+	return a.Finish(rs.id, module.AgentOutcome{Text: out.text, Err: err, Refused: out.stop == core.StopRefusal, Detail: out.detail})
 }

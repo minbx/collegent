@@ -136,9 +136,8 @@ func TestModulesJoinRunsAndTheirLayouts(t *testing.T) {
 	if got := progressActions(evs, r.traits); len(got) != 1 || progressPhrase(got[0]) != "试探了一下" {
 		t.Errorf("progress wording: %+v", got)
 	}
-	res, _ := json.Marshal(core.ToolResultPayload{Name: "probe_member"})
-	if got := riskReasons(core.Run{Status: core.RunSucceeded}, []core.Event{{Type: core.EvToolResult, Payload: res}}, r.traits); !slices.Contains(got, "用了试探工具") {
-		t.Errorf("audit reason: %v", got)
+	if got := p.host.Traits().Audit("probe_member"); got != "用了试探工具" {
+		t.Errorf("audit reason: %q", got)
 	}
 }
 
@@ -169,6 +168,17 @@ func TestTheCommanderGetsItsGate(t *testing.T) {
 	}
 	if _, err := p.seats[0].Gate.FindTeam(context.Background(), "红队"); err != nil {
 		t.Errorf("the gate finds teams: %v", err)
+	}
+	// An approved action that started runs links them on its card.
+	p.seats[0].Gate.Started(module.Approval{ID: "ap-9", By: "u1"}, "run-7")
+	var got core.ApprovalResolvedPayload
+	for _, ev := range cs.events {
+		if ev.Type == core.EvApprovalResolved {
+			_ = json.Unmarshal(ev.Payload, &got)
+		}
+	}
+	if got.ApprovalID != "ap-9" || !got.Approved || got.RunID != "run-7" || len(got.RunIDs) != 1 {
+		t.Errorf("Started: %+v", got)
 	}
 }
 

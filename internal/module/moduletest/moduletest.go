@@ -222,7 +222,7 @@ type Gate struct {
 	Refuse string
 	UserID string
 	Asked  []module.Action
-	Done_  []string // "approval:failure" per Done
+	Done_  []string // "approval:failure" per Done, "approval>run,run" per Started
 }
 
 func (g *Gate) Pass(_ context.Context, a module.Action) (module.Approval, error) {
@@ -234,6 +234,10 @@ func (g *Gate) Pass(_ context.Context, a module.Action) (module.Approval, error)
 }
 
 func (g *Gate) Done(a module.Approval, failure string) { g.Done_ = append(g.Done_, a.ID+":"+failure) }
+
+func (g *Gate) Started(a module.Approval, runIDs ...string) {
+	g.Done_ = append(g.Done_, a.ID+">"+strings.Join(runIDs, ","))
+}
 
 func (g *Gate) User() string { return g.UserID }
 

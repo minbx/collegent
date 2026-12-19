@@ -11,7 +11,6 @@ package lessonmod
 import (
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/minbx/collegent/internal/auth"
 	"github.com/minbx/collegent/internal/module"
@@ -65,16 +64,12 @@ func (m *Module) skillErr(w http.ResponseWriter, err error) bool {
 		module.WriteErr(w, http.StatusNotFound, "No such skill (or project)")
 	case errors.Is(err, store.ErrSkillState):
 		module.WriteErr(w, http.StatusConflict, "This skill cannot do that in its current state (only pending skills can be reviewed, only enabled ones given to projects, only pending or failed ones redrafted)")
-	case errors.Is(err, errBadRequest):
-		module.WriteErr(w, http.StatusBadRequest, badRequestText(err))
+	case errors.Is(err, module.ErrBadRequest):
+		module.WriteErr(w, http.StatusBadRequest, module.BadRequestText(err))
 	default:
 		m.http.Internal(w, err)
 	}
 	return true
-}
-
-func badRequestText(err error) string {
-	return strings.TrimPrefix(err.Error(), errBadRequest.Error()+": ")
 }
 
 // rewriteMissionLesson: the platform writes the finished mission's lesson
@@ -88,8 +83,8 @@ func (m *Module) rewriteMissionLesson(w http.ResponseWriter, r *http.Request, _ 
 		module.WriteErr(w, http.StatusNotFound, "Task not found")
 	case errors.Is(err, store.ErrLessonReviewed):
 		module.WriteErr(w, http.StatusConflict, "The lessons of this task have already been reviewed and will not be rewritten")
-	case errors.Is(err, errBadRequest):
-		module.WriteErr(w, http.StatusBadRequest, badRequestText(err))
+	case errors.Is(err, module.ErrBadRequest):
+		module.WriteErr(w, http.StatusBadRequest, module.BadRequestText(err))
 	case err != nil:
 		m.http.Internal(w, err)
 	default:

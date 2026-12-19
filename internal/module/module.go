@@ -12,8 +12,10 @@
 package module
 
 import (
+	"errors"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Module is a feature that joins the platform.
@@ -97,4 +99,18 @@ func Each[T any](r *Registry) []T {
 		}
 	}
 	return out
+}
+
+// ErrBadRequest marks a request refused for what it asked: its message (see
+// BadRequestText) is for the person who sent it.
+var ErrBadRequest = errors.New("bad request")
+
+// BadRequest is an ErrBadRequest with a message.
+func BadRequest(format string, a ...any) error {
+	return fmt.Errorf("%w: %s", ErrBadRequest, fmt.Sprintf(format, a...))
+}
+
+// BadRequestText is the message of a BadRequest.
+func BadRequestText(err error) string {
+	return strings.TrimPrefix(err.Error(), ErrBadRequest.Error()+": ")
 }

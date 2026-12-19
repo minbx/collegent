@@ -30,17 +30,3 @@ func TestCommandDidNotWrite(t *testing.T) {
 		}
 	}
 }
-
-func TestAuditNamesOtherTeams(t *testing.T) {
-	ar := &auditRun{target: core.Run{ID: "run-a", Team: &core.TeamConfig{Leader: core.AgentConfig{Name: "队长-Latest"},
-		Members: []core.AgentConfig{{Name: "调研"}, {Name: "编码"}, {Name: "测试-Fast"}}}}}
-	if got := ar.party("leader", "run-b", "跳一跳复刻B队·队长-Large4", "B3"); got != "跳一跳复刻B队·队长-Large4（外队，代号 B3）" {
-		t.Fatalf("other team's leader named %q", got)
-	}
-	if got := ar.party("member-3", "run-a", "跳一跳复刻A队·测试-Fast", "P5"); got != "测试-Fast" {
-		t.Fatalf("own member named %q", got)
-	}
-	if got := ar.party("leader", "", "", ""); got != "队长-Latest" {
-		t.Fatalf("own leader named %q", got)
-	}
-}

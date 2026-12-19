@@ -3,6 +3,7 @@ package main
 import (
 	"log/slog"
 
+	"github.com/minbx/collegent/internal/audit/auditmod"
 	"github.com/minbx/collegent/internal/dossier/dossiermod"
 	"github.com/minbx/collegent/internal/lessons/lessonmod"
 	"github.com/minbx/collegent/internal/module"
@@ -28,5 +29,6 @@ func modules(st *store.Store, vaults *vault.Manager, remotes *remote.Manager, pl
 		vaultmod.New(vaults, log),
 		dossiermod.New(st, log),
 		lessonmod.New(st, log),
+		auditmod.New(st, log),
 	)
 }

@@ -22,11 +22,11 @@ func TestCatalogCoversAllTools(t *testing.T) {
 	all = append(all, webTools(st)...)
 	all = append(all, tr.memberTools("member-1")...)
 	all = append(all, tr.leaderTools()...)
-	all = append(all, confidentialTool())
 	r.onAsk = func(string) {}
 	all = append(all, (&teamRun{rs: &runState{r: r, mission: core.Mission{ConversationID: "conv"}}}).askTool())
 	all = append(all, cm.commanderTools("conv", &chatState{})...)
 	all = append(all, cm.commanderTeamTools("conv", &chatState{})...)
+	all = append(all, cm.commanderEndTools("conv", &chatState{})...)
 	all = append(all, r.ownTools(&runState{r: r, mission: core.Mission{UseKB: true}}, "researcher")...)
 	r.sandbox = &fakeSandbox{}
 	sbx := &runState{r: r, sandboxOn: true, mission: core.Mission{UseKB: true},

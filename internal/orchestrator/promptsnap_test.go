@@ -25,6 +25,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/minbx/collegent/internal/audit/auditmod"
 	"github.com/minbx/collegent/internal/config"
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/dossier/dossiermod"
@@ -116,6 +117,9 @@ func snapRun(t *testing.T, o Options, req StartRequest) map[string]string {
 // snapRunOn is snapRun on a given store (o.Store, over st).
 func snapRunOn(t *testing.T, st *memStore, o Options, req StartRequest) map[string]string {
 	t.Helper()
+	if o.Modules == nil {
+		o.Modules = module.MustRegistry(snapAudit()) // the vent members have always had
+	}
 	bus, log := eventbus.New(), &sessionLog{}
 	o.Bus, o.Sessions = bus, log.open
 	if o.Endpoints == nil {
@@ -162,6 +166,16 @@ type noRuns struct{ dossiermod.Store }
 
 func (noRuns) GetRun(context.Context, string) (core.Run, error) { return core.Run{}, store.ErrNotFound }
 
+// snapAudit is the audit module over a store without runs: the vent and
+// request_audit; no audit of the scenarios' runs.
+func snapAudit() *auditmod.Module { return auditmod.New(noAuditRuns{}, nil) }
+
+type noAuditRuns struct{ auditmod.Store }
+
+func (noAuditRuns) GetRun(context.Context, string) (core.Run, error) {
+	return core.Run{}, store.ErrNotFound
+}
+
 // snapSkillMod is the skills module over a store without skills: the
 // Commander's skill tools, nothing for runs.
 func snapSkillMod() *skillmod.Module {
@@ -172,7 +186,7 @@ func snapSkillMod() *skillmod.Module {
 func snapModules(fr *fakeRemote, fp *fakePlugins) *module.Registry {
 	vaults := &vaulttest.Fake{Wallets: []core.Wallet{{ID: "w1", Name: "红队金库", TeamID: "team-1", Status: core.WalletActive,
 		Address: "0x1111111111111111111111111111111111111111"}}}
-	return module.MustRegistry(remotemod.New(fr, noTeams{}, nil), pluginmod.New(fp, noTeams{}), snapSkillMod(), vaultmod.New(vaults, nil), snapDossier())
+	return module.MustRegistry(remotemod.New(fr, noTeams{}, nil), pluginmod.New(fp, noTeams{}), snapSkillMod(), vaultmod.New(vaults, nil), snapDossier(), snapAudit())
 }
 
 func TestPromptSnapshots(t *testing.T) {
@@ -193,9 +207,9 @@ func TestPromptSnapshots(t *testing.T) {
 		{"team-skills", StartRequest{Prompt: "固态电池进展", Team: &core.Team{ID: "team-1", Name: "红队", ProjectID: "p1", Config: testTeam(1).Config}}},
 	} {
 		sst := &skillMemStore{memStore: newMemStore(), skills: snapSkills()}
-		got[sc.name] = snapRunOn(t, sst.memStore, Options{Store: sst, Modules: module.MustRegistry(skillmod.New(sst, nil, nil)), Sandbox: &fakeSandbox{}, Tools: sandboxSource{}}, sc.req)
+		got[sc.name] = snapRunOn(t, sst.memStore, Options{Store: sst, Modules: module.MustRegistry(skillmod.New(sst, nil, nil), snapAudit()), Sandbox: &fakeSandbox{}, Tools: sandboxSource{}}, sc.req)
 	}
-	got["commander"] = snapCommander(t, Options{Modules: module.MustRegistry(snapSkillMod(), snapDossier())})
+	got["commander"] = snapCommander(t, Options{Modules: module.MustRegistry(snapSkillMod(), snapDossier(), snapAudit())})
 	got["commander-all"] = snapCommander(t, Options{Native: snapFR, Modules: snapModules(snapFR, snapPlugins())})
 	got["auditor"] = snapAuditor(t)
 
@@ -276,13 +290,12 @@ func snapAuditor(t *testing.T) map[string]string {
 	t.Helper()
 	cs, log := newChatStore(), &sessionLog{}
 	st := &auditMemStore{chatStore: cs, setting: core.ProjectAuditor{Endpoint: "mock", Model: "mock-researcher"}}
-	r := New(Options{Store: st, Bus: eventbus.New(), Endpoints: testEndpoints, RunTimeout: time.Minute,
-		Sessions: func(ep config.Endpoint, c provider.SessionConfig) (provider.Session, error) {
-			log.mu.Lock()
-			log.cfgs = append(log.cfgs, c)
-			log.mu.Unlock()
-			return &scriptSession{}, nil
-		}})
+	r, am := withAuditor(st, Options{Sessions: func(ep config.Endpoint, c provider.SessionConfig) (provider.Session, error) {
+		log.mu.Lock()
+		log.cfgs = append(log.cfgs, c)
+		log.mu.Unlock()
+		return &scriptSession{}, nil
+	}})
 	t.Cleanup(func() { r.Shutdown(5 * time.Second) })
 	cfg := core.TeamConfig{Leader: core.AgentConfig{Name: "老陈", Model: "m1"}, Members: []core.AgentConfig{{Name: "静态分析", Model: "m2"}}}
 	cs.cmu.Lock()
@@ -292,7 +305,7 @@ func snapAuditor(t *testing.T) map[string]string {
 	cs.finished["run-t"] = core.RunFinishedPayload{Status: core.RunSucceeded}
 	cs.report = &core.TeamReport{Summary: "完成"}
 	cs.mu.Unlock()
-	if _, err := r.StartAudit(context.Background(), AuditRequest{TargetRunID: "run-t", Trigger: core.AuditManual, Reasons: []string{"队员报告过阻碍"}}); err != nil {
+	if _, err := am.StartAudit(context.Background(), auditmod.AuditRequest{TargetRunID: "run-t", Trigger: core.AuditManual, Reasons: []string{"队员报告过阻碍"}}); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the auditor's session", func() bool { return len(log.all()) > 0 })
@@ -320,12 +333,10 @@ func toolTraits(got map[string]map[string]string, tr traitTable, all []core.Tool
 			}
 		}
 	}
-	base := strings.Join(riskReasons(core.Run{Status: core.RunSucceeded}, nil, tr), "|")
 	var lines []string
 	for name := range names {
-		raw, _ := json.Marshal(core.ToolResultPayload{Name: name})
-		audit := strings.Join(riskReasons(core.Run{Status: core.RunSucceeded}, []core.Event{{Type: core.EvToolResult, Payload: raw}}, tr), "|")
-		if audit == base {
+		audit := tr.Audit(name) // the reason a call gives for an audit (auditmod's riskReasons)
+		if audit == "" {
 			audit = "-"
 		}
 		c := catalog[name]

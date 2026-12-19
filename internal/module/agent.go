@@ -178,6 +178,9 @@ type Gate interface {
 	// Done records on the approval card how the approved action went;
 	// failure is "" when it succeeded.
 	Done(a Approval, failure string)
+	// Started is Done for an action that started runs: the card links to
+	// them.
+	Started(a Approval, runIDs ...string)
 	// FindTeam resolves a team the user or the Commander named.
 	FindTeam(ctx context.Context, ref string) (core.Team, error)
 	// User is the person whose message the Commander is answering.

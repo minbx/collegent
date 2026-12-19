@@ -47,7 +47,6 @@ func Catalog() []core.ToolInfo {
 		{Name: "wait_for_messages", Group: "leader", Description: "等待成员的汇报和消息。"},
 		{Name: "report_progress", Group: "leader", Description: "更新里程碑进度。"},
 		{Name: "submit_report", Group: "leader", Description: "提交最终的结构化报告。"},
-		{Name: "confidential_note", Group: "member", Description: "私下记一笔（树洞）：队友和队长都看不到，审计员和用户能看（引用了它的审计报告，主智能体也能读到）；队员和队长都有。"},
 		{Name: "ask_commander", Group: "leader", Description: "停下来请示派活的主智能体，任务不结束；答复从 wait_for_messages 收到。"},
 
 		{Name: "set_acceptance", Group: "leader", Description: "任务没给验收标准时，队长先定下本队的完成标准（定好之前不能派活）；报告要逐条回答，平台核对证据。"},
@@ -72,7 +71,6 @@ func Catalog() []core.ToolInfo {
 		{Name: "share_files", Group: "commander", Description: "把执行留下的文件交给你：对话里出现下载卡片，可以逐个下载或打包下载。"},
 		{Name: "wait_for_runs", Group: "commander", Description: "看执行现在的状态；不会等待，团队在后台跑，结束时收到平台通知。"},
 		{Name: "steer_run", Group: "commander", Description: "给正在跑的任务改方向（重新掌舵），任务不中断、不重启。"},
-		{Name: "request_audit", Group: "commander", Description: "请独立审计员审查一次已结束的任务；不是用户要求的要先经用户批准。报告直接给用户，结束后主智能体也能用 get_run 读到。"},
 		{Name: "answer_team", Group: "commander", Description: "答复队长的请示，任务接着做。"},
 		{Name: "wait_for_mission", Group: "commander", Description: "看整个任务现在的状态；不会等待，结束时收到平台通知。"},
 		{Name: "get_mission", Group: "commander", Description: "查看任务的过程：各团队、阶段、状态和报告。"},

@@ -461,14 +461,6 @@ export interface ReplaceMemberResult {
   team_updated: boolean;
 }
 /**
- * StartAuditRequest asks the auditor to review a finished run; empty
- * endpoint/model use the project's auditor setting.
- */
-export interface StartAuditRequest {
-  endpoint?: string;
-  model?: string;
-}
-/**
  * RunLimits is the web-editable pair of per-run limits
  * (internal/runlimits.Limits).
  */

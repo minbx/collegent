@@ -162,17 +162,17 @@ func (m *Module) DraftSkill(ctx context.Context, theme, userID string, lessonRef
 	st := m.st
 	theme = strings.TrimSpace(theme)
 	if theme == "" {
-		return store.Skill{}, badRequest("The topic is empty")
+		return store.Skill{}, module.BadRequest("The topic is empty")
 	}
 	if len(lessonRefs) == 0 || len(lessonRefs) > skillMaxLessons {
-		return store.Skill{}, badRequest("Choose 1 to %d lessons", skillMaxLessons)
+		return store.Skill{}, module.BadRequest("Choose 1 to %d lessons", skillMaxLessons)
 	}
 	if cm.Endpoint == "" || cm.Model == "" {
-		return store.Skill{}, badRequest("The main agent has no model yet; drafting uses its model")
+		return store.Skill{}, module.BadRequest("The main agent has no model yet; drafting uses its model")
 	}
 	k, err := st.CreateSkillDraft(ctx, tools.ClipRunes(theme, 200), userID, lessonRefs)
 	if errors.Is(err, store.ErrSkillSources) {
-		return store.Skill{}, badRequest("Some of the chosen entries are not reviewed lessons")
+		return store.Skill{}, module.BadRequest("Some of the chosen entries are not reviewed lessons")
 	}
 	if err != nil {
 		return store.Skill{}, err
@@ -185,10 +185,10 @@ func (m *Module) DraftSkill(ctx context.Context, theme, userID string, lessonRef
 func (m *Module) RedraftSkill(ctx context.Context, id string, cm core.CommanderModel) (store.Skill, error) {
 	st := m.st
 	if cm.Endpoint == "" || cm.Model == "" {
-		return store.Skill{}, badRequest("The main agent has no model yet; drafting uses its model")
+		return store.Skill{}, module.BadRequest("The main agent has no model yet; drafting uses its model")
 	}
 	if cur, err := st.GetSkill(ctx, id); err == nil && cur.Origin == "imported" {
-		return store.Skill{}, badRequest("An imported skill was not drafted by the platform and cannot be redrafted")
+		return store.Skill{}, module.BadRequest("An imported skill was not drafted by the platform and cannot be redrafted")
 	}
 	k, err := st.StartSkillRedraft(ctx, id)
 	if err != nil {

@@ -456,13 +456,6 @@ type ReplaceMemberResult struct {
 	TeamUpdated bool                  `json:"team_updated"`
 }
 
-// StartAuditRequest asks the auditor to review a finished run; empty
-// endpoint/model use the project's auditor setting.
-type StartAuditRequest struct {
-	Endpoint string `json:"endpoint,omitempty"`
-	Model    string `json:"model,omitempty"`
-}
-
 // ---- run limits ----
 
 // RunLimits is the web-editable pair of per-run limits

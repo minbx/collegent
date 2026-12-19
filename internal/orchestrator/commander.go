@@ -308,14 +308,6 @@ func (m *ChatManager) dispatched(mission core.Mission) {
 	}
 }
 
-type requestAuditInput struct {
-	RunID           string `json:"run_id" jsonschema:"required"`
-	Reason          string `json:"reason" jsonschema:"required,description=What makes the run doubtful"`
-	Endpoint        string `json:"endpoint,omitempty"`
-	Model           string `json:"model,omitempty"`
-	RequestedByUser bool   `json:"requested_by_user" jsonschema:"required,description=true only when the user's own messages explicitly asked for an audit"`
-}
-
 type cancelRunInput struct {
 	RunID           string `json:"run_id" jsonschema:"required"`
 	RequestedByUser bool   `json:"requested_by_user" jsonschema:"required,description=true only when the user's own messages explicitly asked for this action; false when it is your own idea (the user will then be asked to approve)"`
@@ -654,33 +646,12 @@ func (m *ChatManager) commanderTeamTools(convID string, cs *chatState) []tools.T
 				}
 				return tools.ToJSON(out), nil
 			}),
-		tools.NewFunc("request_audit",
-			"Have the independent auditor review a finished run: it reads the whole record (messages, commands, files, members' confidential notes) and reports to the user directly, not to you. "+
-				"Use it when a run's result is doubtful: claims that do not match the record, criteria claimed but not proven, blockers that were not resolved. "+
-				"Your own idea needs the user's approval. Uses the project's auditor model unless one is given.",
-			func(ctx context.Context, _ tools.Env, in requestAuditInput) (string, error) {
-				run, err := m.st.GetRun(ctx, in.RunID)
-				if err != nil {
-					return "", fmt.Errorf("unknown run %q", in.RunID)
-				}
-				g, err := m.pass(ctx, convID, cs, gate{action: "request_audit", title: "请审计员审查：" + titleFrom(run.Prompt), detail: in.Reason, reason: in.Reason, explicit: in.RequestedByUser})
-				if err != nil {
-					return declined(err)
-				}
-				trigger := core.AuditCommander
-				if in.RequestedByUser {
-					trigger = core.AuditManual
-				}
-				reasons := []string{"主智能体提出：" + strings.TrimSpace(in.Reason)}
-				audit, err := m.r.StartAudit(ctx, AuditRequest{TargetRunID: run.ID, Endpoint: in.Endpoint, Model: in.Model, Trigger: trigger, Reasons: reasons, UserID: cs.userID})
-				if err != nil {
-					m.done(cs, g, nil, err.Error())
-					return "", err
-				}
-				m.done(cs, g, []string{audit.ID}, "")
-				return tools.ToJSON(map[string]any{"audit_run_id": audit.ID,
-					"note": "审计员开始审查了。它的报告直接给用户，显示在被审计任务的执行页和「审计」页。审计结束后你可以用 get_run 查看这次审计执行（audit_run_id）的结论；转述时照审计员的原意，不要改动它的判断和归属。"}), nil
-			}),
+	}
+}
+
+// commanderEndTools come after the audit module's.
+func (m *ChatManager) commanderEndTools(convID string, cs *chatState) []tools.Tool {
+	return []tools.Tool{
 		tools.NewFunc("cancel_run", "Stop a run that is in progress.",
 			func(ctx context.Context, _ tools.Env, in cancelRunInput) (string, error) {
 				run, err := m.st.GetRun(ctx, in.RunID)

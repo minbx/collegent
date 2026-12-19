@@ -433,7 +433,7 @@ func (r *Runner) runTeamWith(ctx context.Context, rs *runState, leader seat, mem
 	t.makeMember = func(ctx context.Context, s seat) (*agent, error) {
 		ms := moduleSeat(rs, prompts.Member, s.info.ID)
 		reg := tools.NewRegistry(r.arrangeTools(ctx, ms, map[string][]tools.Tool{
-			"research": rs.research, "team": t.memberTools(s.info.ID), "confidential": {confidentialTool()}, "own": r.ownTools(rs, s.info.ID),
+			"research": rs.research, "team": t.memberTools(s.info.ID), "own": r.ownTools(rs, s.info.ID),
 			"sandbox": r.sandboxTools(rs, s.info.ID, sandbox.AccessMember), "image": r.imageTools(rs, s, sandbox.AccessMember),
 			"mission": missionTools(s.info.ID),
 		})...)
@@ -489,7 +489,7 @@ func (r *Runner) runTeamWith(ctx context.Context, rs *runState, leader seat, mem
 		// work stands; writing code, running commands and changing files stay
 		// the members' work.
 		tools.NewRegistry(r.arrangeTools(ctx, ls, map[string][]tools.Tool{
-			"team": t.leaderTools(), "ask": optional(t.askTool()), "confidential": {confidentialTool()}, "research": rs.research,
+			"team": t.leaderTools(), "ask": optional(t.askTool()), "research": rs.research,
 			"own": r.ownTools(rs, leader.info.ID), "sandbox": r.sandboxTools(rs, leader.info.ID, sandbox.AccessNASRead),
 			"image": r.imageTools(rs, leader, sandbox.AccessNASRead), "mission": missionTools(leader.info.ID),
 		})...))

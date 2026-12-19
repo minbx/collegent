@@ -4,6 +4,7 @@ import type * as core from "./gen/core";
 import type * as cost from "./gen/cost";
 import type * as dossier from "./gen/dossier";
 import type * as lessons from "./gen/lessons";
+import type * as audit from "./gen/audit";
 import type * as plugins from "./gen/plugins";
 import type * as remote from "./gen/remote";
 import type * as skillpkg from "./gen/skillpkg";
@@ -189,7 +190,7 @@ export const pauseRun = (id: string, reason: string) => post<{ paused: boolean }
 export const resumeRun = (id: string, note: string) => post<core.Run>(`/api/runs/${enc(id)}/resume`, { note });
 export const replaceMember = (id: string, r: api.ReplaceMemberRequest) => post<api.ReplaceMemberResult>(`/api/runs/${enc(id)}/replace`, r);
 export const runAudits = (id: string) => request<core.Audit[]>(`/api/runs/${enc(id)}/audits`);
-export const startAudit = (id: string, r: api.StartAuditRequest = {}) => post<core.Run>(`/api/runs/${enc(id)}/audit`, r);
+export const startAudit = (id: string, r: audit.StartAuditRequest = {}) => post<core.Run>(`/api/runs/${enc(id)}/audit`, r);
 export const listAudits = (project = "") => request<core.Audit[]>(`/api/audits${project ? `?project=${enc(project)}` : ""}`);
 export const getProjectAuditor = (id: string) => request<core.ProjectAuditor>(`/api/projects/${enc(id)}/auditor`);
 export const setProjectAuditor = (id: string, a: core.ProjectAuditor) => put<core.ProjectAuditor>(`/api/projects/${enc(id)}/auditor`, a);

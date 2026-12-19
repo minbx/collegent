@@ -6,8 +6,6 @@ package lessonmod
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"log/slog"
 	"time"
 
@@ -64,12 +62,4 @@ func (m *Module) commanderModel(ctx context.Context) core.CommanderModel {
 	var cm core.CommanderModel
 	_ = m.st.GetSetting(ctx, "commander", &cm)
 	return cm
-}
-
-// errBadRequest is a request the module refuses: its message is for the
-// person who sent it.
-var errBadRequest = errors.New("bad request")
-
-func badRequest(format string, a ...any) error {
-	return fmt.Errorf("%w: %s", errBadRequest, fmt.Sprintf(format, a...))
 }

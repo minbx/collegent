@@ -283,7 +283,7 @@ type StartRequest struct {
 	PrivateBriefs map[string]string
 }
 
-var ErrBadRequest = errors.New("bad request")
+var ErrBadRequest = module.ErrBadRequest
 
 func badRequest(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrBadRequest, fmt.Sprintf(format, a...))
@@ -564,14 +564,6 @@ func (r *Runner) finish(ctx context.Context, rs *runState, result core.RunFinish
 	// completion yet; they happen when it really ends.
 	if result.Status != core.RunPaused {
 		r.runEnded(rs, result.Status)
-	}
-	if result.Status != core.RunPaused && rs.teamName != "" && r.baseCtx.Err() == nil {
-		// A project that audits risky runs looks at this one now.
-		r.wg.Add(1)
-		go func() {
-			defer r.wg.Done()
-			r.maybeAudit(rs.id)
-		}()
 	}
 	if rs.hub != nil {
 		rs.hub.leave(rs.id, result)
