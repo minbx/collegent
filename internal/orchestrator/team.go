@@ -974,8 +974,8 @@ func (t *teamRun) addNote(ctx context.Context, author string, in noteAddInput, l
 	}
 	var hints []string
 	for _, ref := range chk.commands {
-		if c, ok := t.lookupCommand(ctx, ref); ok && !c.ok() {
-			hints = append(hints, fmt.Sprintf("%s %s；如果这条写的是成功的结果，请换成成功那次的命令编号", ref, c.outcome()))
+		if c, ok := t.lookupCommand(ctx, ref); ok && !c.OK() {
+			hints = append(hints, fmt.Sprintf("%s %s；如果这条写的是成功的结果，请换成成功那次的命令编号", ref, c.Outcome()))
 		}
 	}
 	breakthrough := in.Breakthrough && !leader && t.sharingOn()

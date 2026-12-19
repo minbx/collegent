@@ -15,6 +15,7 @@ import (
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/prompts"
+	"github.com/minbx/collegent/internal/runrec"
 	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/tools"
 )
@@ -357,7 +358,7 @@ func (ar *auditRun) overview(ctx context.Context) (string, error) {
 			switch {
 			case ar.r.traits.kind(p.Name) == module.KindCommand:
 				d.Commands++
-				if c := commandRecord(ev.AgentID, ev.ID, core.ToolCall{Name: p.Name}, p.Content, p.IsError); !c.ok() {
+				if c := commandRecord(ev.AgentID, ev.ID, core.ToolCall{Name: p.Name}, p.Content, p.IsError); !c.OK() {
 					d.FailedCommands++
 				}
 			case ar.r.traits.kind(p.Name) == module.KindWrite:
@@ -366,7 +367,7 @@ func (ar *auditRun) overview(ctx context.Context) (string, error) {
 			if strings.Contains(p.Content, otherRunWarning) {
 				d.OtherRunVisits++
 			}
-			if p.IsError && strings.Contains(p.Content, "的工具。工具名只能是") {
+			if p.IsError && runrec.MadeUpTool(p.Content) {
 				d.MadeUpTools++
 			}
 		case core.EvToolCalled:
@@ -500,7 +501,7 @@ func (ar *auditRun) actions(ctx context.Context, in auditActions) (string, error
 			switch {
 			case ar.r.traits.kind(p.Name) == module.KindCommand:
 				rec := commandRecord(id, ev.ID, core.ToolCall{Name: p.Name, Input: c.Input}, p.Content, p.IsError)
-				a.ID, a.Outcome = rec.ID, rec.outcome()
+				a.ID, a.Outcome = rec.ID, rec.Outcome()
 			case p.IsError:
 				a.Outcome = "出错：" + clipLine(p.Content, 160)
 			default:

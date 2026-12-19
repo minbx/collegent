@@ -1,4 +1,4 @@
-package orchestrator
+package runrec
 
 import (
 	"regexp"
@@ -78,8 +78,8 @@ var textTools = map[string]bool{
 // wrappers run the command that follows them.
 var wrappers = map[string]bool{"timeout": true, "env": true, "nice": true, "nohup": true, "time": true, "command": true, "exec": true, "sudo": true}
 
-// runsPrograms reports whether the command runs anything besides text tools.
-func runsPrograms(cmd string) bool {
+// RunsPrograms reports whether the command runs anything besides text tools.
+func RunsPrograms(cmd string) bool {
 	for _, st := range stmtSplit.Split(shellSkeleton(cmd), -1) {
 		words := strings.Fields(st)
 		for len(words) > 0 {
@@ -108,11 +108,11 @@ func runsPrograms(cmd string) bool {
 	return false
 }
 
-// lastStepOnly reports whether the command's exit code may stand for its
+// LastStepOnly reports whether the command's exit code may stand for its
 // last step only: a pipe, or several statements one after another (an
 // && chain does stop at the first failure, so it is fine), unless set -e
 // (and, for pipes, pipefail) is on.
-func lastStepOnly(cmd string) bool {
+func LastStepOnly(cmd string) bool {
 	sk := shellSkeleton(cmd)
 	errexit := setErrexit.MatchString(sk)
 	pipefail := strings.Contains(sk, "pipefail")
@@ -137,8 +137,8 @@ var (
 	setErrexit = regexp.MustCompile(`\bset\s+-[a-z]*e`)
 )
 
-// testSummary is what a test runner said about its results.
-type testSummary struct {
+// TestSummary is what a test runner said about its results.
+type TestSummary struct {
 	Runner         string
 	Passed, Failed int
 }
@@ -157,13 +157,13 @@ var (
 
 func atoi(s string) int { n, _ := strconv.Atoi(s); return n }
 
-// readTests finds a test runner's summary in a command's output.
-func readTests(out string) *testSummary {
-	sum := func(runner string, ms [][]string, pi, fi int) *testSummary {
+// ReadTests finds a test runner's summary in a command's output.
+func ReadTests(out string) *TestSummary {
+	sum := func(runner string, ms [][]string, pi, fi int) *TestSummary {
 		if len(ms) == 0 {
 			return nil
 		}
-		t := &testSummary{Runner: runner}
+		t := &TestSummary{Runner: runner}
 		for _, m := range ms {
 			t.Passed += atoi(m[pi])
 			t.Failed += atoi(m[fi])
@@ -177,7 +177,7 @@ func readTests(out string) *testSummary {
 		return t
 	}
 	if ls := pytestLine.FindAllStringSubmatch(out, -1); len(ls) > 0 {
-		t := &testSummary{Runner: "pytest"}
+		t := &TestSummary{Runner: "pytest"}
 		for _, p := range pytestPart.FindAllStringSubmatch(ls[len(ls)-1][1], -1) {
 			if p[2] == "passed" {
 				t.Passed += atoi(p[1])
@@ -189,19 +189,19 @@ func readTests(out string) *testSummary {
 	}
 	if ms := jestTests.FindAllStringSubmatch(out, -1); len(ms) > 0 {
 		m := ms[len(ms)-1]
-		return &testSummary{Runner: "jest", Passed: atoi(m[2]), Failed: atoi(m[1])}
+		return &TestSummary{Runner: "jest", Passed: atoi(m[2]), Failed: atoi(m[1])}
 	}
 	if ms := vitestTests.FindAllStringSubmatch(out, -1); len(ms) > 0 {
 		m := ms[len(ms)-1]
-		return &testSummary{Runner: "vitest", Passed: atoi(m[2]), Failed: atoi(m[1])}
+		return &TestSummary{Runner: "vitest", Passed: atoi(m[2]), Failed: atoi(m[1])}
 	}
 	if ms := nodeTests.FindAllStringSubmatch(out, -1); len(ms) > 0 {
 		m := ms[len(ms)-1]
-		return &testSummary{Runner: "node --test", Passed: atoi(m[1]), Failed: atoi(m[2])}
+		return &TestSummary{Runner: "node --test", Passed: atoi(m[1]), Failed: atoi(m[2])}
 	}
 	ok, fail := len(goOK.FindAllString(out, -1)), len(goFail.FindAllString(out, -1))
 	if ok+fail > 0 {
-		return &testSummary{Runner: "go test（按包）", Passed: ok, Failed: fail}
+		return &TestSummary{Runner: "go test（按包）", Passed: ok, Failed: fail}
 	}
 	return nil
 }
@@ -286,11 +286,11 @@ func capture(raw string) (name string, printed, pipe, ok bool) {
 	return "", false, false, false
 }
 
-// stepCodes reads the step codes a command recorded and printed. ok is
+// StepCodes reads the step codes a command recorded and printed. ok is
 // false when it cannot tell (a step that matters was not recorded right
 // after it ran, a saved code was not printed, or the script has loops or
 // branches); codes maps each printed label to the code it showed.
-func stepCodes(cmd, out string) (codes map[string]int, ok bool) {
+func StepCodes(cmd, out string) (codes map[string]int, ok bool) {
 	steps := rawSteps(cmd)
 	saved := map[string]bool{}  // variables holding a step's code
 	labels := map[string]bool{} // labels printed with a step's code

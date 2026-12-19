@@ -3,6 +3,8 @@ package orchestrator
 import (
 	"regexp"
 	"strings"
+
+	"github.com/minbx/collegent/internal/runrec"
 )
 
 // On a remote computer every run has its own directory (…/runs/<run>/),
@@ -31,5 +33,5 @@ func otherRunDirs(runID, text string) bool {
 	return runsListed.MatchString(text) && (strings.Contains(text, "collegent/runs") || strings.Contains(text, "multiagent/runs"))
 }
 
-const otherRunWarning = "这条操作访问了其他任务的目录。那是别的任务的私有工作区：内容没有核对过，可能是半成品，也不是这次任务交给你的材料。" +
-	"需要以前任务的文件，到 /nas（远程电脑上是 $NAS）里找；那里没有，就报阻碍，由队长请派活的人用 continue_from 把它带过来。"
+// otherRunWarning is added to a result that reached into another run.
+const otherRunWarning = runrec.OtherRunWarning

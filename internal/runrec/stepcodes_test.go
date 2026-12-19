@@ -1,4 +1,4 @@
-package orchestrator
+package runrec
 
 import (
 	"encoding/json"
@@ -71,7 +71,7 @@ func TestStepCodes(t *testing.T) {
 		{name: "semicolon inside quotes", cmd: "python3 a.py \"x;y\"; echo \"A=$?\"", out: "A=0\n", ok: true, codes: map[string]int{"A": 0}},
 	}
 	for _, c := range cases {
-		codes, ok := stepCodes(c.cmd, c.out)
+		codes, ok := StepCodes(c.cmd, c.out)
 		if ok != c.ok {
 			t.Errorf("%s: ok=%v, want %v (codes %v)", c.name, ok, c.ok, codes)
 			continue
@@ -88,21 +88,21 @@ func TestStepCodes(t *testing.T) {
 }
 
 func TestCommandRecordStepCodes(t *testing.T) {
-	rec := func(cmd, stdout string) cmdRecord {
+	rec := func(cmd, stdout string) Command {
 		in, _ := json.Marshal(map[string]string{"command": cmd})
 		out, _ := json.Marshal(map[string]any{"exit_code": 0, "stdout": stdout})
-		return commandRecord("member-1", 7, core.ToolCall{Name: "sandbox_run", Input: in}, string(out), false)
+		return Parse("member-1", 7, core.ToolCall{Name: "sandbox_run", Input: in}, string(out), false)
 	}
 	good := rec("python a.py > a.log 2>&1; a=$?; python b.py; b=$?; echo MAIN=$a EXTRA=$b", "MAIN=0 EXTRA=0\n")
-	if !good.proves() || good.LastStep || good.outcome() != "退出码 0（分步退出码：EXTRA=0 MAIN=0）" {
-		t.Fatalf("saved codes not taken: %+v %q", good, good.outcome())
+	if !good.Proves() || good.LastStep || good.Outcome() != "退出码 0（分步退出码：EXTRA=0 MAIN=0）" {
+		t.Fatalf("saved codes not taken: %+v %q", good, good.Outcome())
 	}
 	bad := rec("python a.py; a=$?; python b.py; b=$?; echo MAIN=$a EXTRA=$b", "MAIN=0 EXTRA=2\n")
-	if bad.ok() || bad.proves() || bad.outcome() != "退出码 0，但记下的分步退出码有失败：EXTRA=2" {
-		t.Fatalf("a failed step passed: %+v %q", bad, bad.outcome())
+	if bad.OK() || bad.Proves() || bad.Outcome() != "退出码 0，但记下的分步退出码有失败：EXTRA=2" {
+		t.Fatalf("a failed step passed: %+v %q", bad, bad.Outcome())
 	}
 	plain := rec("sha256sum x; python t.py", "abc x\n")
-	if plain.proves() || !plain.LastStep {
+	if plain.Proves() || !plain.LastStep {
 		t.Fatalf("unsaved steps proved: %+v", plain)
 	}
 }

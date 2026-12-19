@@ -184,10 +184,10 @@ func (t *teamRun) checkRefs(ctx context.Context, items []string, files *map[stri
 			switch {
 			case !found:
 				out.problems = append(out.problems, ref+" 不是这次任务里运行过的命令")
-			case success && !c.ok():
+			case success && !c.OK():
 				keep(&out.commands, ref)
-				out.problems = append(out.problems, fmt.Sprintf("%s（%s）%s", ref, clipLine(c.Command, 60), c.outcome()))
-			case success && !c.proves():
+				out.problems = append(out.problems, fmt.Sprintf("%s（%s）%s", ref, clipLine(c.Command, 60), c.Outcome()))
+			case success && !c.Proves():
 				keep(&out.commands, ref)
 				out.problems = append(out.problems, fmt.Sprintf("%s（%s）是管道或多条命令，退出码 0 只代表最后一步，证明不了前面的命令成功（要证明每一步：每步之后用 rc=$? 记下退出码并 echo 出来，或者用 set -e / set -o pipefail）", ref, clipLine(c.Command, 60)))
 			default:

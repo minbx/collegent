@@ -15,6 +15,7 @@ import (
 
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/provider"
+	"github.com/minbx/collegent/internal/runrec"
 	"github.com/minbx/collegent/internal/tools"
 )
 
@@ -326,7 +327,7 @@ func (a *agent) callTool(ctx context.Context, c core.ToolCall) (content string, 
 	if !ok {
 		names := a.tools.Names()
 		slices.Sort(names)
-		return fmt.Sprintf("没有名为 %q 的工具。工具名只能是这些之一：%s。工具返回的错误文字不是工具名，不要把它当成工具来调用。",
+		return fmt.Sprintf(runrec.UnknownTool,
 			clipLine(c.Name, 80), strings.Join(names, ", ")), true
 	}
 	defer func() {

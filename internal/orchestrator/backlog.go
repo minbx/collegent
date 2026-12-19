@@ -616,7 +616,7 @@ func (tr *trail) brief() string {
 	defer tr.mu.Unlock()
 	failed := 0
 	for _, c := range tr.cmds {
-		if !c.ok() {
+		if !c.OK() {
 			failed++
 		}
 	}

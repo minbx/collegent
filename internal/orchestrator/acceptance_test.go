@@ -34,19 +34,19 @@ func call(name string, in any) core.ToolCall {
 
 func TestCommandRecordReadsResults(t *testing.T) {
 	ok := commandRecord("m1", 7, call("sandbox_run", map[string]string{"command": "forge test"}), `{"exit_code":0,"stdout":"ok"}`, false)
-	if ok.ID != "c7" || !ok.ok() || ok.Command != "forge test" {
+	if ok.ID != "c7" || !ok.OK() || ok.Command != "forge test" {
 		t.Fatalf("passing command: %+v", ok)
 	}
 	bad := commandRecord("m1", 8, call("remote_run", map[string]string{"command": "make", "computer": "vps1"}), `{"computer":"vps1","exit_code":2}`, false)
-	if bad.ok() || bad.Exit != 2 || bad.Computer != "vps1" || bad.outcome() != "退出码 2" {
+	if bad.OK() || bad.Exit != 2 || bad.Computer != "vps1" || bad.Outcome() != "退出码 2" {
 		t.Fatalf("failing command: %+v", bad)
 	}
 	slow := commandRecord("m1", 9, call("sandbox_run", map[string]string{"command": "sleep 999"}), `{"exit_code":137,"timed_out":"killed after 60 s"}`, false)
-	if slow.ok() || !slow.TimedOut {
+	if slow.OK() || !slow.TimedOut {
 		t.Fatalf("timed-out command: %+v", slow)
 	}
 	broken := commandRecord("m1", 10, call("sandbox_run", map[string]string{"command": "ls"}), "sandbox unavailable", true)
-	if broken.ok() || !strings.Contains(broken.outcome(), "sandbox unavailable") {
+	if broken.OK() || !strings.Contains(broken.Outcome(), "sandbox unavailable") {
 		t.Fatalf("failed call: %+v", broken)
 	}
 }
@@ -128,7 +128,7 @@ func TestCommandNumbersSurviveAResume(t *testing.T) {
 
 	tr := &teamRun{rs: &runState{id: "run-r", r: r}} // a fresh teamRun: nothing in memory
 	c, ok := tr.lookupCommand(ctx, "c"+itoa(result))
-	if !ok || !c.ok() || c.Command != "forge test -vv" || c.Agent != "member-2" {
+	if !ok || !c.OK() || c.Command != "forge test -vv" || c.Agent != "member-2" {
 		t.Fatalf("command from before the resume: %+v %v", c, ok)
 	}
 	if _, ok := tr.lookupCommand(ctx, "c"+itoa(other)); ok {

@@ -10,6 +10,7 @@ import (
 
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/module"
+	"github.com/minbx/collegent/internal/runrec"
 )
 
 // Where the files of a team's shared directory came from. A test log, a
@@ -39,7 +40,7 @@ func howMade(command string) string {
 	switch {
 	case !writesByHand(command):
 		return madeByCommand
-	case runsPrograms(command):
+	case runrec.RunsPrograms(command):
 		return madeMixed
 	default:
 		return madeByHand // the content is in the command, not produced by it

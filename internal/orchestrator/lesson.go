@@ -486,10 +486,10 @@ func buildLessonDigest(src store.LessonSource, tr traitTable) (string, map[strin
 				if c.Computer != "" {
 					where = "@" + c.Computer + " "
 				}
-				fmt.Fprintf(&b, "- %s [%s] %s%s\n", c.ID, c.outcome(), where, oneLine(clipRunes(c.Command, 240)))
+				fmt.Fprintf(&b, "- %s [%s] %s%s\n", c.ID, c.Outcome(), where, oneLine(clipRunes(c.Command, 240)))
 			}
 			for _, c := range cmds {
-				ev[c.ID] = lessonEvidence{text: c.ID + "（" + c.outcome() + "）"}
+				ev[c.ID] = lessonEvidence{text: c.ID + "（" + c.Outcome() + "）"}
 			}
 		}
 		if len(run.Notes) > 0 {

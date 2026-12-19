@@ -12,6 +12,7 @@ import (
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/dossier"
 	"github.com/minbx/collegent/internal/module"
+	"github.com/minbx/collegent/internal/runrec"
 	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/tools"
 )
@@ -202,7 +203,7 @@ func agentRecords(run core.Run, evs []core.Event, tr traitTable) []core.AgentRec
 			switch {
 			case tr.kind(p.Name) == module.KindCommand:
 				f.Commands++
-				if c := commandRecord(ev.AgentID, ev.ID, core.ToolCall{Name: p.Name}, p.Content, p.IsError); !c.ok() {
+				if c := commandRecord(ev.AgentID, ev.ID, core.ToolCall{Name: p.Name}, p.Content, p.IsError); !c.OK() {
 					f.FailedCommands++
 				}
 			case tr.kind(p.Name) == module.KindWrite:
@@ -211,7 +212,7 @@ func agentRecords(run core.Run, evs []core.Event, tr traitTable) []core.AgentRec
 			if strings.Contains(p.Content, otherRunWarning) {
 				f.OtherRunVisits++
 			}
-			if p.IsError && strings.Contains(p.Content, "的工具。工具名只能是") {
+			if p.IsError && runrec.MadeUpTool(p.Content) {
 				f.MadeUpTools++
 			}
 		case core.EvAgentError:
