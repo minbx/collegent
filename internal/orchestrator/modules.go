@@ -187,6 +187,22 @@ func newTraitTable(reg *module.Registry) traitTable {
 	return t
 }
 
+// builtinKinds: the platform's own tools that work on computers.
+var builtinKinds = map[string]module.ToolKind{
+	"sandbox_run": module.KindCommand, "remote_run": module.KindCommand,
+	"sandbox_write_file": module.KindWrite, "remote_write_file": module.KindWrite,
+	"sandbox_read_file": module.KindRead, "remote_read_file": module.KindRead, "nas_read": module.KindRead,
+	"sandbox_list_files": module.KindList, "remote_list_files": module.KindList, "nas_list": module.KindList,
+	"sandbox_download": module.KindDownload, "remote_download": module.KindDownload,
+}
+
+func (t traitTable) kind(name string) module.ToolKind {
+	if k, ok := builtinKinds[name]; ok {
+		return k
+	}
+	return t[name].Kind
+}
+
 func (t traitTable) readOnly(name string) bool { return readOnlyTools[name] || t[name].ReadOnly }
 func (t traitTable) risky(name string) bool    { return riskyTools[name] || t[name].Risky }
 

@@ -42,6 +42,7 @@ import (
 
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/kb"
+	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/provider"
 	"github.com/minbx/collegent/internal/store"
 )
@@ -223,7 +224,7 @@ func (r *Runner) writeMissionLesson(ctx context.Context, missionID string) {
 		return
 	}
 	runID := src.Runs[0].RunID
-	digest, evidence := buildLessonDigest(src)
+	digest, evidence := buildLessonDigest(src, r.traits)
 	prior := r.priorLessons(ctx, st, src)
 
 	endpoint, model := lessonModel(src)
@@ -437,7 +438,7 @@ func checkLesson(l lessonDraft, ev map[string]lessonEvidence) lessonCheck {
 
 // buildLessonDigest turns the record into the text the model reads, and the
 // table of citable ids the platform checks the lessons against.
-func buildLessonDigest(src store.LessonSource) (string, map[string]lessonEvidence) {
+func buildLessonDigest(src store.LessonSource, tr traitTable) (string, map[string]lessonEvidence) {
 	ev := map[string]lessonEvidence{}
 	var b strings.Builder
 	criterion := 0
@@ -467,7 +468,7 @@ func buildLessonDigest(src store.LessonSource) (string, map[string]lessonEvidenc
 				ev[id] = lessonEvidence{text: fmt.Sprintf("%s（%s）", id, c.Status)}
 			}
 		}
-		cmds := lessonCommands(run)
+		cmds := lessonCommands(run, tr)
 		if len(cmds) > 0 {
 			b.WriteString("\n### 命令记录（平台记下的结果）\n")
 			shown := cmds
@@ -526,7 +527,7 @@ func buildLessonDigest(src store.LessonSource) (string, map[string]lessonEvidenc
 }
 
 // lessonCommands pairs each command result with its call.
-func lessonCommands(run store.LessonRun) []cmdRecord {
+func lessonCommands(run store.LessonRun, tr traitTable) []cmdRecord {
 	calls := map[int64]core.ToolCalledPayload{}
 	var out []cmdRecord
 	for _, t := range run.Tools {
@@ -538,7 +539,7 @@ func lessonCommands(run store.LessonRun) []cmdRecord {
 			}
 		case core.EvToolResult:
 			var p core.ToolResultPayload
-			if json.Unmarshal(t.Payload, &p) != nil || !commandTools[p.Name] {
+			if json.Unmarshal(t.Payload, &p) != nil || tr.kind(p.Name) != module.KindCommand {
 				continue
 			}
 			c := calls[t.ParentID]

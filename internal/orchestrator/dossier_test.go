@@ -55,7 +55,7 @@ func TestAgentRecordsSplitReplacedSeat(t *testing.T) {
 		ev(4, "member-1", core.EvLLMCompleted, core.LLMCompletedPayload{Usage: core.Usage{InputTokens: 1}}),
 		ev(5, "leader", core.EvToolCalled, core.ToolCalledPayload{Name: "ask_commander"}),
 	}
-	recs := agentRecords(run, evs)
+	recs := agentRecords(run, evs, nil)
 	by := map[string]core.AgentRecord{}
 	for _, r := range recs {
 		by[r.AgentID+"/"+r.Model] = r

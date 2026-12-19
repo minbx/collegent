@@ -11,6 +11,7 @@ import (
 	"github.com/minbx/collegent/internal/config"
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/dossier"
+	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/tools"
 )
@@ -52,7 +53,7 @@ func (r *Runner) RecordDossier(ctx context.Context, runID string) error {
 		}
 		after = page[len(page)-1].ID
 	}
-	for _, rec := range agentRecords(run, evs) {
+	for _, rec := range agentRecords(run, evs, r.traits) {
 		// The offline mock does not really work; its seats are no record of a model.
 		if ep, ok := r.endpoints.Get(rec.Endpoint); ok && ep.Protocol == config.ProtoMock {
 			continue
@@ -101,7 +102,7 @@ func (r *Runner) recordDossierSoon(runID string) {
 // agentRecords works out each seat's records. A seat whose model was
 // replaced has one record per model: what happened before the switch is
 // the old model's.
-func agentRecords(run core.Run, evs []core.Event) []core.AgentRecord {
+func agentRecords(run core.Run, evs []core.Event, tr traitTable) []core.AgentRecord {
 	tm := run.Team
 	type seatInfo struct {
 		cfg   core.AgentConfig
@@ -199,12 +200,12 @@ func agentRecords(run core.Run, evs []core.Event) []core.AgentRecord {
 			}
 			f.ToolCalls++
 			switch {
-			case commandTools[p.Name]:
+			case tr.kind(p.Name) == module.KindCommand:
 				f.Commands++
 				if c := commandRecord(ev.AgentID, ev.ID, core.ToolCall{Name: p.Name}, p.Content, p.IsError); !c.ok() {
 					f.FailedCommands++
 				}
-			case p.Name == "sandbox_write_file" || p.Name == "remote_write_file":
+			case tr.kind(p.Name) == module.KindWrite:
 				f.HandWrites++
 			}
 			if strings.Contains(p.Content, otherRunWarning) {

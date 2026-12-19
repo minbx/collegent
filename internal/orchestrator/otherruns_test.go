@@ -3,6 +3,8 @@ package orchestrator
 import (
 	"strings"
 	"testing"
+
+	"github.com/minbx/collegent/internal/module"
 )
 
 func TestOtherRunDirectories(t *testing.T) {
@@ -32,7 +34,7 @@ func TestReceiptNamesVisitsToOtherRuns(t *testing.T) {
 	tr := &trail{}
 	c := commandRecord("m1", 21, call("remote_run", map[string]string{"command": "cp -r ~/collegent/runs/01a1d332-bec9-79cb-ab09-892aa33ea531/member-3/src ."}), `{"exit_code":0}`, false)
 	c.OtherRun = otherRunDirs("run-now", c.Command)
-	tr.record(call("remote_run", nil), false, &c)
+	tr.record(call("remote_run", nil), module.KindCommand, false, &c)
 	if got := tr.receipt(); !strings.Contains(got, "访问了其他任务的目录 1 次（c21）") {
 		t.Fatalf("receipt must name it:\n%s", got)
 	}

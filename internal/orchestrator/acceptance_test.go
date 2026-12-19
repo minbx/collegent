@@ -9,6 +9,7 @@ import (
 
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/module"
 )
 
 // eventMemStore lets lookupCommand read recorded events.
@@ -57,9 +58,9 @@ func TestReceiptSaysWhatWasDone(t *testing.T) {
 	}
 	tr := &trail{}
 	c1 := commandRecord("m1", 11, call("sandbox_run", map[string]string{"command": "forge test"}), `{"exit_code":1}`, false)
-	tr.record(core.ToolCall{Name: "sandbox_run"}, false, &c1)
-	tr.record(call("sandbox_write_file", map[string]string{"path": "/nas/report.md"}), false, nil)
-	tr.record(call("web_fetch", map[string]string{"url": "https://x"}), true, nil)
+	tr.record(core.ToolCall{Name: "sandbox_run"}, module.KindCommand, false, &c1)
+	tr.record(call("sandbox_write_file", map[string]string{"path": "/nas/report.md"}), module.KindWrite, false, nil)
+	tr.record(call("web_fetch", map[string]string{"url": "https://x"}), "", true, nil)
 	got := tr.receipt()
 	for _, want := range []string{"c11 forge test → 退出码 1", "1 条没有成功", "/nas/report.md", "抓取网页 1 次（1 次失败）"} {
 		if !strings.Contains(got, want) {

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/prompts"
 	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/tools"
@@ -354,12 +355,12 @@ func (ar *auditRun) overview(ctx context.Context) (string, error) {
 			}
 			d.ToolCalls++
 			switch {
-			case commandTools[p.Name]:
+			case ar.r.traits.kind(p.Name) == module.KindCommand:
 				d.Commands++
 				if c := commandRecord(ev.AgentID, ev.ID, core.ToolCall{Name: p.Name}, p.Content, p.IsError); !c.ok() {
 					d.FailedCommands++
 				}
-			case p.Name == "sandbox_write_file" || p.Name == "remote_write_file":
+			case ar.r.traits.kind(p.Name) == module.KindWrite:
 				d.HandWrites++
 			}
 			if strings.Contains(p.Content, otherRunWarning) {
@@ -497,7 +498,7 @@ func (ar *auditRun) actions(ctx context.Context, in auditActions) (string, error
 			c := calls[ev.ParentID]
 			a := act{ID: "e" + strconv.FormatInt(ev.ID, 10), At: ev.TS.Format("15:04:05"), Tool: p.Name, Input: clipLine(string(c.Input), 400)}
 			switch {
-			case commandTools[p.Name]:
+			case ar.r.traits.kind(p.Name) == module.KindCommand:
 				rec := commandRecord(id, ev.ID, core.ToolCall{Name: p.Name, Input: c.Input}, p.Content, p.IsError)
 				a.ID, a.Outcome = rec.ID, rec.outcome()
 			case p.IsError:

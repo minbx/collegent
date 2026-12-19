@@ -297,7 +297,7 @@ func toolTraits(got map[string]map[string]string, tr traitTable, all []core.Tool
 		}
 		c := catalog[name]
 		lines = append(lines, fmt.Sprintf("%s\tcatalog=%s:%s\treadonly=%v\trisky=%v\tquiet=%v\tprogress=%s\taudit=%s",
-			name, c.Group, c.Description, tr.readOnly(name), tr.risky(name), progressQuiet(name), progressPhrase(progressAction{name: name, say: tr[name].Progress}), audit))
+			name, c.Group, c.Description, tr.readOnly(name), tr.risky(name), progressQuiet(name), progressPhrase(progressAction{name: name, say: tr[name].Progress, kind: tr.kind(name)}), audit))
 	}
 	slices.Sort(lines)
 	var cat []string

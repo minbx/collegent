@@ -85,7 +85,26 @@ type ToolTrait struct {
 	Progress string
 	// Audit is the risk reason an audit gives for a run that used it.
 	Audit string
+	// Kind is the work it does on a computer, which the platform's accounts
+	// of a run (progress, receipts, audits, dossiers) count and describe.
+	Kind ToolKind
 }
+
+// ToolKind is the work a tool does on a computer.
+type ToolKind string
+
+const (
+	// KindCommand runs a shell command (input "command"); its result is
+	// JSON with exit_code, stdout and stderr.
+	KindCommand ToolKind = "command"
+	// KindRead, KindWrite and KindList read, write and list files (input
+	// "path").
+	KindRead  ToolKind = "read"
+	KindWrite ToolKind = "write"
+	KindList  ToolKind = "list"
+	// KindDownload saves a URL (input "url") at a path (input "path").
+	KindDownload ToolKind = "download"
+)
 
 // TraitProvider says what is known about the tools a module gives.
 type TraitProvider interface {

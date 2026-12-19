@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/module"
 )
 
 // Progress snapshots answer the question a cut-off run leaves behind: how far
@@ -68,6 +69,7 @@ type progressAction struct {
 	outcome progressOutcome
 	output  string // the result's text, for the blocked line
 	say     string // how a module words this tool (ToolTrait.Progress)
+	kind    module.ToolKind
 }
 
 // buildProgressSnapshot turns what a run left behind into its snapshot. It is
@@ -123,7 +125,7 @@ func progressActions(events []core.Event, tr traitTable) []progressAction {
 				continue
 			}
 			at[p.CallID] = len(out)
-			out = append(out, progressAction{name: p.Name, input: p.Input, say: tr[p.Name].Progress})
+			out = append(out, progressAction{name: p.Name, input: p.Input, say: tr[p.Name].Progress, kind: tr.kind(p.Name)})
 		case core.EvToolResult:
 			var p core.ToolResultPayload
 			if json.Unmarshal(ev.Payload, &p) != nil {
@@ -136,7 +138,7 @@ func progressActions(events []core.Event, tr traitTable) []progressAction {
 			a := &out[i]
 			a.output = p.Content
 			switch {
-			case a.name == "sandbox_run" || a.name == "remote_run":
+			case a.kind == module.KindCommand:
 				// A command that fails is not a tool error: the shell ran,
 				// its exit code says whether the command worked.
 				if failed, _ := commandFailed(p.Content); failed || p.IsError {
@@ -185,32 +187,34 @@ func progressPhrase(a progressAction) string {
 	if a.say != "" {
 		return a.say
 	}
-	switch a.name {
-	case "sandbox_run", "remote_run":
+	switch a.kind {
+	case module.KindCommand:
 		if cmd := firstLine(toolArg(a.input, "command")); cmd != "" {
 			return "运行 " + clipLine(cmd, 80)
 		}
 		return "运行了一条命令"
-	case "sandbox_write_file", "remote_write_file":
+	case module.KindWrite:
 		if p := toolArg(a.input, "path"); p != "" {
 			return "写了 " + pathBase(p)
 		}
 		return "写了一个文件"
-	case "sandbox_read_file", "remote_read_file", "nas_read":
+	case module.KindRead:
 		if p := toolArg(a.input, "path"); p != "" {
 			return "读了 " + pathBase(p)
 		}
 		return "读了一个文件"
-	case "sandbox_list_files", "nas_list", "remote_list_files":
+	case module.KindList:
 		if p := toolArg(a.input, "path"); p != "" {
 			return "列了目录 " + trimmedPath(p)
 		}
 		return "列了目录"
-	case "sandbox_download", "remote_download":
+	case module.KindDownload:
 		if h := urlHost(toolArg(a.input, "url")); h != "" {
 			return "下载了 " + h + " 上的文件"
 		}
 		return "下载了一个文件"
+	}
+	switch a.name {
 	case "sandbox_import":
 		return "从知识库导入了一个文件"
 	case "web_search":
@@ -328,8 +332,7 @@ func progressArtifacts(actions []progressAction, files []string) []string {
 		if a.outcome != actionDone {
 			continue
 		}
-		switch a.name {
-		case "sandbox_write_file", "remote_write_file", "sandbox_download", "remote_download":
+		if a.kind == module.KindWrite || a.kind == module.KindDownload {
 			add(toolArg(a.input, "path"))
 		}
 	}
@@ -563,7 +566,7 @@ func lastDoneLines(done []progressAction, n int) []string {
 // passed".
 func progressDoneLine(a progressAction) string {
 	s := progressPhrase(a)
-	if a.name == "sandbox_run" || a.name == "remote_run" {
+	if a.kind == module.KindCommand {
 		s += "（通过）"
 	}
 	return s

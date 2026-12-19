@@ -105,7 +105,7 @@ func lessonSource() store.LessonSource {
 }
 
 func TestLessonDigestListsTheRecordWithCitableIDs(t *testing.T) {
-	digest, ev := buildLessonDigest(lessonSource())
+	digest, ev := buildLessonDigest(lessonSource(), nil)
 	for _, want := range []string{"c11 [退出码 1]", "python3 stress.py --old", "c13 [退出码 0]", "验收#1 [met]", "两条代码路径加锁顺序相反"} {
 		if !strings.Contains(digest, want) {
 			t.Fatalf("digest lacks %q:\n%s", want, digest)
@@ -119,7 +119,7 @@ func TestLessonDigestListsTheRecordWithCitableIDs(t *testing.T) {
 // The platform looks citations up and says what the record shows; it does not
 // judge the conclusion (a reproduction that works exits 1).
 func TestCheckLessonLooksUpTheRecord(t *testing.T) {
-	_, ev := buildLessonDigest(lessonSource())
+	_, ev := buildLessonDigest(lessonSource(), nil)
 	c := checkLesson(lessonDraft{Evidence: []string{"命令 c11 报 deadlock", "c13", "验收#1", "c999", "c13"}}, ev)
 	if strings.Join(c.Cited, ",") != "c11,c13,验收#1" || strings.Join(c.Unknown, ",") != "c999" {
 		t.Fatalf("check = %+v", c)

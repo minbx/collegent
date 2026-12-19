@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/module"
 )
 
 // Receipts: when a member hands a task back, the platform adds what the
@@ -21,9 +22,6 @@ import (
 // to the agent that ran it and in the receipt. The report cites these
 // numbers as evidence for the acceptance criteria, and because the number
 // is the event's ID, the platform can check it even after a resume.
-
-// commandTools run commands; their results carry an exit code.
-var commandTools = map[string]bool{"sandbox_run": true, "remote_run": true}
 
 type cmdRecord struct {
 	ID       string // c22239
@@ -186,7 +184,7 @@ func (t *teamRun) lookupCommand(ctx context.Context, id string) (cmdRecord, bool
 		return cmdRecord{}, false
 	}
 	var res core.ToolResultPayload
-	if json.Unmarshal(evs[0].Payload, &res) != nil || !commandTools[res.Name] {
+	if json.Unmarshal(evs[0].Payload, &res) != nil || t.rs.r.traits.kind(res.Name) != module.KindCommand {
 		return cmdRecord{}, false
 	}
 	// The command itself is on the tool.called event the result points to.
@@ -233,7 +231,7 @@ func (tr *trail) recordPlugin(name string, input json.RawMessage, content string
 	tr.plugins = append(tr.plugins, fmt.Sprintf("%s %s → %s", name, clipLine(string(input), 160), res))
 }
 
-func (tr *trail) record(c core.ToolCall, isErr bool, cmd *cmdRecord) {
+func (tr *trail) record(c core.ToolCall, kind module.ToolKind, isErr bool, cmd *cmdRecord) {
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
 	if cmd != nil {
@@ -248,21 +246,21 @@ func (tr *trail) record(c core.ToolCall, isErr bool, cmd *cmdRecord) {
 		URL  string `json:"url"`
 	}
 	_ = json.Unmarshal(c.Input, &in)
-	switch c.Name {
-	case "sandbox_write_file", "remote_write_file":
+	switch {
+	case kind == module.KindWrite:
 		if !isErr {
 			tr.written = append(tr.written, in.Path)
 		}
-	case "sandbox_download", "remote_download":
+	case kind == module.KindDownload:
 		if !isErr {
 			tr.downloads = append(tr.downloads, firstNonEmpty(in.Path, in.URL))
 		}
-	case "web_fetch":
+	case c.Name == "web_fetch":
 		tr.fetched++
 		if isErr {
 			tr.fetchFailed++
 		}
-	case "note_add":
+	case c.Name == "note_add":
 		if !isErr {
 			tr.notes++
 		}
@@ -353,14 +351,15 @@ func (tr *trail) receipt() string {
 func (t *teamRun) watch(a *agent) func(c core.ToolCall, content string, isErr bool, eventID int64) string {
 	return func(c core.ToolCall, content string, isErr bool, eventID int64) string {
 		var cmd *cmdRecord
-		if commandTools[c.Name] && eventID > 0 {
+		kind := t.rs.r.traits.kind(c.Name)
+		if kind == module.KindCommand && eventID > 0 {
 			rec := commandRecord(a.id(), eventID, c, content, isErr)
 			rec.OtherRun = otherRunDirs(t.rs.id, rec.Command)
 			t.cmds.add(rec)
 			cmd = &rec
 		}
 		if tr := a.currentTrail(); tr != nil {
-			tr.record(c, isErr, cmd)
+			tr.record(c, kind, isErr, cmd)
 			if pt, ok := t.rs.pluginTool(c.Name); ok && !pt.ReadOnly {
 				tr.recordPlugin(c.Name, c.Input, content, isErr)
 			}
