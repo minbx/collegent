@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
@@ -203,5 +204,20 @@ func (r *Runner) Catalog() []core.ToolInfo {
 			}
 		}
 	}
+	return byGroup(out)
+}
+
+// byGroup puts the tools of a group (who can use them) together, groups in
+// the order they first appear, tools in their own order within a group: a
+// module's Commander tools join the Commander's.
+func byGroup(ts []core.ToolInfo) []core.ToolInfo {
+	rank := map[string]int{}
+	for _, t := range ts {
+		if _, ok := rank[t.Group]; !ok {
+			rank[t.Group] = len(rank)
+		}
+	}
+	out := slices.Clone(ts)
+	slices.SortStableFunc(out, func(a, b core.ToolInfo) int { return rank[a.Group] - rank[b.Group] })
 	return out
 }

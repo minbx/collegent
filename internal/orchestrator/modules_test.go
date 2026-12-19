@@ -141,6 +141,17 @@ func TestTheCommanderGetsItsGate(t *testing.T) {
 	}
 }
 
+func TestCatalogKeepsGroupsTogether(t *testing.T) {
+	got := byGroup([]core.ToolInfo{{Name: "a", Group: "x"}, {Name: "b", Group: "y"}, {Name: "c", Group: "x"}, {Name: "d", Group: "z"}, {Name: "e", Group: "y"}})
+	var names []string
+	for _, g := range got {
+		names = append(names, g.Name)
+	}
+	if strings.Join(names, " ") != "a c b e d" {
+		t.Errorf("%v", names)
+	}
+}
+
 type named string
 
 func (n named) ID() string { return string(n) }
