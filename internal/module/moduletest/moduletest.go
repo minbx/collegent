@@ -25,8 +25,11 @@ type Run struct {
 	Shared     module.NAS
 	Download   *tools.Downloader
 	CallBudget *tools.Budget
-	mu         sync.Mutex
-	values     map[any]any
+	// Answer is what AskPerson answers (nil: approved); Asked are the asks.
+	Answer error
+	Asked  []module.Action
+	mu     sync.Mutex
+	values map[any]any
 }
 
 func (r *Run) ID() string        { return r.RunID }
@@ -63,6 +66,13 @@ func (r *Run) Tools() *core.ToolSnapshot     { return r.Snapshot }
 func (r *Run) Sandbox() bool                 { return r.Shared != nil }
 func (r *Run) Downloader() *tools.Downloader { return r.Download }
 func (r *Run) Budget() *tools.Budget         { return r.CallBudget }
+
+func (r *Run) AskPerson(_ context.Context, _ string, a module.Action) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.Asked = append(r.Asked, a)
+	return r.Answer
+}
 
 func (r *Run) NAS() module.NAS {
 	if r.Shared == nil {
@@ -150,4 +160,88 @@ func (HTTP) ProjectFor(_ http.ResponseWriter, _ *http.Request, id string) (strin
 }
 func (HTTP) ConfirmPassword(_ context.Context, _ auth.User, pw string) (bool, error) {
 	return pw == "pw", nil
+}
+
+// NAS is a team NAS in memory: path (/nas/…) → content.
+type NAS struct {
+	mu    sync.Mutex
+	Files map[string][]byte
+}
+
+func (n *NAS) Tree(context.Context) ([]module.NASFile, error) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	var out []module.NASFile
+	for p, b := range n.Files {
+		out = append(out, module.NASFile{Path: strings.TrimPrefix(p, "/"), Size: int64(len(b))})
+	}
+	return out, nil
+}
+
+func (n *NAS) Raw(_ context.Context, p string, max int64) ([]byte, error) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	b, ok := n.Files["/"+strings.TrimPrefix(p, "/")]
+	if !ok {
+		return nil, errors.New("no such file")
+	}
+	if int64(len(b)) > max {
+		b = b[:max]
+	}
+	return b, nil
+}
+
+func (n *NAS) Read(_ context.Context, _, p string, max int) (string, []byte, error) {
+	b, err := n.Raw(context.Background(), p, int64(max))
+	return p, b, err
+}
+
+func (n *NAS) Write(_ context.Context, _, p string, data []byte) (string, error) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.Files == nil {
+		n.Files = map[string][]byte{}
+	}
+	n.Files[p] = append([]byte(nil), data...)
+	return p, nil
+}
+
+func (n *NAS) Delete(_ context.Context, _, p string) error {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	delete(n.Files, p)
+	return nil
+}
+
+// Gate is the Commander's gate. Pass approves (as "admin", approval ap-1)
+// unless Refuse is set: then every action that waits for the user (Always,
+// or not Explicit) is declined with it. FindTeam finds Teams by ID or name;
+// without Teams, ref is team t-<ref>.
+type Gate struct {
+	Teams  []core.Team
+	Refuse string
+	Asked  []module.Action
+	Done_  []string // "approval:failure" per Done
+}
+
+func (g *Gate) Pass(_ context.Context, a module.Action) (module.Approval, error) {
+	g.Asked = append(g.Asked, a)
+	if g.Refuse != "" && (a.Always || !a.Explicit) {
+		return module.Approval{}, module.NotApproved{Msg: g.Refuse}
+	}
+	return module.Approval{ID: "ap-1", By: "admin"}, nil
+}
+
+func (g *Gate) Done(a module.Approval, failure string) { g.Done_ = append(g.Done_, a.ID+":"+failure) }
+
+func (g *Gate) FindTeam(_ context.Context, ref string) (core.Team, error) {
+	if g.Teams == nil {
+		return core.Team{ID: "t-" + ref, Name: ref}, nil
+	}
+	for _, t := range g.Teams {
+		if t.ID == ref || t.Name == ref {
+			return t, nil
+		}
+	}
+	return core.Team{}, errors.New("unknown team " + ref)
 }

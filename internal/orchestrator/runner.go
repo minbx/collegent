@@ -85,7 +85,6 @@ type Runner struct {
 	files      RunFileStore // a run's files for people and the Commander; nil without a sandbox service
 	prompts    PromptSource
 	native     NativeHost
-	plugins    PluginService
 	approvals  runApprovals // plugin calls waiting for a person
 	mods       *module.Registry
 	traits     traitTable
@@ -143,7 +142,6 @@ type Options struct {
 	Sandbox   SandboxService // nil: no sandboxes
 	Prompts   PromptSource   // nil: built-in prompts
 	Native    NativeHost     // the host of native sandbox mode (a remote computer); nil: no native mode
-	Plugins   PluginService  // nil: no plugins
 	// Modules are the features registered in cmd/server/modules.go.
 	Modules    *module.Registry
 	Layers     PromptLayers  // nil: only the admin's defaults
@@ -167,7 +165,7 @@ type Options struct {
 func New(o Options) *Runner {
 	ctx, stop := context.WithCancelCause(context.Background())
 	r := &Runner{
-		store: o.Store, bus: o.Bus, endpoints: o.Endpoints, baseTools: o.BaseTools, toolSource: o.Tools, sandbox: o.Sandbox, prompts: o.Prompts, native: o.Native, plugins: o.Plugins, mods: o.Modules, traits: newTraitTable(o.Modules), layers: o.Layers,
+		store: o.Store, bus: o.Bus, endpoints: o.Endpoints, baseTools: o.BaseTools, toolSource: o.Tools, sandbox: o.Sandbox, prompts: o.Prompts, native: o.Native, mods: o.Modules, traits: newTraitTable(o.Modules), layers: o.Layers,
 		maxTurns: o.MaxTurns, runTimeout: o.RunTimeout, limits: o.Limits, turnsUnlimited: o.TurnsUnlimited, restartPolicy: o.RestartPolicy, newSess: o.Sessions, log: o.Log,
 		baseCtx: ctx, stop: stop, cancels: map[string]context.CancelCauseFunc{}, pauses: map[string]string{}, solos: map[string]*soloInbox{},
 	}
@@ -373,10 +371,6 @@ func (r *Runner) Start(ctx context.Context, req StartRequest) (core.Run, error) 
 		return core.Run{}, badRequest("%s", err.Error())
 	}
 	sandboxOn := r.sandboxReady(ctx, kit.Snapshot)
-	var plugins []core.Plugin
-	if r.plugins != nil && req.Team != nil && req.Team.ID != "" {
-		plugins = r.plugins.ForTeam(req.Team.ID)
-	}
 	nr.Tools = kit.Snapshot
 	if req.ContinueFrom != "" && !sandboxOn {
 		req.Prompt += "\n\n（注意：这次没有电脑和共享文件夹可用，上一次的文件没能带过来。）"
@@ -428,7 +422,7 @@ func (r *Runner) Start(ctx context.Context, req StartRequest) (core.Run, error) 
 	}
 	nr.MissionID, nr.Label, nr.Stage, nr.ProjectID = mission.ID, mission.Label, req.Stage, mission.ProjectID
 
-	rs := &runState{r: r, research: kit.Tools, kit: kit, sandboxOn: sandboxOn, plugins: plugins, mission: *mission,
+	rs := &runState{r: r, research: kit.Tools, kit: kit, sandboxOn: sandboxOn, mission: *mission,
 		teamName: nr.TeamName, stage: req.Stage, project: mission.ProjectID}
 	if req.Team != nil {
 		rs.teamID = req.Team.ID
@@ -819,7 +813,6 @@ type runState struct {
 	mission   core.Mission // zero for conversations
 	kit       toolcfg.Kit
 	sandboxOn bool                 // agents get sandboxes (settings allow it and the service is up)
-	plugins   []core.Plugin        // plugins the team may use in this run
 	skills    []store.ProjectSkill // the project's enabled skills when the run started (skill_agent.go)
 	memos     memos                // private memos per agent
 	// reads: the files each agent read in this run, with the sha256 of

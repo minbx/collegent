@@ -462,7 +462,7 @@ func (m *ChatManager) build(ctx context.Context, cs *chatState, conv core.Conver
 	rs := &runState{id: conv.ID, r: m.r, conv: true, usage: conv.Usage, cost: conv.CostUSD, research: research, project: cs.project}
 	cseat := module.Seat{Role: prompts.Commander, AgentID: "commander", Run: runView{rs}, Gate: commanderGate{m: m, conv: conv.ID, cs: cs}}
 	reg := tools.NewRegistry(m.r.arrangeTools(ctx, cseat, map[string][]tools.Tool{
-		"research": research, "commander": m.commanderTools(conv.ID, cs), "plugins": m.pluginTools(conv.ID, cs),
+		"research": research, "commander": m.commanderTools(conv.ID, cs),
 		"files": m.fileTools(cs), "prompts": m.promptTools(conv.ID, cs), "default-prompts": m.defaultPromptTools(conv.ID, cs),
 		"skills": m.skillTools(conv.ID, cs),
 	})...)

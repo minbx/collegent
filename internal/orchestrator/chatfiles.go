@@ -3,8 +3,6 @@ package orchestrator
 import (
 	"context"
 	"fmt"
-	"path"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -13,6 +11,7 @@ import (
 	"github.com/minbx/collegent/internal/provider"
 	"github.com/minbx/collegent/internal/sandbox"
 	"github.com/minbx/collegent/internal/store"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // Attachments in conversations: images go to the model as images (when it
@@ -110,18 +109,9 @@ type StartFile struct {
 	Data             []byte
 }
 
-var unsafeName = regexp.MustCompile(`[^\p{L}\p{N}._-]+`)
+var unsafeName = tools.UnsafeName
 
-func safeFileName(name string, i int) string {
-	base := strings.Trim(unsafeName.ReplaceAllString(path.Base(name), "_"), "._")
-	if base == "" {
-		base = fmt.Sprintf("file-%d", i+1)
-	}
-	if r := []rune(base); len(r) > 80 {
-		base = string(r[len(r)-80:])
-	}
-	return base
-}
+func safeFileName(name string, i int) string { return tools.SafeFileName(name, i) }
 
 // filesNote tells a run's agents where the user's files are (or, without
 // sandboxes, gives them the extracted text).

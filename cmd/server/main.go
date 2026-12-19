@@ -4,8 +4,6 @@ package main
 import (
 	"context"
 	"errors"
-	"github.com/minbx/collegent/internal/plugins"
-	"github.com/minbx/collegent/internal/provider"
 	"log/slog"
 	"net"
 	"net/http"
@@ -14,6 +12,9 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/minbx/collegent/internal/plugins"
+	"github.com/minbx/collegent/internal/provider"
 
 	"github.com/minbx/collegent/internal/api"
 	"github.com/minbx/collegent/internal/auth"
@@ -133,12 +134,12 @@ func run(log *slog.Logger) error {
 	vaults.Start(ctx)
 
 	bus := eventbus.New()
-	mods, err := modules(st, vaults, remotes, log)
+	mods, err := modules(st, vaults, remotes, pluginMgr, log)
 	if err != nil {
 		return err
 	}
 	runner := orchestrator.New(orchestrator.Options{
-		Store: st, Bus: bus, Endpoints: endpoints, Tools: toolCfg, Sandbox: sandboxes, Prompts: promptCfg, Native: remotes, Plugins: pluginMgr, Modules: mods, Layers: layers,
+		Store: st, Bus: bus, Endpoints: endpoints, Tools: toolCfg, Sandbox: sandboxes, Prompts: promptCfg, Native: remotes, Modules: mods, Layers: layers,
 		MaxTurns: cfg.MaxTurns, RunTimeout: time.Duration(cfg.RunTimeoutMin) * time.Minute,
 		Limits: func() (int, int, time.Duration) {
 			l := runLimits.Get()
@@ -152,7 +153,7 @@ func run(log *slog.Logger) error {
 		Log: log,
 	})
 
-	apiServer := &api.Server{Store: st, Bus: bus, Runner: runner, Endpoints: endpoints, Tools: toolCfg, Sandbox: sandboxes, Prompts: promptCfg, Layers: layers, Native: remotes, Plugins: pluginMgr, Modules: mods, Limits: runLimits, Log: log}
+	apiServer := &api.Server{Store: st, Bus: bus, Runner: runner, Endpoints: endpoints, Tools: toolCfg, Sandbox: sandboxes, Prompts: promptCfg, Layers: layers, Native: remotes, Modules: mods, Limits: runLimits, Log: log}
 	apiServer.Chats = orchestrator.NewChatManager(runner, st, func(ctx context.Context) (core.CommanderModel, error) {
 		var cm core.CommanderModel
 		err := st.GetSetting(ctx, "commander", &cm)

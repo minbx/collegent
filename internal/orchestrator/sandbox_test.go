@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"github.com/minbx/collegent/internal/config"
 	"image"
 	"image/png"
 	"io"
@@ -13,6 +12,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/minbx/collegent/internal/config"
 
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/eventbus"

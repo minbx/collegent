@@ -81,6 +81,14 @@ packages:
   - path: github.com/minbx/collegent/internal/skillpkg
     output_path: web/src/gen/skillpkg.ts
     include_files: [skillpkg.go]
+  - path: github.com/minbx/collegent/internal/plugins/pluginmod
+    output_path: web/src/gen/plugins.ts
+    include_files: [dto.go]
+    type_mappings:
+      core.Plugin: "core.Plugin"
+      core.PluginPolicy: "core.PluginPolicy"
+    frontmatter: |
+      import type * as core from "./core";
   - path: github.com/minbx/collegent/internal/remote/remotemod
     output_path: web/src/gen/remote.ts
     include_files: [dto.go]

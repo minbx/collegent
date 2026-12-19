@@ -63,7 +63,8 @@ type NAS interface {
 	Raw(ctx context.Context, path string, max int64) ([]byte, error)
 	// Read reads a file under /nas as agent: the path it resolved and the bytes.
 	Read(ctx context.Context, agent, path string, max int) (string, []byte, error)
-	Write(ctx context.Context, agent, path string, data []byte) error
+	// Write writes a file under /nas as agent; the path it was saved at.
+	Write(ctx context.Context, agent, path string, data []byte) (string, error)
 	Delete(ctx context.Context, agent, path string) error
 }
 

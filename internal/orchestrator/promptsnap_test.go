@@ -29,6 +29,7 @@ import (
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/eventbus"
 	"github.com/minbx/collegent/internal/module"
+	"github.com/minbx/collegent/internal/plugins/pluginmod"
 	"github.com/minbx/collegent/internal/provider"
 	"github.com/minbx/collegent/internal/remote/remotemod"
 	"github.com/minbx/collegent/internal/store"
@@ -126,19 +127,15 @@ func snapRun(t *testing.T, o Options, req StartRequest) map[string]string {
 }
 
 // pluginsFor grants one plugin, with a tool under each policy, to every team.
-type pluginsFor struct{ fakePlugins }
-
-func (p *pluginsFor) ForTeam(string) []core.Plugin { return p.plugins }
-
-func snapPlugins() *pluginsFor {
-	return &pluginsFor{fakePlugins{plugins: []core.Plugin{{ID: "ctfd", Name: "CTFd", Description: "比赛平台", Enabled: true,
+func snapPlugins() *fakePlugins {
+	return &fakePlugins{plugins: []core.Plugin{{ID: "ctfd", Name: "CTFd", Description: "比赛平台", Enabled: true,
 		Instructions: "先列题目再提交。",
 		Tools: []core.PluginTool{
 			{Name: "challenges", Description: "列出题目", Policy: core.PolicyAuto},
 			{Name: "submit", Description: "提交 flag", Policy: core.PolicyApprove,
 				Schema: map[string]any{"type": "object", "properties": map[string]any{"flag": map[string]any{"type": "string"}}}},
 			{Name: "reset", Description: "重置", Policy: core.PolicyOff},
-		}}}}}
+		}}}}
 }
 
 func snapRemote() *fakeRemote {
@@ -148,10 +145,10 @@ func snapRemote() *fakeRemote {
 }
 
 // snapModules are the feature modules, with fakes behind them.
-func snapModules(fr *fakeRemote) *module.Registry {
+func snapModules(fr *fakeRemote, fp *fakePlugins) *module.Registry {
 	vaults := &vaulttest.Fake{Wallets: []core.Wallet{{ID: "w1", Name: "红队金库", TeamID: "team-1", Status: core.WalletActive,
 		Address: "0x1111111111111111111111111111111111111111"}}}
-	return module.MustRegistry(remotemod.New(fr, noTeams{}, nil), vaultmod.New(vaults, nil))
+	return module.MustRegistry(remotemod.New(fr, noTeams{}, nil), pluginmod.New(fp, noTeams{}), vaultmod.New(vaults, nil))
 }
 
 func TestPromptSnapshots(t *testing.T) {
@@ -162,10 +159,10 @@ func TestPromptSnapshots(t *testing.T) {
 	got["solo-sandbox"] = snapRun(t, Options{Sandbox: &fakeSandbox{}, Tools: sandboxSource{}},
 		StartRequest{Prompt: "固态电池进展", Endpoint: "mock", Model: "mock-researcher"})
 	got["team"] = snapRun(t, Options{}, StartRequest{Prompt: "固态电池进展", Team: testTeam(1)})
-	got["team-all"] = snapRun(t, Options{Sandbox: &fakeSandbox{}, Tools: sandboxSource{}, Native: snapFR, Modules: snapModules(snapFR), Plugins: snapPlugins()},
+	got["team-all"] = snapRun(t, Options{Sandbox: &fakeSandbox{}, Tools: sandboxSource{}, Native: snapFR, Modules: snapModules(snapFR, snapPlugins())},
 		StartRequest{Prompt: "固态电池进展", Team: testTeam(1)})
 	got["commander"] = snapCommander(t, Options{})
-	got["commander-all"] = snapCommander(t, Options{Native: snapFR, Modules: snapModules(snapFR), Plugins: snapPlugins()})
+	got["commander-all"] = snapCommander(t, Options{Native: snapFR, Modules: snapModules(snapFR, snapPlugins())})
 	got["auditor"] = snapAuditor(t)
 
 	dir := filepath.Join("testdata", "prompts")
@@ -199,7 +196,7 @@ func TestPromptSnapshots(t *testing.T) {
 			}
 		}
 	}
-	mods := snapModules(snapFR)
+	mods := snapModules(snapFR, snapPlugins())
 	traits := toolTraits(got, newTraitTable(mods), (&Runner{mods: mods}).Catalog())
 	tpath := filepath.Join(dir, "tool-traits.txt")
 	if *updatePrompts {

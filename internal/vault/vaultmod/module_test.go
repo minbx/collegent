@@ -100,24 +100,10 @@ func TestTeamWalletTools(t *testing.T) {
 }
 
 // gate approves everything and remembers what it was asked.
-type gate struct {
-	asked []module.Action
-	done  []string
-}
-
-func (g *gate) Pass(_ context.Context, a module.Action) (module.Approval, error) {
-	g.asked = append(g.asked, a)
-	return module.Approval{ID: "ap-1", By: "admin"}, nil
-}
-func (g *gate) Done(a module.Approval, failure string) { g.done = append(g.done, a.ID+":"+failure) }
-func (g *gate) FindTeam(_ context.Context, ref string) (core.Team, error) {
-	return core.Team{ID: "t-" + ref, Name: ref}, nil
-}
-
 func TestCommanderWalletTools(t *testing.T) {
 	fv := vaulttest.New()
 	m := New(fv, nil)
-	g := &gate{}
+	g := &moduletest.Gate{}
 	ts := m.Tools(context.Background(), module.Seat{Role: prompts.Commander, AgentID: "commander", Run: &moduletest.Run{RunID: "conv-1", Project: "p1"}, Gate: g})
 	out, err := callTool(t, ts, "wallet_transfer", map[string]any{"wallet": "红队金库", "chain": "base", "asset": "USDC", "amount": "2", "to": "蓝队", "reason": "拨款"})
 	if err != nil || !strings.Contains(out, "正在发送") {
@@ -130,21 +116,21 @@ func TestCommanderWalletTools(t *testing.T) {
 	if out, err := callTool(t, ts, "freeze_wallet", map[string]any{"wallet": "蓝队金库", "frozen": true}); err != nil || !strings.Contains(out, "已冻结") {
 		t.Fatalf("freeze: %s %v", out, err)
 	}
-	if fv.Updates[0].Status != core.WalletFrozen || len(g.asked) != 0 {
-		t.Fatalf("not frozen, or asked: %+v %+v", fv.Updates[0], g.asked)
+	if fv.Updates[0].Status != core.WalletFrozen || len(g.Asked) != 0 {
+		t.Fatalf("not frozen, or asked: %+v %+v", fv.Updates[0], g.Asked)
 	}
-	if _, err := callTool(t, ts, "freeze_wallet", map[string]any{"wallet": "蓝队金库", "frozen": false}); err != nil || len(g.asked) != 1 || !g.asked[0].Always {
-		t.Fatalf("unfreeze: %v %+v", err, g.asked)
+	if _, err := callTool(t, ts, "freeze_wallet", map[string]any{"wallet": "蓝队金库", "frozen": false}); err != nil || len(g.Asked) != 1 || !g.Asked[0].Always {
+		t.Fatalf("unfreeze: %v %+v", err, g.Asked)
 	}
 	// Creating for a team: the gate finds the team and approves.
 	if out, err := callTool(t, ts, "create_wallet", map[string]any{"name": "新钱包", "team": "绿队", "requested_by_user": true}); err != nil || !strings.Contains(out, "新钱包") {
 		t.Fatalf("create: %s %v", out, err)
 	}
-	if a := g.asked[1]; a.Name != "create_wallet" || !a.Explicit || a.Title != "创建钱包「新钱包」，交给团队「绿队」" || fv.Wallets[2].TeamID != "t-绿队" {
+	if a := g.Asked[1]; a.Name != "create_wallet" || !a.Explicit || a.Title != "创建钱包「新钱包」，交给团队「绿队」" || fv.Wallets[2].TeamID != "t-绿队" {
 		t.Fatalf("create asked %+v, made %+v", a, fv.Wallets[2])
 	}
-	if strings.Join(g.done, ",") != ":,ap-1:,ap-1:" {
-		t.Fatalf("done: %v", g.done)
+	if strings.Join(g.Done_, ",") != ":,ap-1:,ap-1:" {
+		t.Fatalf("done: %v", g.Done_)
 	}
 }
 
@@ -184,7 +170,7 @@ func TestTraitsCoverTheTools(t *testing.T) {
 	rs := newRun("t-red")
 	m.LoadRun(ctx, rs)
 	all := m.Tools(ctx, module.Seat{Role: prompts.Leader, AgentID: "leader", Run: rs})
-	all = append(all, m.Tools(ctx, module.Seat{Role: prompts.Commander, Run: &moduletest.Run{}, Gate: &gate{}})...)
+	all = append(all, m.Tools(ctx, module.Seat{Role: prompts.Commander, Run: &moduletest.Run{}, Gate: &moduletest.Gate{}})...)
 	traits := map[string]bool{}
 	for _, tr := range m.ToolTraits() {
 		traits[tr.Name] = true

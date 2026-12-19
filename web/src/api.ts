@@ -4,6 +4,7 @@ import type * as core from "./gen/core";
 import type * as cost from "./gen/cost";
 import type * as dossier from "./gen/dossier";
 import type * as orchestrator from "./gen/orchestrator";
+import type * as plugins from "./gen/plugins";
 import type * as remote from "./gen/remote";
 import type * as skillpkg from "./gen/skillpkg";
 import type * as store from "./gen/store";
@@ -127,13 +128,13 @@ export const testRemote = (id: string) => post<remote.RemoteTestResult>(`/api/se
 export const revokeRemote = (id: string, team: string) => del(`/api/settings/remote/${enc(id)}/grants/${enc(team)}`);
 
 // plugins (MCP servers)
-export const getPlugins = () => request<api.PluginOverview>("/api/settings/plugins");
-export const createPlugin = (p: api.PluginInput) => post<core.Plugin>("/api/settings/plugins", p);
-export const updatePlugin = (p: api.PluginInput) => put<core.Plugin>(`/api/settings/plugins/${enc(p.id)}`, p);
+export const getPlugins = () => request<plugins.PluginOverview>("/api/settings/plugins");
+export const createPlugin = (p: plugins.PluginInput) => post<core.Plugin>("/api/settings/plugins", p);
+export const updatePlugin = (p: plugins.PluginInput) => put<core.Plugin>(`/api/settings/plugins/${enc(p.id)}`, p);
 export const deletePlugin = (id: string) => del(`/api/settings/plugins/${enc(id)}`);
 export const checkPlugin = (id: string) => post<core.Plugin>(`/api/settings/plugins/${enc(id)}/check`);
 export const setPluginPolicy = (id: string, tool: string, policy: core.PluginPolicy) =>
-  put<core.Plugin>(`/api/settings/plugins/${enc(id)}/tools/${enc(tool)}`, { policy } satisfies api.PluginPolicyInput);
+  put<core.Plugin>(`/api/settings/plugins/${enc(id)}/tools/${enc(tool)}`, { policy } satisfies plugins.PluginPolicyInput);
 export const grantPlugin = (id: string, team: string) => put<void>(`/api/settings/plugins/${enc(id)}/grants/${enc(team)}`, {});
 export const revokePlugin = (id: string, team: string) => del(`/api/settings/plugins/${enc(id)}/grants/${enc(team)}`);
 // plugin calls waiting for a person, on runs

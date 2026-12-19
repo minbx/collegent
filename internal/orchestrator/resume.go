@@ -456,11 +456,7 @@ func (r *Runner) Resume(ctx context.Context, req ResumeRequest) (core.Run, error
 	run.PauseReason = "" // ReopenRun clears the column; the resume event keeps the history
 
 	sandboxOn := r.sandboxReady(ctx, kit.Snapshot)
-	var plugins []core.Plugin
-	if r.plugins != nil && run.TeamID != "" {
-		plugins = r.plugins.ForTeam(run.TeamID)
-	}
-	rs := &runState{id: run.ID, r: r, research: kit.Tools, kit: kit, sandboxOn: sandboxOn, plugins: plugins, mission: mission,
+	rs := &runState{id: run.ID, r: r, research: kit.Tools, kit: kit, sandboxOn: sandboxOn, mission: mission,
 		teamName: run.TeamName, teamID: run.TeamID, stage: run.Stage, project: run.ProjectID, usage: run.Usage, cost: run.CostUSD}
 	rs.skills = r.loadSkills(ctx, rs.project)
 	r.loadModules(ctx, rs)

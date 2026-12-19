@@ -10,6 +10,7 @@ import (
 
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/provider"
+	"github.com/minbx/collegent/internal/tools"
 )
 
 // Conversation titles. The first message is only a placeholder (often a
@@ -288,13 +289,7 @@ func titleTranscript(evs []core.Event) (string, int) {
 	return strings.Join(lines, "\n"), turns
 }
 
-func clipLine(s string, n int) string {
-	s = strings.Join(strings.Fields(s), " ")
-	if r := []rune(s); len(r) > n {
-		return string(r[:n]) + "…"
-	}
-	return s
-}
+func clipLine(s string, n int) string { return tools.ClipLine(s, n) }
 
 // cleanTitle keeps the first line of the model's answer without quotes,
 // labels or trailing punctuation.

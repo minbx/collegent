@@ -395,22 +395,24 @@ func (m *ChatManager) commanderTools(convID string, cs *chatState) []tools.Tool 
 					Name    string     `json:"name"`
 					Leader  seatView   `json:"leader"`
 					Members []seatView `json:"members"`
-					Plugins []string   `json:"plugins,omitempty"`
 				}
-				plugins := m.teamPlugins()
 				view := func(a core.AgentConfig) seatView {
 					ep, ok := m.r.endpoints.Get(a.Endpoint)
 					return seatView{a.Name, a.Model, "", ok && ep.Available()}
 				}
-				out := []teamView{}
+				out := []json.RawMessage{}
 				for _, t := range teams {
-					tv := teamView{Name: t.Name, Leader: view(t.Config.Leader), Members: []seatView{}, Plugins: plugins[t.ID]}
+					tv := teamView{Name: t.Name, Leader: view(t.Config.Leader), Members: []seatView{}}
 					for _, mb := range t.Config.Members {
 						sv := view(mb)
 						sv.DutyKind = string(core.MemberDutyKind(mb))
 						tv.Members = append(tv.Members, sv)
 					}
-					out = append(out, tv)
+					b, err := withFacts(tv, m.r.describeTeam(t)) // the plugins it may use, …
+					if err != nil {
+						return "", err
+					}
+					out = append(out, b)
 				}
 				return tools.ToJSON(map[string]any{"teams": out}), nil
 			}),

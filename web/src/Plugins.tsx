@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { checkPlugin, createPlugin, deletePlugin, getPlugins, grantPlugin, listTeams, revokePlugin, setPluginPolicy, updatePlugin } from "./api";
 import { ago } from "./format";
-import type * as api from "./gen/api";
+import type * as plugins from "./gen/plugins";
 import type * as core from "./gen/core";
 import { tr } from "./i18n";
 
@@ -23,7 +23,7 @@ interface HeaderRow {
 }
 
 export function Plugins() {
-  const [data, setData] = useState<api.PluginOverview | null>(null);
+  const [data, setData] = useState<plugins.PluginOverview | null>(null);
   const [teams, setTeams] = useState<core.Team[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState<core.Plugin | null>(null);
@@ -134,7 +134,7 @@ export function Plugins() {
                 act(
                   "save",
                   async () => {
-                    const body = { ...draft, headers: headerChanges() } as api.PluginInput;
+                    const body = { ...draft, headers: headerChanges() } as plugins.PluginInput;
                     const p = isNew ? await createPlugin(body) : await updatePlugin(body);
                     let after = p;
                     try {

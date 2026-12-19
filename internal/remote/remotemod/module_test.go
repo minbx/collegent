@@ -109,10 +109,10 @@ func (f *fakeService) Test(context.Context, string) (remote.Result, error) {
 // emptyNAS is a team NAS without files.
 type emptyNAS struct{}
 
-func (emptyNAS) Tree(context.Context) ([]module.NASFile, error)      { return nil, nil }
-func (emptyNAS) Raw(context.Context, string, int64) ([]byte, error)  { return nil, nil }
-func (emptyNAS) Write(context.Context, string, string, []byte) error { return nil }
-func (emptyNAS) Delete(context.Context, string, string) error        { return nil }
+func (emptyNAS) Tree(context.Context) ([]module.NASFile, error)                 { return nil, nil }
+func (emptyNAS) Raw(context.Context, string, int64) ([]byte, error)             { return nil, nil }
+func (emptyNAS) Write(_ context.Context, _, p string, _ []byte) (string, error) { return p, nil }
+func (emptyNAS) Delete(context.Context, string, string) error                   { return nil }
 func (emptyNAS) Read(context.Context, string, string, int) (string, []byte, error) {
 	return "", nil, nil
 }

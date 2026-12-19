@@ -5,11 +5,14 @@ package orchestrator
 // contributions go among the platform's own.
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"slices"
+	"sort"
 	"strings"
 	"sync"
 
@@ -139,6 +142,10 @@ func (v runView) Sandbox() bool                 { return v.rs.sandboxOn }
 func (v runView) Downloader() *tools.Downloader { return v.rs.kit.Downloader }
 func (v runView) Budget() *tools.Budget         { return v.rs.kit.Budget }
 
+func (v runView) AskPerson(ctx context.Context, agent string, a module.Action) error {
+	return v.rs.r.askPerson(ctx, v.rs, agent, a)
+}
+
 func (v runView) NAS() module.NAS {
 	if !v.rs.sandboxOn || v.rs.r.sandbox == nil {
 		return nil
@@ -182,13 +189,12 @@ func (n nasView) Read(ctx context.Context, agent, p string, max int) (string, []
 	return res.Path, res.Data, err
 }
 
-func (n nasView) Write(ctx context.Context, agent, p string, data []byte) error {
+func (n nasView) Write(ctx context.Context, agent, p string, data []byte) (string, error) {
 	var lim sandbox.Limits
 	if n.rs.kit.Snapshot != nil {
 		lim = limitsOf(n.rs.kit.Snapshot.Settings)
 	}
-	_, err := n.rs.r.sandbox.Write(ctx, sandbox.WriteRequest{Who: sandbox.Who{Run: n.rs.id, Agent: agent, Access: sandbox.AccessMember}, Limits: lim, Path: p, Data: data})
-	return err
+	return n.rs.r.sandbox.Write(ctx, sandbox.WriteRequest{Who: sandbox.Who{Run: n.rs.id, Agent: agent, Access: sandbox.AccessMember}, Limits: lim, Path: p, Data: data})
 }
 
 func (n nasView) Delete(ctx context.Context, agent, p string) error {
@@ -248,6 +254,63 @@ func (r *Runner) previewLines(role prompts.Role, own map[string]string) string {
 			}
 		})
 	return b.String()
+}
+
+// runTrait is what a module says about a tool it gave this run whose name
+// is not known in advance (a plugin's tool).
+func (r *Runner) runTrait(rs *runState, name string) (module.ToolTrait, bool) {
+	for _, p := range module.Each[module.RunTraitProvider](r.mods) {
+		if t, ok := p.RunToolTrait(runView{rs}, name); ok {
+			return t, true
+		}
+	}
+	return module.ToolTrait{}, false
+}
+
+// describeTeams is what the modules add about each team to the
+// Commander's list of teams, by team ID, in module order.
+func (r *Runner) describeTeam(t core.Team) []teamFact {
+	var out []teamFact
+	for _, d := range module.Each[module.TeamDescriber](r.mods) {
+		facts := d.DescribeTeam(t)
+		keys := make([]string, 0, len(facts))
+		for k := range facts {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			out = append(out, teamFact{k, facts[k]})
+		}
+	}
+	return out
+}
+
+type teamFact struct {
+	key   string
+	value any
+}
+
+// withFacts is v's JSON object with the facts added after its own fields.
+func withFacts(v any, facts []teamFact) (json.RawMessage, error) {
+	b, err := json.Marshal(v)
+	if err != nil || len(facts) == 0 {
+		return b, err
+	}
+	var buf bytes.Buffer
+	buf.Write(b[:len(b)-1])
+	for _, f := range facts {
+		k, _ := json.Marshal(f.key)
+		val, err := json.Marshal(f.value)
+		if err != nil {
+			return nil, err
+		}
+		buf.WriteByte(',')
+		buf.Write(k)
+		buf.WriteByte(':')
+		buf.Write(val)
+	}
+	buf.WriteByte('}')
+	return buf.Bytes(), nil
 }
 
 // finishModules tells the modules a run has ended for good.

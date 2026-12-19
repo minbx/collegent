@@ -43,6 +43,11 @@ type Run interface {
 	// budget; nil Downloader: no web access.
 	Downloader() *tools.Downloader
 	Budget() *tools.Budget
+	// AskPerson asks a person on the run page whether an agent's action
+	// may go ahead, and waits for the answer (at most 30 minutes, or until
+	// the run ends). nil: approved; otherwise an error that tells the
+	// model why not. Only a.Name, Title, Detail and Reason are used.
+	AskPerson(ctx context.Context, agent string, a Action) error
 }
 
 // Participant is a team taking part in a multi-team mission.
@@ -123,7 +128,25 @@ const (
 	KindList  ToolKind = "list"
 	// KindDownload saves a URL (input "url") at a path (input "path").
 	KindDownload ToolKind = "download"
+	// KindExternal calls a service outside the platform (a plugin); unless
+	// ReadOnly, the call may change something there, and the agent's
+	// receipt lists it with its result.
+	KindExternal ToolKind = "external"
 )
+
+// RunTraitProvider says what is known about tools a module gives a run
+// whose names are not known in advance (a plugin's tools).
+type RunTraitProvider interface {
+	Module
+	RunToolTrait(r Run, name string) (ToolTrait, bool)
+}
+
+// TeamDescriber adds what a module knows about a team to the Commander's
+// list of teams (e.g. "plugins": the plugins it may use); nil: nothing.
+type TeamDescriber interface {
+	Module
+	DescribeTeam(t core.Team) map[string]any
+}
 
 // RunFinisher is told when a run has ended for good (not when it pauses or
 // the server shuts down), to clean up what it left outside the platform.

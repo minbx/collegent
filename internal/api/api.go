@@ -20,7 +20,6 @@ import (
 	"github.com/minbx/collegent/internal/eventbus"
 	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/orchestrator"
-	"github.com/minbx/collegent/internal/plugins"
 	"github.com/minbx/collegent/internal/prompts"
 	"github.com/minbx/collegent/internal/remote"
 	"github.com/minbx/collegent/internal/runlimits"
@@ -43,8 +42,7 @@ type Server struct {
 	Layers    *prompts.Layers
 	// Native: the remote computers, for checking the host of native
 	// sandbox mode; the remote computers module serves their page.
-	Native  *remote.Manager
-	Plugins *plugins.Manager
+	Native *remote.Manager
 	// Modules are the features registered in cmd/server/modules.go; their
 	// routes are served beside these (module.RouteProvider).
 	Modules *module.Registry
@@ -180,14 +178,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/settings/endpoints/{id}", admin(s.deleteEndpoint))
 	mux.HandleFunc("POST /api/settings/endpoints/{id}/test", admin(s.testEndpoint))
 	mux.HandleFunc("GET /api/settings/endpoints/{id}/models", admin(s.listProviderModels))
-	mux.HandleFunc("GET /api/settings/plugins", admin(s.getPlugins))
-	mux.HandleFunc("POST /api/settings/plugins", admin(s.createPlugin))
-	mux.HandleFunc("PUT /api/settings/plugins/{id}", admin(s.updatePlugin))
-	mux.HandleFunc("DELETE /api/settings/plugins/{id}", admin(s.deletePlugin))
-	mux.HandleFunc("POST /api/settings/plugins/{id}/check", admin(s.checkPlugin))
-	mux.HandleFunc("PUT /api/settings/plugins/{id}/tools/{tool}", admin(s.setPluginPolicy))
-	mux.HandleFunc("PUT /api/settings/plugins/{id}/grants/{team}", admin(s.grantPlugin))
-	mux.HandleFunc("DELETE /api/settings/plugins/{id}/grants/{team}", admin(s.revokePlugin))
 	mux.HandleFunc("GET /api/approvals", viewer(s.listRunApprovals))
 	mux.HandleFunc("POST /api/runs/{id}/approvals/{approval}", operator(s.resolveRunApproval))
 	mux.HandleFunc("GET /api/settings/prompts", admin(s.listPrompts))

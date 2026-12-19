@@ -431,7 +431,7 @@ func (m *Module) unpackNAS(ctx context.Context, s module.Seat, nas module.NAS, w
 		if err != nil {
 			return n, "$NAS 这次只同步回平台一部分：" + err.Error()
 		}
-		if err := nas.Write(ctx, w.Agent, "/nas/"+name, b); err != nil {
+		if _, err := nas.Write(ctx, w.Agent, "/nas/"+name, b); err != nil {
 			if failed == "" {
 				failed = name + "：" + err.Error()
 			}

@@ -11,7 +11,10 @@ import (
 
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/eventbus"
-	"github.com/minbx/collegent/internal/toolcfg"
+	"github.com/minbx/collegent/internal/module"
+	"github.com/minbx/collegent/internal/plugins"
+	"github.com/minbx/collegent/internal/plugins/pluginmod"
+	"github.com/minbx/collegent/internal/prompts"
 	"github.com/minbx/collegent/internal/tools"
 )
 
@@ -22,7 +25,8 @@ type fakePlugins struct {
 	grants  map[string][]string
 }
 
-func (f *fakePlugins) ForTeam(string) []core.Plugin { return nil }
+// ForTeam: every plugin, granted or not.
+func (f *fakePlugins) ForTeam(string) []core.Plugin { return f.plugins }
 func (f *fakePlugins) Plugins() []core.Plugin       { return f.plugins }
 func (f *fakePlugins) Grants() map[string][]string {
 	f.mu.Lock()
@@ -71,48 +75,40 @@ func (f *fakePlugins) n() int {
 	return len(f.calls)
 }
 
-func pluginRun(t *testing.T) (*Runner, *runState, *fakePlugins, *memStore) {
-	t.Helper()
-	st := newMemStore()
-	r := newTestRunner(st, eventbus.New())
-	fp := &fakePlugins{}
-	r.plugins = fp
-	rs := &runState{id: "run-p", r: r, plugins: []core.Plugin{{ID: "ctfd", Name: "CTFd", Enabled: true, Tools: []core.PluginTool{
-		{Name: "ctf_challenges", Description: "list", Policy: core.PolicyAuto},
+// The plugins page's calls (pluginmod.Service), unused here.
+func (f *fakePlugins) Save(_ context.Context, p core.Plugin, _ plugins.HeaderChange, _ bool) (core.Plugin, error) {
+	return p, nil
+}
+func (f *fakePlugins) Delete(context.Context, string) error { return nil }
+func (f *fakePlugins) Check(_ context.Context, id string) (core.Plugin, error) {
+	return core.Plugin{ID: id}, nil
+}
+func (f *fakePlugins) SetPolicy(_ context.Context, id, _ string, _ core.PluginPolicy) (core.Plugin, error) {
+	return core.Plugin{ID: id}, nil
+}
+
+// ctfdPlugin is a CTFd plugin with an auto, an approve and an off tool.
+func ctfdPlugin() core.Plugin {
+	return core.Plugin{ID: "ctfd", Name: "CTFd", Enabled: true, Tools: []core.PluginTool{
+		{Name: "ctf_challenges", Description: "list", Policy: core.PolicyAuto, ReadOnly: true},
 		{Name: "ctf_submit_last_try", Description: "last try", Policy: core.PolicyApprove},
 		{Name: "ctf_unlock_hint", Description: "hint", Policy: core.PolicyOff},
-	}}}}
-	return r, rs, fp, st
+	}}
 }
 
-func toolByName(ts []tools.Tool, name string) tools.Tool {
-	for _, t := range ts {
-		if t.Spec().Name == name {
-			return t
-		}
-	}
-	return nil
+// withPlugins gives a runner made for a test the plugins in fp, as
+// cmd/server does.
+func withPlugins(r *Runner, fp *fakePlugins) {
+	r.mods = module.MustRegistry(pluginmod.New(fp, pluginTeams(r.store)))
+	r.traits = newTraitTable(r.mods)
 }
 
-func TestPluginToolsFollowPolicy(t *testing.T) {
-	r, rs, fp, _ := pluginRun(t)
-	ts := r.pluginTools(rs)
-	if len(ts) != 2 || toolByName(ts, "ctfd__ctf_unlock_hint") != nil {
-		t.Fatalf("an off tool is not offered: %d tools", len(ts))
+// pluginTeams is the store's teams when it has them.
+func pluginTeams(st any) pluginmod.Teams {
+	if t, ok := st.(pluginmod.Teams); ok {
+		return t
 	}
-	if !strings.Contains(toolByName(ts, "ctfd__ctf_submit_last_try").Spec().Description, "批准") {
-		t.Fatal("an approve tool says so")
-	}
-	out, err := toolByName(ts, "ctfd__ctf_challenges").Call(context.Background(), tools.Env{AgentID: "m1"}, json.RawMessage(`{}`))
-	if err != nil || out != "done" || fp.n() != 1 {
-		t.Fatalf("auto tool: %q %v", out, err)
-	}
-	if _, err := toolByName(ts, "ctfd__ctf_challenges").Call(context.Background(), tools.Env{AgentID: "m1"}, json.RawMessage(`{"x":"bad"}`)); err == nil || !strings.Contains(err.Error(), "said no") {
-		t.Fatalf("a tool error comes back as an error: %v", err)
-	}
-	if !strings.Contains(pluginLine(rs.plugins), "ctfd__") {
-		t.Fatal("the brief names the tool prefix")
-	}
+	return noTeams{}
 }
 
 func waitPending(t *testing.T, r *Runner) core.PendingApproval {
@@ -127,16 +123,23 @@ func waitPending(t *testing.T, r *Runner) core.PendingApproval {
 	return core.PendingApproval{}
 }
 
-func TestPluginApproval(t *testing.T) {
-	r, rs, fp, st := pluginRun(t)
-	tool := toolByName(r.pluginTools(rs), "ctfd__ctf_submit_last_try")
+// A plugin call under the approve policy waits for a person on the run page.
+func TestRunPageApproval(t *testing.T) {
+	st := newMemStore()
+	r := newTestRunner(st, eventbus.New())
+	fp := &fakePlugins{plugins: []core.Plugin{ctfdPlugin()}}
+	withPlugins(r, fp)
+	rs := &runState{id: "run-p", r: r, teamID: "t1"}
+	r.loadModules(context.Background(), rs)
+	tool := toolNamed(t, r.arrangeTools(context.Background(), moduleSeat(rs, prompts.Member, "m1"), nil), "ctfd__ctf_submit_last_try")
 	args := json.RawMessage(`{"id":2,"flag":"flag{x}","why":"decoded from the pcap"}`)
 
 	// approved: the call goes through after the decision
 	done := make(chan error, 1)
 	go func() { _, err := tool.Call(context.Background(), tools.Env{AgentID: "m1"}, args); done <- err }()
 	p := waitPending(t, r)
-	if p.RunID != "run-p" || p.Agent != "m1" || p.Ask.Reason != "decoded from the pcap" || !strings.Contains(p.Ask.Detail, "flag{x}") {
+	if p.RunID != "run-p" || p.Agent != "m1" || p.Ask.Reason != "decoded from the pcap" || !strings.Contains(p.Ask.Detail, "flag{x}") ||
+		p.Ask.Action != "plugin:ctfd/ctf_submit_last_try" || !p.Ask.Initiative {
 		t.Fatalf("pending %+v", p)
 	}
 	if fp.n() != 0 {
@@ -188,34 +191,5 @@ func TestPluginApproval(t *testing.T) {
 	st.mu.Unlock()
 	if asked != 3 || resolved != 3 {
 		t.Fatalf("events: %d requested, %d resolved", asked, resolved)
-	}
-}
-
-func TestPluginFilesGoToTheTeamNAS(t *testing.T) {
-	r, rs, _, _ := pluginRun(t)
-	sb := &fakeSandbox{}
-	r.sandbox = sb
-	call := func() string {
-		out, err := toolByName(r.pluginTools(rs), "ctfd__ctf_challenges").Call(context.Background(), tools.Env{AgentID: "member-2"}, json.RawMessage(`{"x":"files"}`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return out
-	}
-	// Without a sandbox the agent is told the files were not kept.
-	if out := call(); !strings.Contains(out, "没有保存") {
-		t.Fatalf("no sandbox: %q", out)
-	}
-	rs.sandboxOn = true
-	rs.kit = toolcfg.Kit{Snapshot: &core.ToolSnapshot{}}
-	out := call()
-	if !strings.HasPrefix(out, "here") || !strings.Contains(out, "/nas/files/ctfd/3/cat.png") || !strings.Contains(out, "view_image") ||
-		!strings.Contains(out, "/nas/files/ctfd/4/cat.png") || !strings.Contains(out, "/nas/files/ctfd/etc/capture.pcap") {
-		t.Fatalf("result: %q", out)
-	}
-	// Two challenges' files of the same name both stay; ".." cannot leave the plugin's folder.
-	if sb.files["run-p/nas/files/ctfd/3/cat.png"] != "\x89PNG\r\n\x1a\n" || sb.files["run-p/nas/files/ctfd/4/cat.png"] != "\x89PNG\r\n\x1a\nother" ||
-		len(sb.files["run-p/nas/files/ctfd/etc/capture.pcap"]) != 4 {
-		t.Fatalf("saved: %v", sb.files)
 	}
 }

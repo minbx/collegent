@@ -236,29 +236,6 @@ export interface KBHit {
   entry: core.KBEntry;
   score: number /* float64 */;
 }
-/**
- * PluginOverview is the plugins page: the plugins and which teams may use them.
- */
-export interface PluginOverview {
-  plugins: core.Plugin[];
-  grants: PluginGrant[];
-}
-export interface PluginGrant {
-  team_id: string;
-  team_name: string;
-  plugin_id: string;
-}
-/**
- * PluginInput saves a plugin. Headers: a value sets the header, null or ""
- * removes it, a header not named keeps its stored value (values are never
- * sent back to the browser).
- */
-export interface PluginInput extends core.Plugin {
-  headers?: { [key: string]: string | null };
-}
-export interface PluginPolicyInput {
-  policy: core.PluginPolicy;
-}
 export interface PromptVariant {
   match: string;
   text: string;

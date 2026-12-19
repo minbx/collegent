@@ -4,9 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/minbx/collegent/internal/core"
 	"strings"
 	"testing"
+
+	"github.com/minbx/collegent/internal/core"
 
 	"github.com/minbx/collegent/internal/store"
 )

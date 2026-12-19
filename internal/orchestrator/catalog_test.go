@@ -1,8 +1,9 @@
 package orchestrator
 
 import (
-	"github.com/minbx/collegent/internal/config"
 	"testing"
+
+	"github.com/minbx/collegent/internal/config"
 
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/eventbus"
@@ -33,8 +34,6 @@ func TestCatalogCoversAllTools(t *testing.T) {
 	all = append(all, r.sandboxTools(sbx, "member-1", sandbox.AccessMember)...)
 	all = append(all, r.sandboxTools(sbx, "leader", sandbox.AccessNASRead)...)
 	all = append(all, r.imageTools(sbx, seat{info: core.TeamAgent{ID: "member-1"}, model: config.Model{Vision: true}}, sandbox.AccessMember)...)
-	r.plugins = &fakePlugins{}
-	all = append(all, cm.pluginTools("conv", &chatState{})...)
 	lead := &teamRun{rs: &runState{r: r, id: "run-1"}, leader: seat{info: core.TeamAgent{ID: "leader"}}}
 	h := &hub{r: r, mission: core.Mission{Mode: core.ModeCollab}}
 	all = append(all, h.missionTools(lead, "leader")...)

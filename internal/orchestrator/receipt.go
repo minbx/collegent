@@ -360,7 +360,7 @@ func (t *teamRun) watch(a *agent) func(c core.ToolCall, content string, isErr bo
 		}
 		if tr := a.currentTrail(); tr != nil {
 			tr.record(c, kind, isErr, cmd)
-			if pt, ok := t.rs.pluginTool(c.Name); ok && !pt.ReadOnly {
+			if mt, ok := t.rs.r.runTrait(t.rs, c.Name); ok && mt.Kind == module.KindExternal && !mt.ReadOnly {
 				tr.recordPlugin(c.Name, c.Input, content, isErr)
 			}
 			if cmd == nil && strings.Contains(content, otherRunWarning) {

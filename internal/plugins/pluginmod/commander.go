@@ -1,4 +1,4 @@
-package orchestrator
+package pluginmod
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/tools"
 )
 
@@ -29,10 +30,10 @@ type pluginRevokeInput struct {
 	Reason          string `json:"reason,omitempty"`
 }
 
-func (m *ChatManager) findPlugin(ref string) (core.Plugin, error) {
+func (m *Module) findPlugin(ref string) (core.Plugin, error) {
 	ref = strings.TrimSpace(ref)
 	var names []string
-	for _, p := range m.r.plugins.Plugins() {
+	for _, p := range m.svc.Plugins() {
 		if p.ID == ref || p.Name == ref {
 			return p, nil
 		}
@@ -44,39 +45,16 @@ func (m *ChatManager) findPlugin(ref string) (core.Plugin, error) {
 	return core.Plugin{}, fmt.Errorf("unknown plugin %q; available: %s", ref, strings.Join(names, ", "))
 }
 
-// teamPlugins maps team ID -> names of the plugins granted to it.
-func (m *ChatManager) teamPlugins() map[string][]string {
-	if m.r.plugins == nil {
-		return nil
-	}
-	names := map[string]string{}
-	for _, p := range m.r.plugins.Plugins() {
-		names[p.ID] = p.Name
-	}
-	out := map[string][]string{}
-	for team, ids := range m.r.plugins.Grants() {
-		for _, id := range ids {
-			if n, ok := names[id]; ok {
-				out[team] = append(out[team], n)
-			}
-		}
-	}
-	return out
-}
-
-func (m *ChatManager) pluginTools(convID string, cs *chatState) []tools.Tool {
-	if m.r.plugins == nil {
-		return nil
-	}
+func (m *Module) commanderTools(s module.Seat) []tools.Tool {
 	return []tools.Tool{
 		tools.NewFunc("list_plugins",
 			"List the plugins (external MCP services an admin added, e.g. a CTFd competition account): their tools with each tool's policy, and which teams in this project may use them. Teams call plugin tools; you do not.",
 			func(ctx context.Context, _ tools.Env, _ struct{}) (string, error) {
-				teams, err := m.st.ListTeams(ctx, cs.project)
+				teams, err := m.teams.ListTeams(ctx, s.Run.ProjectID())
 				if err != nil {
 					return "", err
 				}
-				grants := m.r.plugins.Grants()
+				grants := m.svc.Grants()
 				byPlugin := map[string][]string{}
 				for _, t := range teams {
 					for _, id := range grants[t.ID] {
@@ -89,10 +67,10 @@ func (m *ChatManager) pluginTools(convID string, cs *chatState) []tools.Tool {
 					Description string `json:"description,omitempty"`
 				}
 				out := []map[string]any{}
-				for _, p := range m.r.plugins.Plugins() {
+				for _, p := range m.svc.Plugins() {
 					tv := []toolView{}
 					for _, t := range p.Tools {
-						tv = append(tv, toolView{pluginToolName(p.ID, t.Name), string(t.Policy), clipLine(t.Description, 200)})
+						tv = append(tv, toolView{pluginToolName(p.ID, t.Name), string(t.Policy), tools.ClipLine(t.Description, 200)})
 					}
 					v := map[string]any{"id": p.ID, "name": p.Name, "description": p.Description, "ready": p.Ready(),
 						"tools": tv, "authorized_teams": byPlugin[p.ID]}
@@ -110,7 +88,7 @@ func (m *ChatManager) pluginTools(convID string, cs *chatState) []tools.Tool {
 		tools.NewFunc("grant_plugin",
 			"Authorize a team to use a plugin in its future runs. Always asks the user to confirm.",
 			func(ctx context.Context, _ tools.Env, in pluginGrantInput) (string, error) {
-				t, err := m.findTeam(ctx, cs, in.Team)
+				t, err := s.Gate.FindTeam(ctx, in.Team)
 				if err != nil {
 					return "", err
 				}
@@ -129,17 +107,17 @@ func (m *ChatManager) pluginTools(convID string, cs *chatState) []tools.Tool {
 				}
 				detail := fmt.Sprintf("队长和队员能用这个插件的工具。直接执行：%s；每次要人批准：%s。",
 					joinOrNone(auto), joinOrNone(approve))
-				g, err := m.pass(ctx, convID, cs, gate{action: "grant_plugin",
-					title:  fmt.Sprintf("允许团队「%s」使用插件「%s」", t.Name, p.Name),
-					detail: detail, reason: in.Reason, explicit: true, always: true})
+				g, err := s.Gate.Pass(ctx, module.Action{Name: "grant_plugin",
+					Title:  fmt.Sprintf("允许团队「%s」使用插件「%s」", t.Name, p.Name),
+					Detail: detail, Reason: in.Reason, Explicit: true, Always: true})
 				if err != nil {
-					return declined(err)
+					return module.Declined(err)
 				}
-				if err := m.r.plugins.Grant(ctx, t.ID, p.ID); err != nil {
-					m.done(cs, g, nil, err.Error())
+				if err := m.svc.Grant(ctx, t.ID, p.ID); err != nil {
+					s.Gate.Done(g, err.Error())
 					return "", err
 				}
-				m.done(cs, g, nil, "")
+				s.Gate.Done(g, "")
 				msg := fmt.Sprintf("已允许团队「%s」使用插件「%s」，从它之后开始的任务生效。", t.Name, p.Name)
 				if !p.Ready() {
 					msg += "注意：这个插件目前未启用或连接检查没通过，管理员在「工具 › 插件」处理后才能用。"
@@ -148,7 +126,7 @@ func (m *ChatManager) pluginTools(convID string, cs *chatState) []tools.Tool {
 			}),
 		tools.NewFunc("revoke_plugin", "Stop a team from using a plugin (from its next run on).",
 			func(ctx context.Context, _ tools.Env, in pluginRevokeInput) (string, error) {
-				t, err := m.findTeam(ctx, cs, in.Team)
+				t, err := s.Gate.FindTeam(ctx, in.Team)
 				if err != nil {
 					return "", err
 				}
@@ -156,16 +134,16 @@ func (m *ChatManager) pluginTools(convID string, cs *chatState) []tools.Tool {
 				if err != nil {
 					return "", err
 				}
-				g, err := m.pass(ctx, convID, cs, gate{action: "revoke_plugin",
-					title: fmt.Sprintf("取消团队「%s」使用插件「%s」的授权", t.Name, p.Name), reason: in.Reason, explicit: in.RequestedByUser})
+				g, err := s.Gate.Pass(ctx, module.Action{Name: "revoke_plugin",
+					Title: fmt.Sprintf("取消团队「%s」使用插件「%s」的授权", t.Name, p.Name), Reason: in.Reason, Explicit: in.RequestedByUser})
 				if err != nil {
-					return declined(err)
+					return module.Declined(err)
 				}
-				if err := m.r.plugins.Revoke(ctx, t.ID, p.ID); err != nil {
-					m.done(cs, g, nil, err.Error())
+				if err := m.svc.Revoke(ctx, t.ID, p.ID); err != nil {
+					s.Gate.Done(g, err.Error())
 					return "", err
 				}
-				m.done(cs, g, nil, "")
+				s.Gate.Done(g, "")
 				return fmt.Sprintf("已取消团队「%s」使用插件「%s」的授权。", t.Name, p.Name), nil
 			}),
 	}

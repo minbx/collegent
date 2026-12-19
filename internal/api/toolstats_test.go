@@ -1,8 +1,9 @@
 package api
 
 import (
-	"github.com/minbx/collegent/internal/orchestrator"
 	"testing"
+
+	"github.com/minbx/collegent/internal/orchestrator"
 
 	"github.com/minbx/collegent/internal/core"
 )

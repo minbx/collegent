@@ -7,12 +7,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/minbx/collegent/internal/sandbox"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/minbx/collegent/internal/sandbox"
 
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/eventbus"
@@ -190,6 +191,9 @@ func (f *fakeRemote) Test(context.Context, string) (remote.Result, error) {
 type noTeams struct{}
 
 func (noTeams) ListTeams(context.Context, string) ([]core.Team, error) { return nil, nil }
+func (noTeams) GetTeam(context.Context, string) (core.Team, error) {
+	return core.Team{}, ErrNotFound
+}
 
 // teamsIn is the store's teams when it has them.
 func teamsIn(st any) remotemod.Teams {
