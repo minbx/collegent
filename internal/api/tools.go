@@ -12,13 +12,12 @@ import (
 
 	"github.com/minbx/collegent/internal/auth"
 	"github.com/minbx/collegent/internal/core"
-	"github.com/minbx/collegent/internal/orchestrator"
 	"github.com/minbx/collegent/internal/toolcfg"
 )
 
 func (s *Server) toolsOverview(ctx context.Context) ToolsOverview {
 	st := s.Sandbox.Status(ctx)
-	return ToolsOverview{Settings: s.Tools.Settings(), Backends: s.Tools.Backends(), Catalog: orchestrator.Catalog(), Sandbox: SandboxStatus{
+	return ToolsOverview{Settings: s.Tools.Settings(), Backends: s.Tools.Backends(), Catalog: s.Runner.Catalog(), Sandbox: SandboxStatus{
 		Available: st.Available, Runtime: st.Runtime, GVisor: st.GVisor,
 		Image: st.Image, ImageOK: st.ImageOK, Active: st.Active, Error: st.Error,
 	}}
@@ -75,9 +74,9 @@ func (s *Server) putToolSettings(w http.ResponseWriter, r *http.Request, _ auth.
 
 // foldUnknownTools puts calls of tools that do not exist (a model made the
 // name up) into one row, so they are not listed as tools.
-func foldUnknownTools(stats []core.ToolStat) []core.ToolStat {
+func foldUnknownTools(stats []core.ToolStat, catalog []core.ToolInfo) []core.ToolStat {
 	known := map[string]bool{}
-	for _, t := range orchestrator.Catalog() {
+	for _, t := range catalog {
 		known[t.Name] = true
 	}
 	out := make([]core.ToolStat, 0, len(stats))
@@ -110,7 +109,7 @@ func (s *Server) toolStats(w http.ResponseWriter, r *http.Request, _ auth.User) 
 		s.internal(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, ToolStatsResponse{Days: days, Stats: foldUnknownTools(stats)})
+	writeJSON(w, http.StatusOK, ToolStatsResponse{Days: days, Stats: foldUnknownTools(stats, s.Runner.Catalog())})
 }
 
 func (s *Server) saveSearchBackend(w http.ResponseWriter, r *http.Request, create bool) {

@@ -133,8 +133,12 @@ func run(log *slog.Logger) error {
 	vaults.Start(ctx)
 
 	bus := eventbus.New()
+	mods, err := modules()
+	if err != nil {
+		return err
+	}
 	runner := orchestrator.New(orchestrator.Options{
-		Store: st, Bus: bus, Endpoints: endpoints, Tools: toolCfg, Sandbox: sandboxes, Prompts: promptCfg, Remote: remotes, Plugins: pluginMgr, Vault: vaults, Layers: layers,
+		Store: st, Bus: bus, Endpoints: endpoints, Tools: toolCfg, Sandbox: sandboxes, Prompts: promptCfg, Remote: remotes, Plugins: pluginMgr, Vault: vaults, Modules: mods, Layers: layers,
 		MaxTurns: cfg.MaxTurns, RunTimeout: time.Duration(cfg.RunTimeoutMin) * time.Minute,
 		Limits: func() (int, int, time.Duration) {
 			l := runLimits.Get()
@@ -148,7 +152,7 @@ func run(log *slog.Logger) error {
 		Log: log,
 	})
 
-	apiServer := &api.Server{Store: st, Bus: bus, Runner: runner, Endpoints: endpoints, Tools: toolCfg, Sandbox: sandboxes, Prompts: promptCfg, Layers: layers, Remote: remotes, Plugins: pluginMgr, Vault: vaults, Limits: runLimits, Log: log}
+	apiServer := &api.Server{Store: st, Bus: bus, Runner: runner, Endpoints: endpoints, Tools: toolCfg, Sandbox: sandboxes, Prompts: promptCfg, Layers: layers, Remote: remotes, Plugins: pluginMgr, Vault: vaults, Modules: mods, Limits: runLimits, Log: log}
 	apiServer.Chats = orchestrator.NewChatManager(runner, st, func(ctx context.Context) (core.CommanderModel, error) {
 		var cm core.CommanderModel
 		err := st.GetSetting(ctx, "commander", &cm)

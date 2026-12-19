@@ -46,6 +46,8 @@ type ProgressInput struct {
 	// Files is what the run has on disk: its team NAS and the members'
 	// computers, as the sandbox listed them.
 	Files []string
+	// traits words the modules' tools (ToolTrait.Progress).
+	traits traitTable
 }
 
 // progressOutcome is what became of one tool call.
@@ -65,6 +67,7 @@ type progressAction struct {
 	input   json.RawMessage
 	outcome progressOutcome
 	output  string // the result's text, for the blocked line
+	say     string // how a module words this tool (ToolTrait.Progress)
 }
 
 // buildProgressSnapshot turns what a run left behind into its snapshot. It is
@@ -79,7 +82,7 @@ func buildProgressSnapshot(in ProgressInput) core.ProgressSnapshot {
 		Done: []string{}, InProgress: []string{}, Blocked: []string{}, NextSteps: []string{}, Artifacts: []string{},
 	}
 
-	actions := progressActions(in.Events)
+	actions := progressActions(in.Events, in.traits)
 	snap.Assembled = len(actions) > 0
 	if !snap.Assembled {
 		snap.Note = "这次执行没有留下工具调用记录（可能第一回合就断了），快照只能记下状态和错误。"
@@ -109,7 +112,7 @@ func buildProgressSnapshot(in ProgressInput) core.ProgressSnapshot {
 
 // progressActions pairs every tool.called with its tool.result, in the order
 // the calls were made.
-func progressActions(events []core.Event) []progressAction {
+func progressActions(events []core.Event, tr traitTable) []progressAction {
 	at := map[string]int{} // call ID → index in out
 	var out []progressAction
 	for _, ev := range events {
@@ -120,7 +123,7 @@ func progressActions(events []core.Event) []progressAction {
 				continue
 			}
 			at[p.CallID] = len(out)
-			out = append(out, progressAction{name: p.Name, input: p.Input})
+			out = append(out, progressAction{name: p.Name, input: p.Input, say: tr[p.Name].Progress})
 		case core.EvToolResult:
 			var p core.ToolResultPayload
 			if json.Unmarshal(ev.Payload, &p) != nil {
@@ -179,6 +182,9 @@ func commandFailed(content string) (bool, string) {
 // progressPhrase says in a few words what a tool call did, the way a person
 // would describe it ("运行 npm run typecheck", "写了 report.md").
 func progressPhrase(a progressAction) string {
+	if a.say != "" {
+		return a.say
+	}
 	switch a.name {
 	case "sandbox_run", "remote_run":
 		if cmd := firstLine(toolArg(a.input, "command")); cmd != "" {
@@ -443,7 +449,7 @@ func (r *Runner) buildProgress(rs *runState, result core.RunFinishedPayload) (co
 	if !keepsProgress(result.Status) {
 		return core.ProgressSnapshot{}, false
 	}
-	in := ProgressInput{Status: result.Status, Error: result.Error, Turns: result.Turns, InterruptedAt: time.Now()}
+	in := ProgressInput{Status: result.Status, Error: result.Error, Turns: result.Turns, InterruptedAt: time.Now(), traits: r.traits}
 	// Reading the tail of the log and the file listing must never hold up the
 	// end of a run: both are best-effort, under their own budget.
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
@@ -630,7 +636,7 @@ func (r *Runner) snapshotAfterRestart(ctx context.Context, runID string) {
 		return
 	}
 	turns := 0
-	in := ProgressInput{Status: run.Status, Error: run.Error, InterruptedAt: time.Now()}
+	in := ProgressInput{Status: run.Status, Error: run.Error, InterruptedAt: time.Now(), traits: r.traits}
 	if src, ok := r.store.(recentEventStore); ok {
 		if evs, err := src.RecentRunEvents(ctx, runID, snapshotTailEvents); err == nil {
 			in.Events = evs

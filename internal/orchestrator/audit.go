@@ -729,7 +729,7 @@ func (ar *auditRun) submit(ctx context.Context, in auditSubmit) (string, error) 
 }
 
 // riskReasons says why a finished team run is worth an audit (none: not).
-func riskReasons(run core.Run, evs []core.Event) []string {
+func riskReasons(run core.Run, evs []core.Event, tr traitTable) []string {
 	var out []string
 	add := func(s string) {
 		for _, x := range out {
@@ -765,6 +765,8 @@ func riskReasons(run core.Run, evs []core.Event) []string {
 				add("用了远程电脑")
 			case strings.HasPrefix(p.Name, "wallet_"):
 				add("动了金库")
+			case tr[p.Name].Audit != "":
+				add(tr[p.Name].Audit)
 			}
 			if strings.Contains(p.Content, otherRunWarning) {
 				add("访问了其他任务的目录")
@@ -806,7 +808,7 @@ func (r *Runner) maybeAudit(runID string) {
 	if err != nil {
 		return
 	}
-	reasons := riskReasons(run, evs)
+	reasons := riskReasons(run, evs, r.traits)
 	if len(reasons) == 0 {
 		return
 	}

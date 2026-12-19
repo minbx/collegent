@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +15,7 @@ import (
 	"github.com/minbx/collegent/internal/config"
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/prompts"
 	"github.com/minbx/collegent/internal/provider"
 	"github.com/minbx/collegent/internal/sandbox"
@@ -88,6 +88,8 @@ type Runner struct {
 	plugins    PluginService
 	approvals  runApprovals // plugin calls waiting for a person
 	vault      VaultService
+	mods       *module.Registry
+	traits     traitTable
 	layers     PromptLayers
 	maxTurns   int
 	runTimeout time.Duration
@@ -134,19 +136,21 @@ var errServerShutdown = errors.New("server shutting down")
 var errPausedByUser = errors.New("paused by user")
 
 type Options struct {
-	Store      Store
-	Bus        *eventbus.Bus
-	Endpoints  Endpoints
-	BaseTools  []tools.Tool // used when Tools is nil
-	Tools      ToolSource
-	Sandbox    SandboxService // nil: no sandboxes
-	Prompts    PromptSource   // nil: built-in prompts
-	Remote     RemoteService  // nil: no remote computers
-	Plugins    PluginService  // nil: no plugins
-	Vault      VaultService   // nil: no wallets
-	Layers     PromptLayers   // nil: only the admin's defaults
-	MaxTurns   int            // per agent task
-	RunTimeout time.Duration  // wall-clock limit per run
+	Store     Store
+	Bus       *eventbus.Bus
+	Endpoints Endpoints
+	BaseTools []tools.Tool // used when Tools is nil
+	Tools     ToolSource
+	Sandbox   SandboxService // nil: no sandboxes
+	Prompts   PromptSource   // nil: built-in prompts
+	Remote    RemoteService  // nil: no remote computers
+	Plugins   PluginService  // nil: no plugins
+	Vault     VaultService   // nil: no wallets
+	// Modules are the features registered in cmd/server/modules.go.
+	Modules    *module.Registry
+	Layers     PromptLayers  // nil: only the admin's defaults
+	MaxTurns   int           // per agent task
+	RunTimeout time.Duration // wall-clock limit per run
 	// Limits returns the limits currently saved in the web UI. It is called
 	// when a run starts, so a saved change applies to the next run without a
 	// restart; nil keeps MaxTurns / RunTimeout.
@@ -165,7 +169,7 @@ type Options struct {
 func New(o Options) *Runner {
 	ctx, stop := context.WithCancelCause(context.Background())
 	r := &Runner{
-		store: o.Store, bus: o.Bus, endpoints: o.Endpoints, baseTools: o.BaseTools, toolSource: o.Tools, sandbox: o.Sandbox, prompts: o.Prompts, remote: o.Remote, plugins: o.Plugins, vault: o.Vault, layers: o.Layers,
+		store: o.Store, bus: o.Bus, endpoints: o.Endpoints, baseTools: o.BaseTools, toolSource: o.Tools, sandbox: o.Sandbox, prompts: o.Prompts, remote: o.Remote, plugins: o.Plugins, vault: o.Vault, mods: o.Modules, traits: newTraitTable(o.Modules), layers: o.Layers,
 		maxTurns: o.MaxTurns, runTimeout: o.RunTimeout, limits: o.Limits, turnsUnlimited: o.TurnsUnlimited, restartPolicy: o.RestartPolicy, newSess: o.Sessions, log: o.Log,
 		baseCtx: ctx, stop: stop, cancels: map[string]context.CancelCauseFunc{}, pauses: map[string]string{}, solos: map[string]*soloInbox{},
 	}
@@ -454,6 +458,7 @@ func (r *Runner) Start(ctx context.Context, req StartRequest) (core.Run, error) 
 		}
 	}
 	rs.skills = r.loadSkills(ctx, rs.project)
+	r.loadModules(ctx, rs)
 	if rs.hub != nil {
 		rs.hub.track(run.ID)
 		if len(req.Reads) > 0 {
@@ -742,7 +747,14 @@ func (r *Runner) runSolo(ctx context.Context, rs *runState, s seat, prompt strin
 // runSoloWith runs a single agent; with resume it restores what the agent
 // already knew and tells it to carry on instead of starting over.
 func (r *Runner) runSoloWith(ctx context.Context, rs *runState, s seat, prompt string, resume *soloResume) core.RunFinishedPayload {
-	a, err := r.newAgent(rs, s, r.system(ctx, rs, prompts.Researcher, s, map[string]string{"tools": toolNotes(prompts.Researcher, rs.mission.UseKB, rs.sandboxOn, nil) + visionLine(rs.sandboxOn, s.model.Vision, prompts.Researcher) + skillLine(rs.skills)}), tools.NewRegistry(slices.Concat(rs.research, r.ownTools(rs, s.info.ID), r.sandboxTools(rs, s.info.ID, sandbox.AccessSolo), r.imageTools(rs, s, sandbox.AccessSolo))...))
+	ms := moduleSeat(rs, prompts.Researcher, s.info.ID)
+	notes := r.arrangeLines(ms, map[string]string{
+		"notes": toolNotes(prompts.Researcher, rs.mission.UseKB, rs.sandboxOn, nil), "vision": visionLine(rs.sandboxOn, s.model.Vision, prompts.Researcher), "skills": skillLine(rs.skills),
+	})
+	sys := r.system(ctx, rs, prompts.Researcher, s, map[string]string{"tools": notes})
+	a, err := r.newAgent(rs, s, sys, tools.NewRegistry(r.arrangeTools(ctx, ms, map[string][]tools.Tool{
+		"research": rs.research, "own": r.ownTools(rs, s.info.ID), "sandbox": r.sandboxTools(rs, s.info.ID, sandbox.AccessSolo), "image": r.imageTools(rs, s, sandbox.AccessSolo),
+	})...))
 	if err != nil {
 		return core.RunFinishedPayload{Status: core.RunFailed, Error: err.Error()}
 	}
@@ -806,6 +818,7 @@ func (r *Runner) runSoloWith(ctx context.Context, rs *runState, s seat, prompt s
 // ---- per-run state shared by its agents ----
 
 type runState struct {
+	modState
 	// privateBriefs: material for one member only, by member name (private.go).
 	privateBriefs map[string]string
 	id            string

@@ -3,7 +3,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net"
@@ -19,6 +18,7 @@ import (
 	"github.com/minbx/collegent/internal/auth"
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/orchestrator"
 	"github.com/minbx/collegent/internal/plugins"
 	"github.com/minbx/collegent/internal/prompts"
@@ -45,8 +45,11 @@ type Server struct {
 	Remote    *remote.Manager
 	Plugins   *plugins.Manager
 	Vault     *vault.Manager
-	Limits    *runlimits.Store // per-run turn / time limits, editable in the settings page
-	Log       *slog.Logger
+	// Modules are the features registered in cmd/server/modules.go; their
+	// routes are served beside these (module.RouteProvider).
+	Modules *module.Registry
+	Limits  *runlimits.Store // per-run turn / time limits, editable in the settings page
+	Log     *slog.Logger
 	// SkillGitHub fetches skill folders from GitHub for import; nil means github.com.
 	SkillGitHub *skillpkg.GitHub
 
@@ -230,6 +233,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/users", admin(s.createUser))
 	mux.HandleFunc("PUT /api/users/{id}", admin(s.updateUser))
 	mux.HandleFunc("DELETE /api/users/{id}", admin(s.deleteUser))
+	s.moduleRoutes(mux)
 	return s.logRequests(mux)
 }
 
@@ -594,11 +598,7 @@ func (s *Server) send(ctx context.Context, conn *websocket.Conn, m WSMessage) er
 // ---- helpers ----
 
 func decodeBody(w http.ResponseWriter, r *http.Request, v any) bool {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(v); err != nil {
-		writeErr(w, http.StatusBadRequest, "invalid JSON body")
-		return false
-	}
-	return true
+	return module.DecodeBody(w, r, v)
 }
 
 func (s *Server) internal(w http.ResponseWriter, err error) {
@@ -606,12 +606,7 @@ func (s *Server) internal(w http.ResponseWriter, err error) {
 	writeErr(w, http.StatusInternalServerError, "internal error")
 }
 
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
-}
+func writeJSON(w http.ResponseWriter, status int, v any) { module.WriteJSON(w, status, v) }
 
 func writeErr(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, ErrorResponse{Error: msg})

@@ -1,0 +1,146 @@
+package orchestrator
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/module"
+	"github.com/minbx/collegent/internal/prompts"
+	"github.com/minbx/collegent/internal/tools"
+)
+
+// probe is a module that uses every extension point and remembers what it
+// was asked.
+type probe struct {
+	mu     sync.Mutex
+	loaded []string // run IDs LoadRun saw
+	seats  []module.Seat
+}
+
+type probeKey struct{}
+
+func (p *probe) ID() string { return "probe" }
+
+func (p *probe) LoadRun(_ context.Context, r module.Run) {
+	p.mu.Lock()
+	p.loaded = append(p.loaded, r.ID())
+	p.mu.Unlock()
+	r.SetValue(probeKey{}, "loaded:"+r.TeamID())
+}
+
+func (p *probe) Tools(_ context.Context, s module.Seat) []tools.Tool {
+	p.mu.Lock()
+	p.seats = append(p.seats, s)
+	p.mu.Unlock()
+	return []tools.Tool{fakeTool{name: "probe_" + string(s.Role), fn: func(json.RawMessage) (string, error) { return "ok", nil }}}
+}
+
+func (p *probe) PromptLine(s module.Seat) string {
+	v, _ := s.Run.Value(probeKey{}).(string)
+	return "\n- PROBE " + string(s.Role) + " " + v
+}
+
+func (p *probe) ToolTraits() []module.ToolTrait {
+	return []module.ToolTrait{{Name: "probe_member", Group: "probe", Catalog: "试探工具", Risky: true, ReadOnly: false, Progress: "试探了一下", Audit: "用了试探工具"}}
+}
+
+func TestModulesJoinRunsAndTheirLayouts(t *testing.T) {
+	st, bus, p := newMemStore(), eventbus.New(), &probe{}
+	r := New(Options{Store: st, Bus: bus, Endpoints: testEndpoints, BaseTools: webTools(st), Modules: module.MustRegistry(p)})
+	done := make(chan bool)
+	go func() { done <- waitFinished(t, bus) }()
+	time.Sleep(10 * time.Millisecond)
+	if _, err := r.Start(context.Background(), StartRequest{Prompt: "q", Team: testTeam(1)}); err != nil {
+		t.Fatal(err)
+	}
+	<-done
+	r.Shutdown(5 * time.Second)
+
+	if len(p.loaded) != 1 || p.loaded[0] != "run-1" {
+		t.Fatalf("LoadRun once per run: %v", p.loaded)
+	}
+	roles := map[prompts.Role]bool{}
+	for _, s := range p.seats {
+		roles[s.Role] = true
+		if s.Run.ID() != "run-1" || s.Run.TeamID() != "team-1" || s.Gate != nil {
+			t.Errorf("seat %+v", s)
+		}
+	}
+	if !roles[prompts.Member] || !roles[prompts.Leader] {
+		t.Errorf("both the leader and the member were asked: %v", roles)
+	}
+	started := map[string]core.AgentStartedPayload{}
+	for _, ev := range st.events {
+		if ev.Type == core.EvAgentStarted {
+			var a core.AgentStartedPayload
+			_ = json.Unmarshal(ev.Payload, &a)
+			started[a.Agent.ID] = a
+		}
+	}
+	m := started["member-1"]
+	// Where it stands among them is TestArrangeFollowsTheLayout's.
+	if !slices.Contains(m.Tools, "probe_member") || !slices.Contains(started["leader"].Tools, "probe_leader") {
+		t.Errorf("the module's tools: %v", m.Tools)
+	}
+	if !strings.Contains(m.System, "\n- PROBE member loaded:team-1") {
+		t.Error("the prompt line, with what LoadRun kept, is in the member's system prompt")
+	}
+
+	// Traits reach the catalog, the restart policy, the progress snapshot and audits.
+	if !slices.ContainsFunc(r.Catalog(), func(c core.ToolInfo) bool { return c.Name == "probe_member" && c.Description == "试探工具" }) {
+		t.Error("catalog")
+	}
+	call, _ := json.Marshal(core.ToolCalledPayload{Name: "probe_member", CallID: "c1"})
+	evs := []core.Event{{Type: core.EvToolCalled, AgentID: "member-1", Payload: call}}
+	if got := riskyUnsure(map[string][]pendingOp{"member-1": pendingFrom(evs, "member-1", r.traits)}); len(got) != 1 {
+		t.Errorf("a risky module tool without a result holds the run: %v", got)
+	}
+	if got := progressActions(evs, r.traits); len(got) != 1 || progressPhrase(got[0]) != "试探了一下" {
+		t.Errorf("progress wording: %+v", got)
+	}
+	res, _ := json.Marshal(core.ToolResultPayload{Name: "probe_member"})
+	if got := riskReasons(core.Run{Status: core.RunSucceeded}, []core.Event{{Type: core.EvToolResult, Payload: res}}, r.traits); !slices.Contains(got, "用了试探工具") {
+		t.Errorf("audit reason: %v", got)
+	}
+}
+
+func TestArrangeFollowsTheLayout(t *testing.T) {
+	reg := module.MustRegistry(named("late"), named("mid"))
+	layouts := map[prompts.Role][]string{prompts.Member: {"a", "mid", "b"}}
+	var got []string
+	arrange(reg, prompts.Member, layouts, map[string]string{"b": "B", "a": "A"},
+		func(s string) { got = append(got, s) },
+		func(m module.Module) { got = append(got, m.ID()) })
+	if strings.Join(got, " ") != "A mid B late" {
+		t.Errorf("layout order, then unnamed modules: %v", got)
+	}
+}
+
+func TestTheCommanderGetsItsGate(t *testing.T) {
+	p := &probe{}
+	cs := newChatStore(*testTeam(1))
+	r := New(Options{Store: cs, Bus: eventbus.New(), Endpoints: testEndpoints, BaseTools: webTools(cs.memStore), RunTimeout: time.Minute, Modules: module.MustRegistry(p)})
+	t.Cleanup(func() { r.Shutdown(5 * time.Second) })
+	m := NewChatManager(r, cs, mockCommander)
+	cs.addConv("c")
+	say(t, cs, m, "c", "你好")
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.seats) == 0 || p.seats[0].Role != prompts.Commander || p.seats[0].Gate == nil || p.seats[0].Run.ID() != "c" {
+		t.Fatalf("the Commander's seat: %+v", p.seats)
+	}
+	if _, err := p.seats[0].Gate.FindTeam(context.Background(), "红队"); err != nil {
+		t.Errorf("the gate finds teams: %v", err)
+	}
+}
+
+type named string
+
+func (n named) ID() string { return string(n) }

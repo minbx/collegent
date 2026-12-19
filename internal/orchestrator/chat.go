@@ -14,6 +14,7 @@ import (
 
 	"github.com/minbx/collegent/internal/config"
 	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/prompts"
 	"github.com/minbx/collegent/internal/provider"
 	"github.com/minbx/collegent/internal/skillpkg"
@@ -459,7 +460,12 @@ func (m *ChatManager) build(ctx context.Context, cs *chatState, conv core.Conver
 		research = nil
 	}
 	rs := &runState{id: conv.ID, r: m.r, conv: true, usage: conv.Usage, cost: conv.CostUSD, research: research, project: cs.project}
-	reg := tools.NewRegistry(slices.Concat(research, m.commanderTools(conv.ID, cs), m.remoteTools(conv.ID, cs), m.pluginTools(conv.ID, cs), m.vaultTools(conv.ID, cs), m.fileTools(cs), m.promptTools(conv.ID, cs), m.defaultPromptTools(conv.ID, cs), m.skillTools(conv.ID, cs))...)
+	cseat := module.Seat{Role: prompts.Commander, AgentID: "commander", Run: runView{rs}, Gate: commanderGate{m: m, conv: conv.ID, cs: cs}}
+	reg := tools.NewRegistry(m.r.arrangeTools(ctx, cseat, map[string][]tools.Tool{
+		"research": research, "commander": m.commanderTools(conv.ID, cs), "remote": m.remoteTools(conv.ID, cs), "plugins": m.pluginTools(conv.ID, cs),
+		"vault": m.vaultTools(conv.ID, cs), "files": m.fileTools(cs), "prompts": m.promptTools(conv.ID, cs), "default-prompts": m.defaultPromptTools(conv.ID, cs),
+		"skills": m.skillTools(conv.ID, cs),
+	})...)
 	a, err := m.r.newAgent(rs, s, m.r.system(ctx, rs, prompts.Commander, s, nil), reg)
 	if err != nil {
 		return err

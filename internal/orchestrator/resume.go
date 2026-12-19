@@ -471,6 +471,7 @@ func (r *Runner) Resume(ctx context.Context, req ResumeRequest) (core.Run, error
 		rs.hasWallet = err == nil && len(ws) > 0
 	}
 	rs.skills = r.loadSkills(ctx, rs.project)
+	r.loadModules(ctx, rs)
 	rs.pastTurns = r.lastTurns(ctx, run.ID)
 	by := req.By
 	if by == "" {

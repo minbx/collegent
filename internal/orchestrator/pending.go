@@ -34,6 +34,9 @@ type pendingOp struct {
 	Result string
 	Done   bool // a result was logged
 	IsErr  bool
+	// readOnly / risky: the tool's traits, from the platform's lists and the
+	// modules' (traitTable).
+	readOnly, risky bool
 }
 
 // readOnlyTools can be repeated without consequences.
@@ -74,7 +77,7 @@ func (r *Runner) pendingOps(ctx context.Context, runID string, hs map[string]sto
 			r.log.Warn("read the calls a resumed agent does not remember", "run", runID, "agent", agentID, "err", err)
 			continue
 		}
-		if ops := pendingFrom(evs, agentID); len(ops) > 0 {
+		if ops := pendingFrom(evs, agentID, r.traits); len(ops) > 0 {
 			out[agentID] = ops
 		}
 	}
@@ -82,7 +85,7 @@ func (r *Runner) pendingOps(ctx context.Context, runID string, hs map[string]sto
 }
 
 // pendingFrom pairs one agent's tool.called and tool.result events by call ID.
-func pendingFrom(evs []core.Event, agentID string) []pendingOp {
+func pendingFrom(evs []core.Event, agentID string, tr traitTable) []pendingOp {
 	var ops []pendingOp
 	byCall := map[string]int{}
 	for _, ev := range evs {
@@ -96,7 +99,7 @@ func pendingFrom(evs []core.Event, agentID string) []pendingOp {
 				continue
 			}
 			byCall[p.CallID] = len(ops)
-			ops = append(ops, pendingOp{Name: p.Name, Input: clipLine(compactJSON(p.Input), 200)})
+			ops = append(ops, pendingOp{Name: p.Name, Input: clipLine(compactJSON(p.Input), 200), readOnly: tr.readOnly(p.Name), risky: tr.risky(p.Name)})
 		case core.EvToolResult:
 			var p core.ToolResultPayload
 			if json.Unmarshal(ev.Payload, &p) != nil {
@@ -128,7 +131,7 @@ func riskyUnsure(ops map[string][]pendingOp) []string {
 	var out []string
 	for agent, list := range ops {
 		for _, op := range list {
-			if !op.Done && riskyTools[op.Name] {
+			if !op.Done && (op.risky || riskyTools[op.Name]) {
 				out = append(out, fmt.Sprintf("%s 的 %s %s", agent, op.Name, op.Input))
 			}
 		}
@@ -145,9 +148,9 @@ func pendingText(ops []pendingOp) string {
 	b.WriteString("【平台记录：中断前这些操作没来得及存进你的记忆】\n")
 	for _, op := range ops {
 		switch {
-		case readOnlyTools[op.Name] && op.Done:
+		case (op.readOnly || readOnlyTools[op.Name]) && op.Done:
 			fmt.Fprintf(&b, "- 已执行（只读，需要可以再查）：%s %s\n", op.Name, op.Input)
-		case readOnlyTools[op.Name]:
+		case op.readOnly || readOnlyTools[op.Name]:
 			fmt.Fprintf(&b, "- 没有返回结果（只读，可以放心重做）：%s %s\n", op.Name, op.Input)
 		case op.Done:
 			state := "已执行"

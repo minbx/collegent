@@ -192,7 +192,7 @@ func TestPromptSnapshots(t *testing.T) {
 			}
 		}
 	}
-	traits := toolTraits(got)
+	traits := toolTraits(got, newTraitTable(nil), Catalog())
 	tpath := filepath.Join(dir, "tool-traits.txt")
 	if *updatePrompts {
 		if err := os.WriteFile(tpath, []byte(traits), 0o644); err != nil {
@@ -267,10 +267,10 @@ var toolHeading = regexp.MustCompile(`(?m)^## (\S+)$`)
 // (read-only) or must hold for a person (risky), whether the progress
 // snapshot skips it and how it words a call, and the reason an audit gives
 // for a run that used it.
-func toolTraits(got map[string]map[string]string) string {
+func toolTraits(got map[string]map[string]string, tr traitTable, all []core.ToolInfo) string {
 	catalog := map[string]core.ToolInfo{}
 	names := map[string]bool{}
-	for _, c := range Catalog() {
+	for _, c := range all {
 		catalog[c.Name] = c
 		names[c.Name] = true
 	}
@@ -281,21 +281,21 @@ func toolTraits(got map[string]map[string]string) string {
 			}
 		}
 	}
-	base := strings.Join(riskReasons(core.Run{Status: core.RunSucceeded}, nil), "|")
+	base := strings.Join(riskReasons(core.Run{Status: core.RunSucceeded}, nil, tr), "|")
 	var lines []string
 	for name := range names {
 		raw, _ := json.Marshal(core.ToolResultPayload{Name: name})
-		audit := strings.Join(riskReasons(core.Run{Status: core.RunSucceeded}, []core.Event{{Type: core.EvToolResult, Payload: raw}}), "|")
+		audit := strings.Join(riskReasons(core.Run{Status: core.RunSucceeded}, []core.Event{{Type: core.EvToolResult, Payload: raw}}, tr), "|")
 		if audit == base {
 			audit = "-"
 		}
 		c := catalog[name]
 		lines = append(lines, fmt.Sprintf("%s\tcatalog=%s:%s\treadonly=%v\trisky=%v\tquiet=%v\tprogress=%s\taudit=%s",
-			name, c.Group, c.Description, readOnlyTools[name], riskyTools[name], progressQuiet(name), progressPhrase(progressAction{name: name}), audit))
+			name, c.Group, c.Description, tr.readOnly(name), tr.risky(name), progressQuiet(name), progressPhrase(progressAction{name: name, say: tr[name].Progress}), audit))
 	}
 	slices.Sort(lines)
 	var cat []string
-	for _, c := range Catalog() {
+	for _, c := range all {
 		cat = append(cat, c.Name)
 	}
 	return strings.Join(lines, "\n") + "\n\ncatalog order: " + strings.Join(cat, " ") + "\n"

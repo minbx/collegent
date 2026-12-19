@@ -84,9 +84,10 @@ func guards(e ast.Expr) string {
 		}
 		switch f := c.Fun.(type) {
 		case *ast.Ident:
-			names = append(names, f.Name)
+			names = append(names, lowerFirst(f.Name))
 		case *ast.SelectorExpr:
-			names = append(names, f.Sel.Name)
+			// A module's routes use h.Admin(...) where the API uses admin(...).
+			names = append(names, lowerFirst(f.Sel.Name))
 		default:
 			names = append(names, "?")
 		}
@@ -96,6 +97,13 @@ func guards(e ast.Expr) string {
 		return "public"
 	}
 	return strings.Join(names, " ")
+}
+
+func lowerFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToLower(s[:1]) + s[1:]
 }
 
 // TestRoutes keeps the list of HTTP routes and their guards. A route that
@@ -183,7 +191,7 @@ var (
 	// foundation: shared types and plumbing every other layer may use.
 	foundation = []string{"db", "internal/core", "internal/config", "internal/secret", "internal/eventbus", "internal/auth",
 		"internal/health", "internal/fetcher", "internal/skillpkg", "internal/store", "internal/store/dbgen",
-		"internal/tools", "internal/provider", "internal/prompts", "internal/toolcfg", "internal/runlimits", "internal/settings"}
+		"internal/tools", "internal/provider", "internal/prompts", "internal/module", "internal/toolcfg", "internal/runlimits", "internal/settings"}
 	// features: one capability each, used by the orchestrator and the API.
 	features = []string{"internal/remote", "internal/vault", "internal/plugins", "internal/sandbox", "internal/dossier",
 		"internal/cost", "internal/kb"}

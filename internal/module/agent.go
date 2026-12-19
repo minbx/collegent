@@ -1,0 +1,126 @@
+package module
+
+import (
+	"context"
+	"errors"
+
+	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/prompts"
+	"github.com/minbx/collegent/internal/tools"
+)
+
+// Role is the kind of agent a contribution is for: prompts.Researcher (a
+// solo run), Member, Leader, Commander or Auditor.
+type Role = prompts.Role
+
+// Run is what a module sees of the run, or the Commander's conversation, an
+// agent works in.
+type Run interface {
+	ID() string
+	ProjectID() string
+	// TeamID is "" for solo runs and the Commander.
+	TeamID() string
+	// Value and SetValue keep what a module loaded for this run (RunLoader),
+	// under a key of the module's own unexported type.
+	Value(key any) any
+	SetValue(key, v any)
+}
+
+// Seat is the agent a contribution is for.
+type Seat struct {
+	Role    Role
+	AgentID string
+	Run     Run
+	// Gate is the Commander's approvals; nil for every other role.
+	Gate Gate
+}
+
+// ToolProvider gives an agent tools. The platform places them by the
+// module's ID in its layout for the role, so agents keep getting their
+// tools in the same order.
+type ToolProvider interface {
+	Module
+	Tools(ctx context.Context, s Seat) []tools.Tool
+}
+
+// PromptProvider adds to the {{tools}} part of an agent's system prompt,
+// placed like its tools. "" adds nothing.
+type PromptProvider interface {
+	Module
+	PromptLine(s Seat) string
+}
+
+// RunLoader is called when a run starts and when it is resumed, before any
+// agent is made: what a module needs to know for the whole run is loaded
+// here, once, and kept with Run.SetValue.
+type RunLoader interface {
+	Module
+	LoadRun(ctx context.Context, r Run)
+}
+
+// ToolTrait is what the platform knows about a tool besides its spec.
+type ToolTrait struct {
+	Name string
+	// Group and Catalog are its line on the admin tools page; a tool with no
+	// Catalog line is not listed.
+	Group, Catalog string
+	// ReadOnly: a resumed run may simply repeat the call.
+	ReadOnly bool
+	// Risky: it has consequences outside the platform that cannot be taken
+	// back, so a run unsure whether it went through holds for a person.
+	Risky bool
+	// Progress is how the progress snapshot words a call; "" words it
+	// "调用了 <name>".
+	Progress string
+	// Audit is the risk reason an audit gives for a run that used it.
+	Audit string
+}
+
+// TraitProvider says what is known about the tools a module gives.
+type TraitProvider interface {
+	Module
+	ToolTraits() []ToolTrait
+}
+
+// Gate is how the Commander's actions are approved: what the user asked
+// for runs at once; what the Commander does on its own initiative, and
+// anything marked Always, waits for the user in the UI.
+type Gate interface {
+	// Pass returns once the action may go ahead. A refusal is an error that
+	// Declined turns into the tool's answer.
+	Pass(ctx context.Context, a Action) (Approval, error)
+	// Done records on the approval card how the approved action went;
+	// failure is "" when it succeeded.
+	Done(a Approval, failure string)
+	// FindTeam resolves a team the user or the Commander named.
+	FindTeam(ctx context.Context, ref string) (core.Team, error)
+}
+
+// Action is something the Commander is about to do.
+type Action struct {
+	Name, Title, Detail, Reason string
+	// Explicit: the user asked for exactly this.
+	Explicit bool
+	// Always: ask even when the user asked for it.
+	Always bool
+}
+
+// Approval is a passed gate, handed back to Done.
+type Approval struct {
+	ID, By, Comment string
+}
+
+// NotApproved is a gate refusal, with what the model should be told.
+type NotApproved struct{ Msg string }
+
+func (e NotApproved) Error() string { return e.Msg }
+
+// Declined turns a gate refusal into a normal tool result and passes any
+// other error on.
+func Declined(err error) (string, error) {
+	var na NotApproved
+	if errors.As(err, &na) {
+		return na.Msg, nil
+	}
+	return "", err
+}

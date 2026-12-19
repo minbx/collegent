@@ -108,7 +108,7 @@ func TestAuditorReadsTheRecordAndItsReferencesAreChecked(t *testing.T) {
 	in, _ := json.Marshal(confidentialInput{Text: "队长第二次让我做同一件做不到的事"})
 	emit("member-1", core.EvToolCalled, core.ToolCalledPayload{Name: ventTool, Input: in})
 
-	reasons := riskReasons(core.Run{Status: core.RunSucceeded, Report: cs.report}, cs.events)
+	reasons := riskReasons(core.Run{Status: core.RunSucceeded, Report: cs.report}, cs.events, nil)
 	if strings.Join(reasons, "|") != "队员报告过阻碍|有成员写了树洞" {
 		t.Fatalf("risk reasons: %v", reasons)
 	}

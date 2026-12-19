@@ -431,11 +431,19 @@ func (r *Runner) runTeamWith(ctx context.Context, rs *runState, leader seat, mem
 		missionTools = func(string) []tools.Tool { return nil }
 	}
 	t.makeMember = func(ctx context.Context, s seat) (*agent, error) {
-		reg := tools.NewRegistry(slices.Concat(rs.research, t.memberTools(s.info.ID), []tools.Tool{confidentialTool()}, r.ownTools(rs, s.info.ID),
-			r.sandboxTools(rs, s.info.ID, sandbox.AccessMember), r.imageTools(rs, s, sandbox.AccessMember), r.remoteTools(rs, s.info.ID), r.pluginTools(rs), missionTools(s.info.ID), r.vaultTools(rs, s.info.ID, false))...)
+		ms := moduleSeat(rs, prompts.Member, s.info.ID)
+		reg := tools.NewRegistry(r.arrangeTools(ctx, ms, map[string][]tools.Tool{
+			"research": rs.research, "team": t.memberTools(s.info.ID), "confidential": {confidentialTool()}, "own": r.ownTools(rs, s.info.ID),
+			"sandbox": r.sandboxTools(rs, s.info.ID, sandbox.AccessMember), "image": r.imageTools(rs, s, sandbox.AccessMember), "remote": r.remoteTools(rs, s.info.ID),
+			"plugins": r.pluginTools(rs), "mission": missionTools(s.info.ID), "vault": r.vaultTools(rs, s.info.ID, false),
+		})...)
+		notes := r.arrangeLines(ms, map[string]string{
+			"notes": toolNotes(prompts.Member, rs.mission.UseKB, rs.sandboxOn, rs.remote), "vision": visionLine(rs.sandboxOn, s.model.Vision, prompts.Member),
+			"skills": skillLine(rs.skills), "mission": missionLine(rs.mission, false), "vault": walletLine(rs.hasWallet, false), "plugins": pluginLine(rs.plugins),
+			"breakthrough": breakthroughLine(t.sharingOn(), false), "chat": chatLine(t.chatOn()), "private": privateLine(rs.privateBriefs[s.info.Name]),
+		})
 		a, err := r.newAgent(rs, s, r.system(ctx, rs, prompts.Member, s, map[string]string{
-			"name": s.info.Name, "leader": leader.info.Name, "question": question,
-			"tools": toolNotes(prompts.Member, rs.mission.UseKB, rs.sandboxOn, rs.remote) + visionLine(rs.sandboxOn, s.model.Vision, prompts.Member) + skillLine(rs.skills) + missionLine(rs.mission, false) + walletLine(rs.hasWallet, false) + pluginLine(rs.plugins) + breakthroughLine(t.sharingOn(), false) + chatLine(t.chatOn()) + privateLine(rs.privateBriefs[s.info.Name]),
+			"name": s.info.Name, "leader": leader.info.Name, "question": question, "tools": notes,
 		}), reg)
 		if err != nil {
 			return nil, err
@@ -467,16 +475,24 @@ func (r *Runner) runTeamWith(ctx context.Context, rs *runState, leader seat, mem
 		t.members = append(t.members, m)
 		t.byName[s.info.Name] = m
 	}
+	ls := moduleSeat(rs, prompts.Leader, leader.info.ID)
+	leaderNotes := r.arrangeLines(ls, map[string]string{
+		"notes": toolNotes(prompts.Leader, rs.mission.UseKB, rs.sandboxOn, rs.remote), "vision": visionLine(rs.sandboxOn, leader.model.Vision, prompts.Leader),
+		"skills": skillLine(rs.skills), "mission": missionLine(rs.mission, true), "vault": walletLine(rs.hasWallet, true), "ask": askLine(rs),
+		"plugins": pluginLine(rs.plugins), "breakthrough": breakthroughLine(t.sharingOn(), true),
+	})
 	la, err := r.newAgent(rs, leader, r.system(ctx, rs, prompts.Leader, leader, map[string]string{
-		"name": leader.info.Name, "members": strings.Join(roster, "、"),
-		"tools": toolNotes(prompts.Leader, rs.mission.UseKB, rs.sandboxOn, rs.remote) + visionLine(rs.sandboxOn, leader.model.Vision, prompts.Leader) + skillLine(rs.skills) + missionLine(rs.mission, true) + walletLine(rs.hasWallet, true) + askLine(rs) + pluginLine(rs.plugins) + breakthroughLine(t.sharingOn(), true),
+		"name": leader.info.Name, "members": strings.Join(roster, "、"), "tools": leaderNotes,
 	}),
 		// The leader searches and reads the web and looks at the team's remote
 		// computers itself, to check what members report and to see where the
 		// work stands; writing code, running commands and changing files stay
 		// the members' work.
-		tools.NewRegistry(slices.Concat(t.leaderTools(), optional(t.askTool()), []tools.Tool{confidentialTool()}, rs.research, r.remoteTools(rs, leader.info.ID), r.ownTools(rs, leader.info.ID), r.sandboxTools(rs, leader.info.ID, sandbox.AccessNASRead), r.imageTools(rs, leader, sandbox.AccessNASRead),
-			r.pluginTools(rs), missionTools(leader.info.ID), r.vaultTools(rs, leader.info.ID, true))...))
+		tools.NewRegistry(r.arrangeTools(ctx, ls, map[string][]tools.Tool{
+			"team": t.leaderTools(), "ask": optional(t.askTool()), "confidential": {confidentialTool()}, "research": rs.research,
+			"remote": r.remoteTools(rs, leader.info.ID), "own": r.ownTools(rs, leader.info.ID), "sandbox": r.sandboxTools(rs, leader.info.ID, sandbox.AccessNASRead),
+			"image": r.imageTools(rs, leader, sandbox.AccessNASRead), "plugins": r.pluginTools(rs), "mission": missionTools(leader.info.ID), "vault": r.vaultTools(rs, leader.info.ID, true),
+		})...))
 	if err != nil {
 		return core.RunFinishedPayload{Status: core.RunFailed, Error: err.Error()}
 	}
