@@ -763,8 +763,6 @@ func riskReasons(run core.Run, evs []core.Event, tr traitTable) []string {
 			switch {
 			case p.Name == "remote_run":
 				add("用了远程电脑")
-			case strings.HasPrefix(p.Name, "wallet_"):
-				add("动了金库")
 			case tr[p.Name].Audit != "":
 				add(tr[p.Name].Audit)
 			}

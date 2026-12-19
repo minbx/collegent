@@ -28,8 +28,11 @@ import (
 	"github.com/minbx/collegent/internal/config"
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/provider"
 	"github.com/minbx/collegent/internal/store"
+	"github.com/minbx/collegent/internal/vault/vaultmod"
+	"github.com/minbx/collegent/internal/vault/vaulttest"
 )
 
 var updatePrompts = flag.Bool("update-prompts", false, "rewrite testdata/prompts from the current code")
@@ -143,9 +146,11 @@ func snapRemote() *fakeRemote {
 	return fr
 }
 
-func snapVault() *fakeVault {
-	return &fakeVault{wallets: []core.Wallet{{ID: "w1", Name: "红队金库", TeamID: "team-1", Status: core.WalletActive,
+// snapModules are the feature modules, with fakes behind them.
+func snapModules() *module.Registry {
+	vaults := &vaulttest.Fake{Wallets: []core.Wallet{{ID: "w1", Name: "红队金库", TeamID: "team-1", Status: core.WalletActive,
 		Address: "0x1111111111111111111111111111111111111111"}}}
+	return module.MustRegistry(vaultmod.New(vaults, nil))
 }
 
 func TestPromptSnapshots(t *testing.T) {
@@ -155,10 +160,10 @@ func TestPromptSnapshots(t *testing.T) {
 	got["solo-sandbox"] = snapRun(t, Options{Sandbox: &fakeSandbox{}, Tools: sandboxSource{}},
 		StartRequest{Prompt: "固态电池进展", Endpoint: "mock", Model: "mock-researcher"})
 	got["team"] = snapRun(t, Options{}, StartRequest{Prompt: "固态电池进展", Team: testTeam(1)})
-	got["team-all"] = snapRun(t, Options{Sandbox: &fakeSandbox{}, Tools: sandboxSource{}, Remote: snapRemote(), Vault: snapVault(), Plugins: snapPlugins()},
+	got["team-all"] = snapRun(t, Options{Sandbox: &fakeSandbox{}, Tools: sandboxSource{}, Remote: snapRemote(), Modules: snapModules(), Plugins: snapPlugins()},
 		StartRequest{Prompt: "固态电池进展", Team: testTeam(1)})
 	got["commander"] = snapCommander(t, Options{})
-	got["commander-all"] = snapCommander(t, Options{Remote: snapRemote(), Vault: snapVault(), Plugins: snapPlugins()})
+	got["commander-all"] = snapCommander(t, Options{Remote: snapRemote(), Modules: snapModules(), Plugins: snapPlugins()})
 	got["auditor"] = snapAuditor(t)
 
 	dir := filepath.Join("testdata", "prompts")
@@ -192,7 +197,8 @@ func TestPromptSnapshots(t *testing.T) {
 			}
 		}
 	}
-	traits := toolTraits(got, newTraitTable(nil), Catalog())
+	mods := snapModules()
+	traits := toolTraits(got, newTraitTable(mods), (&Runner{mods: mods}).Catalog())
 	tpath := filepath.Join(dir, "tool-traits.txt")
 	if *updatePrompts {
 		if err := os.WriteFile(tpath, []byte(traits), 0o644); err != nil {

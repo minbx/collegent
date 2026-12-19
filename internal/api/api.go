@@ -29,7 +29,6 @@ import (
 	"github.com/minbx/collegent/internal/skillpkg"
 	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/toolcfg"
-	"github.com/minbx/collegent/internal/vault"
 )
 
 type Server struct {
@@ -44,7 +43,6 @@ type Server struct {
 	Layers    *prompts.Layers
 	Remote    *remote.Manager
 	Plugins   *plugins.Manager
-	Vault     *vault.Manager
 	// Modules are the features registered in cmd/server/modules.go; their
 	// routes are served beside these (module.RouteProvider).
 	Modules *module.Registry
@@ -214,21 +212,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/prompt-layers", operator(s.getPromptLayer))
 	mux.HandleFunc("PUT /api/prompt-layers", operator(s.putPromptLayer))
 	mux.HandleFunc("GET /api/prompt-layers/versions", operator(s.promptLayerVersions))
-	mux.HandleFunc("GET /api/settings/vault", admin(s.getVaultSettings))
-	mux.HandleFunc("PUT /api/settings/vault/chains", admin(s.putVaultChains))
-	mux.HandleFunc("PUT /api/settings/vault/rules", admin(s.putVaultRules))
-	mux.HandleFunc("POST /api/settings/vault/test-chain", admin(s.testVaultChain))
-	mux.HandleFunc("GET /api/vault/wallets", admin(s.listWallets))
-	mux.HandleFunc("POST /api/vault/wallets", admin(s.createWallet))
-	mux.HandleFunc("GET /api/vault/wallets/{id}", admin(s.getWallet))
-	mux.HandleFunc("PUT /api/vault/wallets/{id}", admin(s.updateWallet))
-	mux.HandleFunc("GET /api/vault/wallets/{id}/balances", admin(s.walletBalances))
-	mux.HandleFunc("POST /api/vault/wallets/{id}/export", admin(s.exportWalletKey))
-	mux.HandleFunc("POST /api/vault/wallets/{id}/transfer", admin(s.walletTransfer))
-	mux.HandleFunc("GET /api/vault/txs", admin(s.listWalletTxs))
-	mux.HandleFunc("GET /api/vault/pending", admin(s.vaultPending))
-	mux.HandleFunc("POST /api/vault/txs/{id}/approve", admin(s.decideWalletTx(true)))
-	mux.HandleFunc("POST /api/vault/txs/{id}/reject", admin(s.decideWalletTx(false)))
 	mux.HandleFunc("GET /api/users", admin(s.listUsers))
 	mux.HandleFunc("POST /api/users", admin(s.createUser))
 	mux.HandleFunc("PUT /api/users/{id}", admin(s.updateUser))

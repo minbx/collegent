@@ -24,7 +24,18 @@ type Run interface {
 	// under a key of the module's own unexported type.
 	Value(key any) any
 	SetValue(key, v any)
+	// Participant finds the team behind a handle (e.g. K7) in this run's
+	// multi-team mission; ErrNoMission when the run is in none.
+	Participant(ctx context.Context, handle string) (Participant, error)
 }
+
+// Participant is a team taking part in a multi-team mission.
+type Participant struct {
+	ProjectID, TeamID string
+}
+
+// ErrNoMission: the run is not part of a multi-team mission.
+var ErrNoMission = errors.New("not in a multi-team mission")
 
 // Seat is the agent a contribution is for.
 type Seat struct {

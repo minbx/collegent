@@ -466,10 +466,6 @@ func (r *Runner) Resume(ctx context.Context, req ResumeRequest) (core.Run, error
 	}
 	rs := &runState{id: run.ID, r: r, research: kit.Tools, kit: kit, sandboxOn: sandboxOn, remote: remotes, plugins: plugins, mission: mission,
 		teamName: run.TeamName, teamID: run.TeamID, stage: run.Stage, project: run.ProjectID, usage: run.Usage, cost: run.CostUSD}
-	if r.vault != nil && rs.teamID != "" {
-		ws, err := r.vault.List(ctx, rs.project, rs.teamID)
-		rs.hasWallet = err == nil && len(ws) > 0
-	}
 	rs.skills = r.loadSkills(ctx, rs.project)
 	r.loadModules(ctx, rs)
 	rs.pastTurns = r.lastTurns(ctx, run.ID)

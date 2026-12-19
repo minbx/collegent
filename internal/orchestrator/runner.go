@@ -87,7 +87,6 @@ type Runner struct {
 	remote     RemoteService
 	plugins    PluginService
 	approvals  runApprovals // plugin calls waiting for a person
-	vault      VaultService
 	mods       *module.Registry
 	traits     traitTable
 	layers     PromptLayers
@@ -145,7 +144,6 @@ type Options struct {
 	Prompts   PromptSource   // nil: built-in prompts
 	Remote    RemoteService  // nil: no remote computers
 	Plugins   PluginService  // nil: no plugins
-	Vault     VaultService   // nil: no wallets
 	// Modules are the features registered in cmd/server/modules.go.
 	Modules    *module.Registry
 	Layers     PromptLayers  // nil: only the admin's defaults
@@ -169,7 +167,7 @@ type Options struct {
 func New(o Options) *Runner {
 	ctx, stop := context.WithCancelCause(context.Background())
 	r := &Runner{
-		store: o.Store, bus: o.Bus, endpoints: o.Endpoints, baseTools: o.BaseTools, toolSource: o.Tools, sandbox: o.Sandbox, prompts: o.Prompts, remote: o.Remote, plugins: o.Plugins, vault: o.Vault, mods: o.Modules, traits: newTraitTable(o.Modules), layers: o.Layers,
+		store: o.Store, bus: o.Bus, endpoints: o.Endpoints, baseTools: o.BaseTools, toolSource: o.Tools, sandbox: o.Sandbox, prompts: o.Prompts, remote: o.Remote, plugins: o.Plugins, mods: o.Modules, traits: newTraitTable(o.Modules), layers: o.Layers,
 		maxTurns: o.MaxTurns, runTimeout: o.RunTimeout, limits: o.Limits, turnsUnlimited: o.TurnsUnlimited, restartPolicy: o.RestartPolicy, newSess: o.Sessions, log: o.Log,
 		baseCtx: ctx, stop: stop, cancels: map[string]context.CancelCauseFunc{}, pauses: map[string]string{}, solos: map[string]*soloInbox{},
 	}
@@ -452,10 +450,6 @@ func (r *Runner) Start(ctx context.Context, req StartRequest) (core.Run, error) 
 	rs.noteSeats(seats...)
 	if req.Team != nil {
 		rs.teamID = req.Team.ID
-		if r.vault != nil && rs.teamID != "" {
-			ws, err := r.vault.List(ctx, rs.project, rs.teamID)
-			rs.hasWallet = err == nil && len(ws) > 0
-		}
 	}
 	rs.skills = r.loadSkills(ctx, rs.project)
 	r.loadModules(ctx, rs)
@@ -844,7 +838,6 @@ type runState struct {
 	createdBy string
 	// agentRoles: seat id -> seat role, read back as kb_can_read's p_role.
 	agentRoles map[string]string
-	hasWallet  bool // the team had a wallet when the run started
 	hub        *hub // multi-team missions
 	stage      string
 	// maxTurns / leaderMaxTurns / timeout: the limits taken when this run

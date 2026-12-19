@@ -17,8 +17,8 @@ import {
 } from "./api";
 import { go } from "./App";
 import { ago, usd } from "./format";
-import type * as api from "./gen/api";
 import type * as core from "./gen/core";
+import type * as vault from "./gen/vault";
 import { useProject } from "./project";
 import { Icon, PageHeader } from "./ui";
 import { tr } from "./i18n";
@@ -195,11 +195,11 @@ function TeamSelect({ project, value, onChange }: { project: string; value: stri
 
 function NewWallet({ defaultProject, onCreated }: { defaultProject: string; onCreated: (w: core.Wallet) => void }) {
   const { projects } = useProject();
-  const [form, setForm] = useState<api.CreateWalletRequest>({ project_id: defaultProject, name: "", team_id: "", private_key: "" });
+  const [form, setForm] = useState<vault.CreateWalletRequest>({ project_id: defaultProject, name: "", team_id: "", private_key: "" });
   const [importing, setImporting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const set = (p: Partial<api.CreateWalletRequest>) => setForm({ ...form, ...p });
+  const set = (p: Partial<vault.CreateWalletRequest>) => setForm({ ...form, ...p });
 
   return (
     <form
@@ -686,12 +686,12 @@ function WalletTxs({ wallet, chains }: { wallet: core.Wallet; chains: core.Chain
 function SendForm({ wallet, chains }: { wallet: core.Wallet; chains: core.Chain[] }) {
   const enabled = chains.filter((c) => c.enabled);
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState<api.WalletTransferRequest>({ chain: enabled[0]?.id ?? "", asset: "", amount: "", to: "", reason: "" });
+  const [form, setForm] = useState<vault.WalletTransferRequest>({ chain: enabled[0]?.id ?? "", asset: "", amount: "", to: "", reason: "" });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const chain = enabled.find((c) => c.id === form.chain);
   const assets = chain ? [chain.native_symbol, ...chain.assets.map((a) => a.symbol)] : [];
-  const set = (p: Partial<api.WalletTransferRequest>) => setForm({ ...form, ...p });
+  const set = (p: Partial<vault.WalletTransferRequest>) => setForm({ ...form, ...p });
   if (!open)
     return (
       <div className="export-key">
@@ -915,7 +915,7 @@ function Chains() {
   const [draft, setDraft] = useState<core.Chain[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [tests, setTests] = useState<Record<number, api.ChainTestResult | "busy">>({});
+  const [tests, setTests] = useState<Record<number, vault.ChainTestResult | "busy">>({});
 
   useEffect(() => {
     getVaultSettings()

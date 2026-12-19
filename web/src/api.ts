@@ -6,6 +6,7 @@ import type * as dossier from "./gen/dossier";
 import type * as orchestrator from "./gen/orchestrator";
 import type * as skillpkg from "./gen/skillpkg";
 import type * as store from "./gen/store";
+import type * as vault from "./gen/vault";
 import { tr } from "./i18n";
 import { trServer } from "./i18n/server";
 
@@ -95,24 +96,24 @@ export const promptLayerVersions = (q: { project: string; team?: string; role: s
 };
 
 // vault
-export const getVaultSettings = () => request<api.VaultSettings>("/api/settings/vault");
+export const getVaultSettings = () => request<vault.VaultSettings>("/api/settings/vault");
 export const putVaultChains = (cs: core.Chain[]) => put<core.Chain[]>("/api/settings/vault/chains", cs);
 export const putVaultRules = (r: core.VaultRules) => put<core.VaultRules>("/api/settings/vault/rules", r);
-export const testVaultChain = (c: core.Chain) => post<api.ChainTestResult>("/api/settings/vault/test-chain", c);
+export const testVaultChain = (c: core.Chain) => post<vault.ChainTestResult>("/api/settings/vault/test-chain", c);
 export const listWallets = (project = "") => request<core.Wallet[]>(`/api/vault/wallets${inProject(project)}`);
-export const createWallet = (r: api.CreateWalletRequest) => post<core.Wallet>("/api/vault/wallets", r);
+export const createWallet = (r: vault.CreateWalletRequest) => post<core.Wallet>("/api/vault/wallets", r);
 export const updateWallet = (w: core.Wallet) => put<core.Wallet>(`/api/vault/wallets/${enc(w.id)}`, w);
 export const walletBalances = (id: string, fresh = false) => request<core.Balance[]>(`/api/vault/wallets/${enc(id)}/balances${fresh ? "?fresh=1" : ""}`);
-export const walletTransfer = (id: string, r: api.WalletTransferRequest) => post<core.WalletTx>(`/api/vault/wallets/${enc(id)}/transfer`, r);
+export const walletTransfer = (id: string, r: vault.WalletTransferRequest) => post<core.WalletTx>(`/api/vault/wallets/${enc(id)}/transfer`, r);
 export const listWalletTxs = (q: { project?: string; wallet?: string; status?: string; limit?: number }) => {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(q)) if (v) p.set(k, String(v));
   return request<core.WalletTx[]>(`/api/vault/txs?${p}`);
 };
-export const vaultPending = () => request<api.VaultPending>("/api/vault/pending");
+export const vaultPending = () => request<vault.VaultPending>("/api/vault/pending");
 export const approveWalletTx = (id: string, note: string) => post<core.WalletTx>(`/api/vault/txs/${enc(id)}/approve`, { note });
 export const rejectWalletTx = (id: string, note: string) => post<core.WalletTx>(`/api/vault/txs/${enc(id)}/reject`, { note });
-export const exportWalletKey = (id: string, password: string) => post<api.ExportKeyResult>(`/api/vault/wallets/${enc(id)}/export`, { password });
+export const exportWalletKey = (id: string, password: string) => post<vault.ExportKeyResult>(`/api/vault/wallets/${enc(id)}/export`, { password });
 
 // remote computers
 export const getRemote = () => request<api.RemoteOverview>("/api/settings/remote");

@@ -276,47 +276,6 @@ export interface RemoteTestResult {
   output: string;
   error?: string;
 }
-export interface VaultSettings {
-  chains: core.Chain[];
-  rules: core.VaultRules;
-  presets: core.Chain[]; // built-in chains, to restore one
-}
-export interface ChainTestResult {
-  ok: boolean;
-  block: number /* uint64 */;
-  error?: string;
-}
-/**
- * CreateWalletRequest makes a wallet, or imports one when PrivateKey is set.
- */
-export interface CreateWalletRequest {
-  project_id: string;
-  name: string;
-  team_id?: string;
-  private_key?: string;
-}
-export interface ExportKeyRequest {
-  password: string;
-}
-export interface ExportKeyResult {
-  private_key: string;
-}
-/**
- * WalletTransferRequest: an admin sends money from a wallet in the web UI.
- */
-export interface WalletTransferRequest {
-  chain: string;
-  asset: string;
-  amount: string; // whole units, e.g. "2.5"
-  to: string;
-  reason: string;
-}
-export interface TxDecision {
-  note: string;
-}
-export interface VaultPending {
-  count: number /* int */;
-}
 export interface PromptVariant {
   match: string;
   text: string;

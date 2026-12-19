@@ -144,3 +144,31 @@ func TestTheCommanderGetsItsGate(t *testing.T) {
 type named string
 
 func (n named) ID() string { return string(n) }
+
+func TestParticipantByHandle(t *testing.T) {
+	h := &hub{mission: core.Mission{Mode: core.ModeCollab}, teams: map[string]*teamRun{}, who: map[string]addr{}}
+	h.teams["run-blue"] = &teamRun{rs: &runState{id: "run-blue", teamID: "t-blue", project: "p1"}}
+	h.who["K7"] = addr{"run-blue", "leader"}
+	run := runView{&runState{hub: h}}
+	if p, err := run.Participant(context.Background(), "@k7"); err != nil || p != (module.Participant{ProjectID: "p1", TeamID: "t-blue"}) {
+		t.Fatalf("%+v %v", p, err)
+	}
+	if _, err := run.Participant(context.Background(), "Z9"); err == nil || !strings.Contains(err.Error(), "没有代号 Z9") {
+		t.Fatalf("unknown handle: %v", err)
+	}
+	if _, err := (runView{&runState{}}).Participant(context.Background(), "K7"); err != module.ErrNoMission {
+		t.Fatalf("outside a mission: %v", err)
+	}
+}
+
+func callTool(t *testing.T, ts []tools.Tool, name string, in any) (string, error) {
+	t.Helper()
+	for _, tl := range ts {
+		if tl.Spec().Name == name {
+			raw, _ := json.Marshal(in)
+			return tl.Call(context.Background(), tools.Env{}, raw)
+		}
+	}
+	t.Fatalf("no tool %s", name)
+	return "", nil
+}

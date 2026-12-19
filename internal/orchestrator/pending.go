@@ -44,15 +44,15 @@ var readOnlyTools = map[string]bool{
 	"web_search": true, "web_fetch": true, "memo_read": true, "kb_search": true, "kb_read": true, "view_image": true,
 	"sandbox_read_file": true, "sandbox_list_files": true, "remote_read_file": true, "remote_list_files": true,
 	"note_list": true, "nas_list": true, "nas_read": true, "mission_directory": true, "mission_boards": true,
-	"wallet_info": true, "wallet_history": true, "get_prompt": true, "get_default_prompt": true,
-	"list_wallets": true, "list_models": true, "list_teams": true, "get_dossier": true, "list_runs": true,
+	"get_prompt": true, "get_default_prompt": true,
+	"list_models": true, "list_teams": true, "get_dossier": true, "list_runs": true,
 	"get_run": true, "get_whiteboard": true, "list_run_files": true, "read_run_file": true,
 	"wait_for_runs": true, "wait_for_mission": true, "get_mission": true, "list_remote_computers": true, "list_plugins": true,
 }
 
 // riskyTools have consequences outside the platform that cannot be taken
 // back: an unsure one holds the run for a person (see the restart policy).
-var riskyTools = map[string]bool{"wallet_transfer": true, "remote_run": true, "remote_write_file": true}
+var riskyTools = map[string]bool{"remote_run": true, "remote_write_file": true}
 
 // toolEventStore reads the tool calls logged after a time.
 type toolEventStore interface {

@@ -1,4 +1,4 @@
-package orchestrator
+package vaultmod
 
 import (
 	"context"
@@ -9,12 +9,13 @@ import (
 	"time"
 
 	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/tools"
 	"github.com/minbx/collegent/internal/vault"
 )
 
-// VaultService is the team wallets (internal/vault).
-type VaultService interface {
+// Service is what the module uses of the vault (*vault.Manager).
+type Service interface {
 	Chains() []core.Chain
 	List(ctx context.Context, projectID, teamID string) ([]core.Wallet, error)
 	Get(ctx context.Context, id string) (core.Wallet, error)
@@ -24,6 +25,15 @@ type VaultService interface {
 	Txs(ctx context.Context, projectID, walletID, status string, limit int) ([]core.WalletTx, error)
 	Create(ctx context.Context, req vault.CreateRequest) (core.Wallet, error)
 	Update(ctx context.Context, w core.Wallet) (core.Wallet, error)
+
+	Rules() core.VaultRules
+	SaveChains(ctx context.Context, in []core.Chain) ([]core.Chain, error)
+	SaveRules(ctx context.Context, r core.VaultRules) (core.VaultRules, error)
+	TestChain(ctx context.Context, c core.Chain) (uint64, error)
+	ExportKey(ctx context.Context, id string) (string, error)
+	PendingCount(ctx context.Context) (int64, error)
+	Approve(ctx context.Context, id, by, note string) (core.WalletTx, error)
+	Reject(ctx context.Context, id, by, note string) (core.WalletTx, error)
 }
 
 // walletLine is the {{tools}} note for a team that has a wallet.
@@ -43,10 +53,10 @@ func walletLine(has, leader bool) string {
 var handleRe = regexp.MustCompile(`^@?[A-Za-z]\d$`)
 
 // money is a wallet as an agent sees it.
-func (r *Runner) walletView(ctx context.Context, w core.Wallet, withTeam bool) map[string]any {
+func (m *Module) walletView(ctx context.Context, w core.Wallet, withTeam bool) map[string]any {
 	var bal []map[string]any
 	zero := 0
-	for _, b := range r.vault.Balances(ctx, w, false) {
+	for _, b := range m.svc.Balances(ctx, w, false) {
 		switch {
 		case b.Error != "":
 			bal = append(bal, map[string]any{"chain": b.Chain, "asset": b.Asset, "error": "读取失败"})
@@ -60,7 +70,7 @@ func (r *Runner) walletView(ctx context.Context, w core.Wallet, withTeam bool) m
 			bal = append(bal, e)
 		}
 	}
-	spent, _ := r.vault.Spent24h(ctx, w.ID)
+	spent, _ := m.svc.Spent24h(ctx, w.ID)
 	v := map[string]any{"wallet": w.Name, "address": w.Address, "status": map[string]string{core.WalletActive: "正常", core.WalletFrozen: "已冻结（不能转出）"}[w.Status],
 		"limit_per_transfer_usd": w.LimitTxUSD, "limit_24h_usd": w.LimitDayUSD, "spent_24h_usd": spent, "balances": bal}
 	if len(bal) == 0 {
@@ -77,9 +87,9 @@ func (r *Runner) walletView(ctx context.Context, w core.Wallet, withTeam bool) m
 	return v
 }
 
-func (r *Runner) chainList() []map[string]any {
+func (m *Module) chainList() []map[string]any {
 	var out []map[string]any
-	for _, c := range r.vault.Chains() {
+	for _, c := range m.svc.Chains() {
 		if !c.Enabled {
 			continue
 		}
@@ -176,12 +186,12 @@ type walletHistoryInput struct {
 
 // projectWalletNames names project wallets for a team: its own by name,
 // other teams' anonymously.
-func (r *Runner) projectWalletNames(ctx context.Context, rs *runState) func(string) string {
-	ws, _ := r.vault.List(ctx, rs.project, "")
+func (m *Module) projectWalletNames(ctx context.Context, run module.Run) func(string) string {
+	ws, _ := m.svc.List(ctx, run.ProjectID(), "")
 	return func(addr string) string {
 		for _, w := range ws {
 			if strings.EqualFold(w.Address, addr) {
-				if w.TeamID == rs.teamID {
+				if w.TeamID == run.TeamID() {
 					return "本团队的钱包「" + w.Name + "」"
 				}
 				return "本项目的另一个钱包"
@@ -191,12 +201,11 @@ func (r *Runner) projectWalletNames(ctx context.Context, rs *runState) func(stri
 	}
 }
 
-// vaultTools are the wallet tools of a team member (leader: also transfers).
-func (r *Runner) vaultTools(rs *runState, agentID string, leader bool) []tools.Tool {
-	if r.vault == nil || !rs.hasWallet {
-		return nil
+// teamTools are the wallet tools of a team member (leader: also transfers).
+func (m *Module) teamTools(run module.Run, agentID string, leader bool) []tools.Tool {
+	mine := func(ctx context.Context) ([]core.Wallet, error) {
+		return m.svc.List(ctx, run.ProjectID(), run.TeamID())
 	}
-	mine := func(ctx context.Context) ([]core.Wallet, error) { return r.vault.List(ctx, rs.project, rs.teamID) }
 	ts := []tools.Tool{
 		tools.NewFunc("wallet_info", "Your team's wallet(s): address (to receive money), balances on each chain, transfer limits and what was spent in the last 24 hours; also the chains and assets available.",
 			func(ctx context.Context, _ tools.Env, _ struct{}) (string, error) {
@@ -206,12 +215,12 @@ func (r *Runner) vaultTools(rs *runState, agentID string, leader bool) []tools.T
 				}
 				var out []map[string]any
 				for _, w := range ws {
-					out = append(out, r.walletView(ctx, w, false))
+					out = append(out, m.walletView(ctx, w, false))
 				}
 				if len(out) == 0 {
 					return "团队现在没有钱包。", nil
 				}
-				return tools.ToJSON(map[string]any{"wallets": out, "chains": r.chainList()}), nil
+				return tools.ToJSON(map[string]any{"wallets": out, "chains": m.chainList()}), nil
 			}),
 	}
 	if !leader {
@@ -232,11 +241,11 @@ func (r *Runner) vaultTools(rs *runState, agentID string, leader bool) []tools.T
 				if n <= 0 || n > 50 {
 					n = 15
 				}
-				txs, err := r.vault.Txs(ctx, "", w.ID, "", n)
+				txs, err := m.svc.Txs(ctx, "", w.ID, "", n)
 				if err != nil {
 					return "", err
 				}
-				name := r.projectWalletNames(ctx, rs)
+				name := m.projectWalletNames(ctx, run)
 				out := make([]map[string]any, 0, len(txs))
 				for _, t := range txs {
 					out = append(out, txView(t, name))
@@ -258,17 +267,17 @@ func (r *Runner) vaultTools(rs *runState, agentID string, leader bool) []tools.T
 				}
 				to := strings.TrimSpace(in.To)
 				if handleRe.MatchString(to) {
-					if rs.hub == nil {
+					addr, err := m.walletOf(ctx, run, to)
+					if errors.Is(err, module.ErrNoMission) {
 						return "", fmt.Errorf("%s 不是地址；只有多团队任务里才能用代号转账", to)
 					}
-					addr, err := rs.hub.walletOf(ctx, to)
 					if err != nil {
 						return "", err
 					}
 					to = addr
 				}
-				t, err := r.vault.Transfer(ctx, vault.TransferRequest{WalletID: w.ID, Chain: in.Chain, Asset: in.Asset, Amount: in.Amount, To: to,
-					Reason: in.Reason, RequestedBy: "run:" + rs.id + "/" + agentID})
+				t, err := m.svc.Transfer(ctx, vault.TransferRequest{WalletID: w.ID, Chain: in.Chain, Asset: in.Asset, Amount: in.Amount, To: to,
+					Reason: in.Reason, RequestedBy: "run:" + run.ID() + "/" + agentID})
 				if err != nil {
 					return "", vaultErr(err)
 				}
@@ -286,19 +295,12 @@ func vaultErr(err error) error {
 }
 
 // walletOf resolves a participant handle to their team's wallet address.
-func (h *hub) walletOf(ctx context.Context, handle string) (string, error) {
-	handle = strings.ToUpper(strings.TrimPrefix(strings.TrimSpace(handle), "@"))
-	h.mu.Lock()
-	a, ok := h.who[handle]
-	t := h.teams[a.run]
-	h.mu.Unlock()
-	if !ok {
-		return "", fmt.Errorf("没有代号 %s；用 mission_directory 查看参与者", handle)
+func (m *Module) walletOf(ctx context.Context, run module.Run, handle string) (string, error) {
+	p, err := run.Participant(ctx, handle)
+	if err != nil {
+		return "", err
 	}
-	if t == nil || t.rs.teamID == "" {
-		return "", fmt.Errorf("%s 的团队已经结束工作", handle)
-	}
-	ws, err := h.r.vault.List(ctx, t.rs.project, t.rs.teamID)
+	ws, err := m.svc.List(ctx, p.ProjectID, p.TeamID)
 	if err != nil {
 		return "", err
 	}
@@ -307,7 +309,7 @@ func (h *hub) walletOf(ctx context.Context, handle string) (string, error) {
 			return w.Address, nil
 		}
 	}
-	return "", fmt.Errorf("%s 的团队没有可用的钱包", handle)
+	return "", fmt.Errorf("%s 的团队没有可用的钱包", strings.ToUpper(strings.TrimPrefix(strings.TrimSpace(handle), "@")))
 }
 
 // ---- Commander ----
@@ -341,12 +343,9 @@ type commanderTransferInput struct {
 	Reason string `json:"reason" jsonschema:"required,description=What the money is for; the person approving it reads this"`
 }
 
-func (m *ChatManager) vaultTools(convID string, cs *chatState) []tools.Tool {
-	r := m.r
-	if r.vault == nil {
-		return nil
-	}
-	list := func(ctx context.Context) ([]core.Wallet, error) { return r.vault.List(ctx, cs.project, "") }
+func (m *Module) commanderTools(s module.Seat) []tools.Tool {
+	convID, project := s.Run.ID(), s.Run.ProjectID()
+	list := func(ctx context.Context) ([]core.Wallet, error) { return m.svc.List(ctx, project, "") }
 	find := func(ctx context.Context, ref string) (core.Wallet, error) {
 		ws, err := list(ctx)
 		if err != nil {
@@ -366,15 +365,15 @@ func (m *ChatManager) vaultTools(convID string, cs *chatState) []tools.Tool {
 				}
 				out := make([]map[string]any, 0, len(ws))
 				for _, w := range ws {
-					out = append(out, r.walletView(ctx, w, true))
+					out = append(out, m.walletView(ctx, w, true))
 				}
-				return tools.ToJSON(map[string]any{"wallets": out, "chains": r.chainList()}), nil
+				return tools.ToJSON(map[string]any{"wallets": out, "chains": m.chainList()}), nil
 			}),
 		tools.NewFunc("create_wallet", "Create a new wallet held by the platform, for a team or as the project's vault. Its key never leaves the server.",
 			func(ctx context.Context, _ tools.Env, in createWalletInput) (string, error) {
 				teamID, teamName := "", ""
 				if strings.TrimSpace(in.Team) != "" {
-					t, err := m.findTeam(ctx, cs, in.Team)
+					t, err := s.Gate.FindTeam(ctx, in.Team)
 					if err != nil {
 						return "", err
 					}
@@ -384,16 +383,16 @@ func (m *ChatManager) vaultTools(convID string, cs *chatState) []tools.Tool {
 				if teamName != "" {
 					title += "，交给团队「" + teamName + "」"
 				}
-				g, err := m.pass(ctx, convID, cs, gate{action: "create_wallet", title: title, reason: in.Reason, explicit: in.RequestedByUser})
+				g, err := s.Gate.Pass(ctx, module.Action{Name: "create_wallet", Title: title, Reason: in.Reason, Explicit: in.RequestedByUser})
 				if err != nil {
-					return declined(err)
+					return module.Declined(err)
 				}
-				w, err := r.vault.Create(ctx, vault.CreateRequest{ProjectID: cs.project, Name: in.Name, TeamID: teamID, CreatedBy: "commander"})
+				w, err := m.svc.Create(ctx, vault.CreateRequest{ProjectID: project, Name: in.Name, TeamID: teamID, CreatedBy: "commander"})
 				if err != nil {
-					m.done(cs, g, nil, vaultErr(err).Error())
+					s.Gate.Done(g, vaultErr(err).Error())
 					return "", vaultErr(err)
 				}
-				m.done(cs, g, nil, "")
+				s.Gate.Done(g, "")
 				return tools.ToJSON(map[string]any{"created": w.Name, "address": w.Address, "team": teamName,
 					"limit_per_transfer_usd": w.LimitTxUSD, "limit_24h_usd": w.LimitDayUSD}), nil
 			}),
@@ -405,22 +404,22 @@ func (m *ChatManager) vaultTools(convID string, cs *chatState) []tools.Tool {
 				}
 				teamID, title := "", "把钱包「"+w.Name+"」收回为项目金库"
 				if strings.TrimSpace(in.Team) != "" {
-					t, err := m.findTeam(ctx, cs, in.Team)
+					t, err := s.Gate.FindTeam(ctx, in.Team)
 					if err != nil {
 						return "", err
 					}
 					teamID, title = t.ID, "把钱包「"+w.Name+"」交给团队「"+t.Name+"」"
 				}
-				g, err := m.pass(ctx, convID, cs, gate{action: "assign_wallet", title: title, reason: in.Reason, explicit: in.RequestedByUser})
+				g, err := s.Gate.Pass(ctx, module.Action{Name: "assign_wallet", Title: title, Reason: in.Reason, Explicit: in.RequestedByUser})
 				if err != nil {
-					return declined(err)
+					return module.Declined(err)
 				}
 				w.TeamID = teamID
-				if _, err := r.vault.Update(ctx, w); err != nil {
-					m.done(cs, g, nil, vaultErr(err).Error())
+				if _, err := m.svc.Update(ctx, w); err != nil {
+					s.Gate.Done(g, vaultErr(err).Error())
 					return "", vaultErr(err)
 				}
-				m.done(cs, g, nil, "")
+				s.Gate.Done(g, "")
 				return "已完成：" + strings.TrimPrefix(title, "把") + "。团队从之后开始的任务起能用它。", nil
 			}),
 		tools.NewFunc("freeze_wallet", "Freeze a wallet (nothing can be sent out; it still receives) or unfreeze it. Freezing happens at once; unfreezing always asks the user.",
@@ -429,22 +428,22 @@ func (m *ChatManager) vaultTools(convID string, cs *chatState) []tools.Tool {
 				if err != nil {
 					return "", err
 				}
-				g := gateResult{}
+				g := module.Approval{}
 				if !in.Frozen {
-					g, err = m.pass(ctx, convID, cs, gate{action: "freeze_wallet", title: "解冻钱包「" + w.Name + "」", reason: in.Reason, explicit: true, always: true})
+					g, err = s.Gate.Pass(ctx, module.Action{Name: "freeze_wallet", Title: "解冻钱包「" + w.Name + "」", Reason: in.Reason, Explicit: true, Always: true})
 					if err != nil {
-						return declined(err)
+						return module.Declined(err)
 					}
 				}
 				w.Status = core.WalletActive
 				if in.Frozen {
 					w.Status = core.WalletFrozen
 				}
-				if _, err := r.vault.Update(ctx, w); err != nil {
-					m.done(cs, g, nil, vaultErr(err).Error())
+				if _, err := m.svc.Update(ctx, w); err != nil {
+					s.Gate.Done(g, vaultErr(err).Error())
 					return "", vaultErr(err)
 				}
-				m.done(cs, g, nil, "")
+				s.Gate.Done(g, "")
 				if in.Frozen {
 					return "已冻结钱包「" + w.Name + "」：不能转出，收款不受影响。", nil
 				}
@@ -477,7 +476,7 @@ func (m *ChatManager) vaultTools(convID string, cs *chatState) []tools.Tool {
 					}
 					to = target.Address
 				}
-				t, err := r.vault.Transfer(ctx, vault.TransferRequest{WalletID: w.ID, Chain: in.Chain, Asset: in.Asset, Amount: in.Amount, To: to,
+				t, err := m.svc.Transfer(ctx, vault.TransferRequest{WalletID: w.ID, Chain: in.Chain, Asset: in.Asset, Amount: in.Amount, To: to,
 					Reason: in.Reason, RequestedBy: "conversation:" + convID})
 				if err != nil {
 					return "", vaultErr(err)
@@ -498,7 +497,7 @@ func (m *ChatManager) vaultTools(convID string, cs *chatState) []tools.Tool {
 				if n <= 0 || n > 50 {
 					n = 15
 				}
-				txs, err := r.vault.Txs(ctx, cs.project, walletID, "", n)
+				txs, err := m.svc.Txs(ctx, project, walletID, "", n)
 				if err != nil {
 					return "", err
 				}

@@ -24,7 +24,8 @@ func TestPendingOpsTellWhatHappenedInTheLostRound(t *testing.T) {
 		toolEv("member-1", core.EvToolCalled, core.ToolCalledPayload{CallID: "c", Name: "web_search", Input: json.RawMessage(`{"query":"x"}`)}),
 		toolEv("member-2", core.EvToolCalled, core.ToolCalledPayload{CallID: "d", Name: "sandbox_run", Input: json.RawMessage(`{}`)}),
 	}
-	ops := pendingFrom(evs, "member-1", nil)
+	// wallet_transfer's traits come from its module.
+	ops := pendingFrom(evs, "member-1", traitTable{"wallet_transfer": {Name: "wallet_transfer", Risky: true}})
 	if len(ops) != 3 {
 		t.Fatalf("member-1 made 3 calls in the lost round, got %+v", ops)
 	}

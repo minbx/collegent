@@ -27,11 +27,6 @@ packages:
       core.Memo: "core.Memo"
       core.MissionMessage: "core.MissionMessage"
       core.KBEntry: "core.KBEntry"
-      core.Chain: "core.Chain"
-      core.VaultRules: "core.VaultRules"
-      core.Wallet: "core.Wallet"
-      core.Balance: "core.Balance"
-      core.WalletTx: "core.WalletTx"
       core.PromptOverride: "core.PromptOverride"
       core.PromptVersion: "core.PromptVersion"
       core.DefaultPromptVersion: "core.DefaultPromptVersion"
@@ -86,3 +81,11 @@ packages:
   - path: github.com/minbx/collegent/internal/skillpkg
     output_path: web/src/gen/skillpkg.ts
     include_files: [skillpkg.go]
+  - path: github.com/minbx/collegent/internal/vault/vaultmod
+    output_path: web/src/gen/vault.ts
+    include_files: [dto.go]
+    type_mappings:
+      core.Chain: "core.Chain"
+      core.VaultRules: "core.VaultRules"
+    frontmatter: |
+      import type * as core from "./core";

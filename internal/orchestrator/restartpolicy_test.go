@@ -63,7 +63,7 @@ func TestRestartPolicyDecidesWhetherARunCarriesOn(t *testing.T) {
 		}
 		st.rmu.Unlock()
 	}
-	transfer := map[string][]pendingOp{"member-1": {{Name: "wallet_transfer", Input: `{"amount":"5"}`}}}
+	transfer := map[string][]pendingOp{"member-1": {{Name: "wallet_transfer", Input: `{"amount":"5"}`, risky: true}}}
 
 	stoppedAgo(5 * time.Minute)
 	if got := r.holdReason(ctx, "run-1", nil); got != "" {

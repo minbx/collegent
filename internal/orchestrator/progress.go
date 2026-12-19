@@ -251,8 +251,6 @@ func progressPhrase(a progressAction) string {
 		return "读了知识库原文"
 	case "ask_commander":
 		return "请示了主智能体"
-	case "wallet_transfer":
-		return "申请了一笔转账"
 	}
 	return "调用了 " + a.name
 }

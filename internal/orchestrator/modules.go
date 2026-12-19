@@ -7,6 +7,7 @@ package orchestrator
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 
@@ -102,6 +103,26 @@ func (v runView) SetValue(key, val any) {
 		v.rs.modValues = map[any]any{}
 	}
 	v.rs.modValues[key] = val
+}
+
+// Participant finds who a mission handle belongs to.
+func (v runView) Participant(_ context.Context, handle string) (module.Participant, error) {
+	h := v.rs.hub
+	if h == nil {
+		return module.Participant{}, module.ErrNoMission
+	}
+	handle = strings.ToUpper(strings.TrimPrefix(strings.TrimSpace(handle), "@"))
+	h.mu.Lock()
+	a, ok := h.who[handle]
+	t := h.teams[a.run]
+	h.mu.Unlock()
+	if !ok {
+		return module.Participant{}, fmt.Errorf("没有代号 %s；用 mission_directory 查看参与者", handle)
+	}
+	if t == nil || t.rs.teamID == "" {
+		return module.Participant{}, fmt.Errorf("%s 的团队已经结束工作", handle)
+	}
+	return module.Participant{ProjectID: t.rs.project, TeamID: t.rs.teamID}, nil
 }
 
 // modState is the part of runState that modules keep.

@@ -43,9 +43,6 @@ func TestCatalogCoversAllTools(t *testing.T) {
 	lead := &teamRun{rs: &runState{r: r, id: "run-1"}, leader: seat{info: core.TeamAgent{ID: "leader"}}}
 	h := &hub{r: r, mission: core.Mission{Mode: core.ModeCollab}}
 	all = append(all, h.missionTools(lead, "leader")...)
-	r.vault = newFakeVault()
-	all = append(all, r.vaultTools(&runState{r: r, hasWallet: true}, "leader", true)...)
-	all = append(all, cm.vaultTools("conv", &chatState{})...)
 	r.layers = &fakeLayers{}
 	all = append(all, cm.promptTools("conv", &chatState{})...)
 	r.prompts = &fakeDefaults{}

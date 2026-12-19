@@ -205,11 +205,22 @@ var knownExceptions = map[string]string{
 	"internal/sandbox -> internal/kb": "kb.Match scores file names; moves to a neutral package with the sandbox module",
 }
 
+// featureOf is the feature a package belongs to: the feature's own package
+// or one under it (its module, its test doubles).
+func featureOf(rel string) string {
+	for _, f := range features {
+		if rel == f || strings.HasPrefix(rel, f+"/") {
+			return f
+		}
+	}
+	return ""
+}
+
 func layerOf(rel string) string {
 	switch {
 	case slices.Contains(foundation, rel):
 		return "foundation"
-	case slices.Contains(features, rel):
+	case featureOf(rel) != "":
 		return "feature"
 	case slices.Contains(app, rel):
 		return "app"
@@ -267,7 +278,7 @@ func rule(from, fromLayer, to, toLayer string) string {
 		return "imports a package that belongs to no layer"
 	case toLayer == "cmd":
 		return "nothing imports a command"
-	case fromLayer == "feature" && toLayer == "feature":
+	case fromLayer == "feature" && toLayer == "feature" && featureOf(from) != featureOf(to):
 		return "feature services do not import each other"
 	case to == "internal/orchestrator" && from != "internal/api" && !strings.HasPrefix(from, "cmd/"):
 		return "only the API and the commands use the orchestrator"
