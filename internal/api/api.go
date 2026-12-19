@@ -109,12 +109,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/runs/{id}/audits", viewer(s.runAudits))
 	mux.HandleFunc("POST /api/runs/{id}/audit", operator(s.startAudit))
 	mux.HandleFunc("GET /api/audits", viewer(s.listAudits))
-	mux.HandleFunc("GET /api/runs/{id}/scores", viewer(s.runScores))
-	mux.HandleFunc("PUT /api/runs/{id}/scores", viewer(s.putScore))       // admins and scorers (checked inside)
-	mux.HandleFunc("DELETE /api/runs/{id}/scores", viewer(s.deleteScore)) // one's own score
-	mux.HandleFunc("PUT /api/runs/{id}/records/kind", viewer(s.putRecordKind))
-	mux.HandleFunc("GET /api/dossier", viewer(s.getDossier))
-	mux.HandleFunc("GET /api/dossier/model", viewer(s.getDossierModel))
 	mux.HandleFunc("GET /api/ws", viewer(s.websocket))
 	mux.HandleFunc("GET /api/teams", viewer(s.listTeams))
 	mux.HandleFunc("GET /api/projects", viewer(s.listProjects))

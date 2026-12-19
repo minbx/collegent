@@ -11,8 +11,6 @@ import "github.com/minbx/collegent/internal/store"
 var (
 	_ auditStore              = (*store.Store)(nil)
 	_ backlogEvents           = (*store.Store)(nil)
-	_ dossierReader           = (*store.Store)(nil)
-	_ dossierStore            = (*store.Store)(nil)
 	_ eventLister             = (*store.Store)(nil)
 	_ eventStore              = (*store.Store)(nil)
 	_ historyStore            = (*store.Store)(nil)

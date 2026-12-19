@@ -184,6 +184,7 @@ func New(o Options) *Runner {
 	if r.runTimeout <= 0 {
 		r.runTimeout = 30 * time.Minute
 	}
+	r.bindModules()
 	return r
 }
 
@@ -561,8 +562,8 @@ func (r *Runner) finish(ctx context.Context, rs *runState, result core.RunFinish
 	}
 	// A paused run has not finished: no dossier, no audit and no mission
 	// completion yet; they happen when it really ends.
-	if result.Status != core.RunPaused && rs.teamName != "" {
-		r.recordDossierSoon(rs.id)
+	if result.Status != core.RunPaused {
+		r.runEnded(rs, result.Status)
 	}
 	if result.Status != core.RunPaused && rs.teamName != "" && r.baseCtx.Err() == nil {
 		// A project that audits risky runs looks at this one now.

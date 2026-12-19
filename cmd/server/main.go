@@ -174,7 +174,7 @@ func run(log *slog.Logger) error {
 		apiServer.Chats.RetitlePlaceholders(ids)
 	}
 	apiServer.Chats.LabelMissionsSoon() // tasks from before labels existed
-	go runner.BackfillDossier(ctx)      // team runs from before the model dossier
+	go runner.StartModules(ctx)         // their own catching up (the dossier: team runs from before it)
 	// The runs a restart interrupted go back to work on their own, once the
 	// platform itself is listening again. It may not hold up the start.
 	{

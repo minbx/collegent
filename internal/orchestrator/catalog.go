@@ -59,7 +59,6 @@ func Catalog() []core.ToolInfo {
 		{Name: "reset_prompt", Group: "commander", Description: "让项目或团队的提示词恢复继承上一层。"},
 		{Name: "list_models", Group: "commander", Description: "列出可用的模型和价格。"},
 		{Name: "list_teams", Group: "commander", Description: "列出团队、成员使用的模型和团队能用的插件。"},
-		{Name: "get_dossier", Group: "commander", Description: "查看模型档案（某个岗位上各模型的评分分布、评语和平台记录，不含总分和排名）。"},
 		{Name: "create_team", Group: "commander", Description: "创建团队。"},
 		{Name: "update_team", Group: "commander", Description: "修改团队名称或成员。"},
 		{Name: "delete_team", Group: "commander", Description: "删除团队（总是先请你确认）。"},

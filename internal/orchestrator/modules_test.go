@@ -22,6 +22,8 @@ type probe struct {
 	mu     sync.Mutex
 	loaded []string // run IDs LoadRun saw
 	seats  []module.Seat
+	host   module.Host
+	ended  []module.RunEnd // RunEnded, after the background work it started
 }
 
 type probeKey struct{}
@@ -40,6 +42,16 @@ func (p *probe) Tools(_ context.Context, s module.Seat) []tools.Tool {
 	p.seats = append(p.seats, s)
 	p.mu.Unlock()
 	return []tools.Tool{fakeTool{name: "probe_" + string(s.Role), fn: func(json.RawMessage) (string, error) { return "ok", nil }}}
+}
+
+func (p *probe) Bind(h module.Host) { p.host = h }
+
+func (p *probe) RunEnded(_ context.Context, e module.RunEnd) {
+	p.host.Background(func(context.Context) {
+		p.mu.Lock()
+		p.ended = append(p.ended, e)
+		p.mu.Unlock()
+	})
 }
 
 func (p *probe) PromptLine(s module.Seat) string {
@@ -62,6 +74,14 @@ func TestModulesJoinRunsAndTheirLayouts(t *testing.T) {
 	}
 	<-done
 	r.Shutdown(5 * time.Second)
+
+	// Shutdown waited for the work RunEnded left in the background.
+	if want := []module.RunEnd{{RunID: "run-1", Team: true, Status: core.RunSucceeded}}; !slices.Equal(p.ended, want) {
+		t.Fatalf("RunEnded: %+v", p.ended)
+	}
+	if p.host.Traits().Kind("sandbox_run") != module.KindCommand || !p.host.Traits().Risky("probe_member") {
+		t.Error("the host's traits are the platform's and the modules'")
+	}
 
 	// At start, before the run is recorded: no ID yet.
 	if len(p.loaded) != 1 || p.loaded[0] != "" {

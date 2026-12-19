@@ -27,6 +27,7 @@ import (
 
 	"github.com/minbx/collegent/internal/config"
 	"github.com/minbx/collegent/internal/core"
+	"github.com/minbx/collegent/internal/dossier/dossiermod"
 	"github.com/minbx/collegent/internal/eventbus"
 	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/plugins/pluginmod"
@@ -153,6 +154,14 @@ func snapRemote() *fakeRemote {
 	return fr
 }
 
+// snapDossier is the dossier module over a store without runs: the
+// Commander's get_dossier; nothing recorded.
+func snapDossier() *dossiermod.Module { return dossiermod.New(noRuns{}, nil) }
+
+type noRuns struct{ dossiermod.Store }
+
+func (noRuns) GetRun(context.Context, string) (core.Run, error) { return core.Run{}, store.ErrNotFound }
+
 // snapSkillMod is the skills module over a store without skills: the
 // Commander's skill tools, nothing for runs.
 func snapSkillMod() *skillmod.Module {
@@ -163,7 +172,7 @@ func snapSkillMod() *skillmod.Module {
 func snapModules(fr *fakeRemote, fp *fakePlugins) *module.Registry {
 	vaults := &vaulttest.Fake{Wallets: []core.Wallet{{ID: "w1", Name: "红队金库", TeamID: "team-1", Status: core.WalletActive,
 		Address: "0x1111111111111111111111111111111111111111"}}}
-	return module.MustRegistry(remotemod.New(fr, noTeams{}, nil), pluginmod.New(fp, noTeams{}), snapSkillMod(), vaultmod.New(vaults, nil))
+	return module.MustRegistry(remotemod.New(fr, noTeams{}, nil), pluginmod.New(fp, noTeams{}), snapSkillMod(), vaultmod.New(vaults, nil), snapDossier())
 }
 
 func TestPromptSnapshots(t *testing.T) {
@@ -186,7 +195,7 @@ func TestPromptSnapshots(t *testing.T) {
 		sst := &skillMemStore{memStore: newMemStore(), skills: snapSkills()}
 		got[sc.name] = snapRunOn(t, sst.memStore, Options{Store: sst, Modules: module.MustRegistry(skillmod.New(sst, nil, nil)), Sandbox: &fakeSandbox{}, Tools: sandboxSource{}}, sc.req)
 	}
-	got["commander"] = snapCommander(t, Options{Modules: module.MustRegistry(snapSkillMod())})
+	got["commander"] = snapCommander(t, Options{Modules: module.MustRegistry(snapSkillMod(), snapDossier())})
 	got["commander-all"] = snapCommander(t, Options{Native: snapFR, Modules: snapModules(snapFR, snapPlugins())})
 	got["auditor"] = snapAuditor(t)
 

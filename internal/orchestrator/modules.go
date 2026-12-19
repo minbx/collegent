@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/minbx/collegent/internal/config"
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/prompts"
@@ -32,7 +33,7 @@ var toolLayout = map[prompts.Role][]string{
 	prompts.Researcher: {"research", "own", "skills", "sandbox", "image"},
 	prompts.Member:     {"research", "team", "confidential", "own", "skills", "sandbox", "image", "remote", "plugins", "mission", "vault"},
 	prompts.Leader:     {"team", "ask", "confidential", "research", "remote", "own", "skills", "sandbox", "image", "plugins", "mission", "vault"},
-	prompts.Commander:  {"research", "commander", "remote", "plugins", "vault", "files", "prompts", "default-prompts", "skills"},
+	prompts.Commander:  {"research", "commander", "dossier", "commander-teams", "remote", "plugins", "vault", "files", "prompts", "default-prompts", "skills"},
 }
 
 // lineLayout is the order of the notes in the {{tools}} part of the system
@@ -391,6 +392,10 @@ var builtinKinds = map[string]module.ToolKind{
 	"sandbox_download": module.KindDownload,
 }
 
+func (t traitTable) Kind(name string) module.ToolKind { return t.kind(name) }
+func (t traitTable) ReadOnly(name string) bool        { return t.readOnly(name) }
+func (t traitTable) Risky(name string) bool           { return t.risky(name) }
+
 func (t traitTable) kind(name string) module.ToolKind {
 	if k, ok := builtinKinds[name]; ok {
 		return k
@@ -431,4 +436,49 @@ func byGroup(ts []core.ToolInfo) []core.ToolInfo {
 	out := slices.Clone(ts)
 	slices.SortStableFunc(out, func(a, b core.ToolInfo) int { return rank[a.Group] - rank[b.Group] })
 	return out
+}
+
+// hostView is the Host the platform lends modules.
+type hostView struct{ r *Runner }
+
+func (h hostView) Traits() module.Traits { return h.r.traits }
+
+func (h hostView) Endpoint(id string) (config.Endpoint, bool) { return h.r.endpoints.Get(id) }
+
+func (h hostView) Endpoints() []config.Endpoint {
+	if l, ok := h.r.endpoints.(interface{ List() []config.Endpoint }); ok {
+		return l.List()
+	}
+	return nil
+}
+
+func (h hostView) Background(fn func(ctx context.Context)) {
+	h.r.wg.Add(1)
+	go func() {
+		defer h.r.wg.Done()
+		fn(h.r.baseCtx)
+	}()
+}
+
+// bindModules gives every Binder the Host; New calls it.
+func (r *Runner) bindModules() {
+	for _, b := range module.Each[module.Binder](r.mods) {
+		b.Bind(hostView{r})
+	}
+}
+
+// StartModules starts each Starter's own work, each on its own; the server
+// calls it once it is up.
+func (r *Runner) StartModules(ctx context.Context) {
+	for _, s := range module.Each[module.Starter](r.mods) {
+		go s.Start(ctx)
+	}
+}
+
+// runEnded tells the RunEnders that a run ended for good.
+func (r *Runner) runEnded(rs *runState, status core.RunStatus) {
+	e := module.RunEnd{RunID: rs.id, Team: rs.teamName != "", Status: status}
+	for _, m := range module.Each[module.RunEnder](r.mods) {
+		m.RunEnded(r.baseCtx, e)
+	}
 }

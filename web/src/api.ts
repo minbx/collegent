@@ -8,6 +8,7 @@ import type * as plugins from "./gen/plugins";
 import type * as remote from "./gen/remote";
 import type * as skillpkg from "./gen/skillpkg";
 import type * as skills from "./gen/skills";
+import type * as dossiermod from "./gen/dossiermod";
 import type * as store from "./gen/store";
 import type * as vault from "./gen/vault";
 import { tr } from "./i18n";
@@ -199,16 +200,16 @@ export type ScoreDist = dossier.Dist;
 export type DossierFacts = dossier.Facts;
 export type DossierTrack = dossier.Track;
 export type DossierModel = Refine<dossier.Model, { tracks: DossierTrack[] }>;
-export type RunScores = api.RunScores;
+export type RunScores = dossiermod.RunScores;
 export const runScores = (id: string) => request<RunScores>(`/api/runs/${enc(id)}/scores`);
-export const putScore = (id: string, s: api.ScoreRequest) => put<RunScores>(`/api/runs/${enc(id)}/scores`, s);
+export const putScore = (id: string, s: dossiermod.ScoreRequest) => put<RunScores>(`/api/runs/${enc(id)}/scores`, s);
 export const deleteScore = (id: string, agent: string, model: string) =>
   request<RunScores>(`/api/runs/${enc(id)}/scores?agent_id=${enc(agent)}&model=${enc(model)}`, { method: "DELETE" });
-export const putRecordKind = (id: string, r: api.RecordKindRequest) => put<RunScores>(`/api/runs/${enc(id)}/records/kind`, r);
+export const putRecordKind = (id: string, r: dossiermod.RecordKindRequest) => put<RunScores>(`/api/runs/${enc(id)}/records/kind`, r);
 const projectQ = (project: string) => (project ? `project=${enc(project)}` : "");
-export const getDossier = (project = "") => request<Refine<api.DossierOverview, { models: DossierModel[] }>>(`/api/dossier?${projectQ(project)}`);
+export const getDossier = (project = "") => request<Refine<dossiermod.DossierOverview, { models: DossierModel[] }>>(`/api/dossier?${projectQ(project)}`);
 export const getDossierModel = (model: string, project = "") =>
-  request<Refine<api.DossierModelDetail, { model: DossierModel }>>(`/api/dossier/model?model=${enc(model)}&${projectQ(project)}`);
+  request<Refine<dossiermod.DossierModelDetail, { model: DossierModel }>>(`/api/dossier/model?model=${enc(model)}&${projectQ(project)}`);
 
 // commander & conversations
 export const getCommander = () => request<api.CommanderStatus>("/api/commander");

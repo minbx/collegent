@@ -45,7 +45,7 @@ var readOnlyTools = map[string]bool{
 	"sandbox_read_file": true, "sandbox_list_files": true,
 	"note_list": true, "nas_list": true, "nas_read": true, "mission_directory": true, "mission_boards": true,
 	"get_prompt": true, "get_default_prompt": true,
-	"list_models": true, "list_teams": true, "get_dossier": true, "list_runs": true,
+	"list_models": true, "list_teams": true, "list_runs": true,
 	"get_run": true, "get_whiteboard": true, "list_run_files": true, "read_run_file": true,
 	"wait_for_runs": true, "wait_for_mission": true, "get_mission": true,
 }

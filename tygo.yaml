@@ -8,7 +8,7 @@ packages:
     output_path: web/src/gen/auth.ts
   - path: github.com/minbx/collegent/internal/api
     output_path: web/src/gen/api.ts
-    include_files: [dto.go, dossier.go, kb.go, skills.go, skill_import.go]
+    include_files: [dto.go, kb.go, skills.go, skill_import.go]
     type_mappings:
       core.Run: "core.Run"
       core.Source: "core.Source"
@@ -36,8 +36,6 @@ packages:
       auth.Role: "auth.Role"
       core.AgentModelChoice: "core.AgentModelChoice"
       json.RawMessage: "unknown"
-      dossier.Entry: "dossier.Entry"
-      dossier.Model: "dossier.Model"
       store.KBUsage: "store.KBUsage"
       store.Skill: "store.Skill"
       store.SkillFileInfo: "store.SkillFileInfo"
@@ -45,7 +43,6 @@ packages:
     frontmatter: |
       import type * as auth from "./auth";
       import type * as core from "./core";
-      import type * as dossier from "./dossier";
       import type * as store from "./store";
   - path: github.com/minbx/collegent/internal/cost
     output_path: web/src/gen/cost.ts
@@ -87,6 +84,14 @@ packages:
       core.PluginPolicy: "core.PluginPolicy"
     frontmatter: |
       import type * as core from "./core";
+  - path: github.com/minbx/collegent/internal/dossier/dossiermod
+    output_path: web/src/gen/dossiermod.ts
+    include_files: [dto.go]
+    type_mappings:
+      dossier.Entry: "dossier.Entry"
+      dossier.Model: "dossier.Model"
+    frontmatter: |
+      import type * as dossier from "./dossier";
   - path: github.com/minbx/collegent/internal/skills/skillmod
     output_path: web/src/gen/skills.ts
     include_files: [dto.go]

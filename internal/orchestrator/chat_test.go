@@ -722,3 +722,8 @@ func TestCommanderPicksUpPromptChanges(t *testing.T) {
 		t.Fatalf("saved history key must not depend on the prompt: %q", saved.NativeKey)
 	}
 }
+
+func ev(id int64, agent string, typ core.EventType, p any) core.Event {
+	b, _ := json.Marshal(p)
+	return core.Event{ID: id, AgentID: agent, Type: typ, Payload: b}
+}

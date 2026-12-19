@@ -456,24 +456,6 @@ type ReplaceMemberResult struct {
 	TeamUpdated bool                  `json:"team_updated"`
 }
 
-// ScoreRequest is one person's score of one model in one seat of a run.
-// Dims maps a dimension (delivery/honesty/cooperation for members,
-// dispatch/judgment/reporting for leaders) to 0 (poor), 1 (fair) or 2
-// (good); a skipped dimension is left out.
-type ScoreRequest struct {
-	AgentID string         `json:"agent_id"`
-	Model   string         `json:"model"`
-	Dims    map[string]int `json:"dims"`
-	Note    string         `json:"note"`
-}
-
-// RecordKindRequest corrects the kind of work of a member's record.
-type RecordKindRequest struct {
-	AgentID  string `json:"agent_id"`
-	Model    string `json:"model"`
-	DutyKind string `json:"duty_kind"`
-}
-
 // StartAuditRequest asks the auditor to review a finished run; empty
 // endpoint/model use the project's auditor setting.
 type StartAuditRequest struct {

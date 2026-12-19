@@ -1,4 +1,4 @@
-package orchestrator
+package dossiermod
 
 import (
 	"encoding/json"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/dossier"
+	"github.com/minbx/collegent/internal/module/moduletest"
 	"github.com/minbx/collegent/internal/store"
 )
 
@@ -55,7 +56,7 @@ func TestAgentRecordsSplitReplacedSeat(t *testing.T) {
 		ev(4, "member-1", core.EvLLMCompleted, core.LLMCompletedPayload{Usage: core.Usage{InputTokens: 1}}),
 		ev(5, "leader", core.EvToolCalled, core.ToolCalledPayload{Name: "ask_commander"}),
 	}
-	recs := agentRecords(run, evs, nil)
+	recs := agentRecords(run, evs, moduletest.Traits{})
 	by := map[string]core.AgentRecord{}
 	for _, r := range recs {
 		by[r.AgentID+"/"+r.Model] = r

@@ -416,8 +416,13 @@ func (m *ChatManager) commanderTools(convID string, cs *chatState) []tools.Tool 
 				}
 				return tools.ToJSON(map[string]any{"teams": out}), nil
 			}),
-		tools.NewFunc("get_dossier", getDossierDesc,
-			func(ctx context.Context, _ tools.Env, in dossierInput) (string, error) { return m.getDossier(ctx, in) }),
+	}
+}
+
+// commanderTeamTools are the Commander's tools for teams and runs, given
+// after the dossier's.
+func (m *ChatManager) commanderTeamTools(convID string, cs *chatState) []tools.Tool {
+	return []tools.Tool{
 		tools.NewFunc("create_team", "Create a team (a leader and 1-6 members, each with a model and, for members, a duty_kind). Check get_dossier first and pick each seat by its record there.",
 			func(ctx context.Context, _ tools.Env, in createTeamInput) (string, error) {
 				return m.createTeam(ctx, convID, cs, in)
