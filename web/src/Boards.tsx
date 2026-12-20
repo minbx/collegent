@@ -3,6 +3,7 @@ import { fileURL, getMission, listMissions, runFiles, searchKB, zipURL } from ".
 import { HtmlPreview, htmlExt } from "./RunFiles";
 import type * as api from "./gen/api";
 import type * as core from "./gen/core";
+import type * as kb from "./gen/kb";
 import { useProject } from "./project";
 import { TaskText } from "./RunView";
 import { ago, host, missionType, noteHasEvidence, noteKindLabel, noteStatusBadge, noteStatusLabel, stageLabel, statusLabel, taskLabel } from "./format";
@@ -107,7 +108,7 @@ export function BoardsPage() {
 function KBSearch() {
   const { current: project } = useProject();
   const [q, setQ] = useState("");
-  const [hits, setHits] = useState<api.KBHit[] | null>(null);
+  const [hits, setHits] = useState<kb.KBHit[] | null>(null);
   const [busy, setBusy] = useState(false);
 
   const run = async (e: React.FormEvent) => {

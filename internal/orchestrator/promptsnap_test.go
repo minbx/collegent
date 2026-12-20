@@ -30,6 +30,7 @@ import (
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/dossier/dossiermod"
 	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/kb/kbmod"
 	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/plugins/pluginmod"
 	"github.com/minbx/collegent/internal/provider"
@@ -118,7 +119,7 @@ func snapRun(t *testing.T, o Options, req StartRequest) map[string]string {
 func snapRunOn(t *testing.T, st *memStore, o Options, req StartRequest) map[string]string {
 	t.Helper()
 	if o.Modules == nil {
-		o.Modules = module.MustRegistry(snapAudit()) // the vent members have always had
+		o.Modules = module.MustRegistry(snapAudit(), snapKB()) // the vent and the knowledge base agents have always had
 	}
 	bus, log := eventbus.New(), &sessionLog{}
 	o.Bus, o.Sessions = bus, log.open
@@ -170,6 +171,9 @@ func (noRuns) GetRun(context.Context, string) (core.Run, error) { return core.Ru
 // request_audit; no audit of the scenarios' runs.
 func snapAudit() *auditmod.Module { return auditmod.New(noAuditRuns{}, nil) }
 
+// snapKB is the knowledge base, never searched in the scenarios.
+func snapKB() *kbmod.Module { return kbmod.New(nil, nil) }
+
 type noAuditRuns struct{ auditmod.Store }
 
 func (noAuditRuns) GetRun(context.Context, string) (core.Run, error) {
@@ -186,7 +190,7 @@ func snapSkillMod() *skillmod.Module {
 func snapModules(fr *fakeRemote, fp *fakePlugins) *module.Registry {
 	vaults := &vaulttest.Fake{Wallets: []core.Wallet{{ID: "w1", Name: "红队金库", TeamID: "team-1", Status: core.WalletActive,
 		Address: "0x1111111111111111111111111111111111111111"}}}
-	return module.MustRegistry(remotemod.New(fr, noTeams{}, nil), pluginmod.New(fp, noTeams{}), snapSkillMod(), vaultmod.New(vaults, nil), snapDossier(), snapAudit())
+	return module.MustRegistry(remotemod.New(fr, noTeams{}, nil), pluginmod.New(fp, noTeams{}), snapSkillMod(), vaultmod.New(vaults, nil), snapDossier(), snapAudit(), snapKB())
 }
 
 func TestPromptSnapshots(t *testing.T) {
@@ -207,9 +211,9 @@ func TestPromptSnapshots(t *testing.T) {
 		{"team-skills", StartRequest{Prompt: "固态电池进展", Team: &core.Team{ID: "team-1", Name: "红队", ProjectID: "p1", Config: testTeam(1).Config}}},
 	} {
 		sst := &skillMemStore{memStore: newMemStore(), skills: snapSkills()}
-		got[sc.name] = snapRunOn(t, sst.memStore, Options{Store: sst, Modules: module.MustRegistry(skillmod.New(sst, nil, nil), snapAudit()), Sandbox: &fakeSandbox{}, Tools: sandboxSource{}}, sc.req)
+		got[sc.name] = snapRunOn(t, sst.memStore, Options{Store: sst, Modules: module.MustRegistry(skillmod.New(sst, nil, nil), snapAudit(), snapKB()), Sandbox: &fakeSandbox{}, Tools: sandboxSource{}}, sc.req)
 	}
-	got["commander"] = snapCommander(t, Options{Modules: module.MustRegistry(snapSkillMod(), snapDossier(), snapAudit())})
+	got["commander"] = snapCommander(t, Options{Modules: module.MustRegistry(snapSkillMod(), snapDossier(), snapAudit(), snapKB())})
 	got["commander-all"] = snapCommander(t, Options{Native: snapFR, Modules: snapModules(snapFR, snapPlugins())})
 	got["auditor"] = snapAuditor(t)
 

@@ -4,10 +4,8 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/minbx/collegent/internal/auth"
-	"github.com/minbx/collegent/internal/kb"
 	"github.com/minbx/collegent/internal/orchestrator"
 	"github.com/minbx/collegent/internal/store"
 )
@@ -85,27 +83,4 @@ func (s *Server) getMission(w http.ResponseWriter, r *http.Request, _ auth.User)
 		return
 	}
 	writeJSON(w, http.StatusOK, d)
-}
-
-// searchKB is the knowledge-base search the agents' kb_search tool uses.
-func (s *Server) searchKB(w http.ResponseWriter, r *http.Request, _ auth.User) {
-	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	if q == "" {
-		writeJSON(w, http.StatusOK, []KBHit{})
-		return
-	}
-	project, ok := s.projectFilter(w, r)
-	if !ok {
-		return
-	}
-	entries, err := s.Store.ListArchivedNotes(r.Context(), project, 5000)
-	if err != nil {
-		s.internal(w, err)
-		return
-	}
-	out := []KBHit{}
-	for _, h := range kb.Search(entries, q, 30) {
-		out = append(out, KBHit{Entry: h.Entry, Score: h.Score})
-	}
-	writeJSON(w, http.StatusOK, out)
 }

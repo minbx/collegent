@@ -26,6 +26,7 @@ func TestCatalogCoversAllTools(t *testing.T) {
 	all = append(all, (&teamRun{rs: &runState{r: r, mission: core.Mission{ConversationID: "conv"}}}).askTool())
 	all = append(all, cm.commanderTools("conv", &chatState{})...)
 	all = append(all, cm.commanderTeamTools("conv", &chatState{})...)
+	all = append(all, cm.commanderRunTools("conv", &chatState{})...)
 	all = append(all, cm.commanderEndTools("conv", &chatState{})...)
 	all = append(all, r.ownTools(&runState{r: r, mission: core.Mission{UseKB: true}}, "researcher")...)
 	r.sandbox = &fakeSandbox{}

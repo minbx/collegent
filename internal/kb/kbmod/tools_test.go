@@ -1,4 +1,4 @@
-package orchestrator
+package kbmod
 
 import (
 	"context"
@@ -9,13 +9,14 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/module/moduletest"
+
 	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/tools"
 )
 
-// kbFake implements just the kbStore slice; the embedded nil Store satisfies
-// the rest of the runner's interface as long as a test never calls it.
+// kbFake implements the tools' part of the Store; the embedded nil Store
+// stands in for the library page's, which these tests never call.
 type kbFake struct {
 	Store
 	cands     []store.KBSearchCandidate
@@ -55,6 +56,8 @@ func (f *kbFake) ListKBSources(_ context.Context, entryID string) ([]store.KBSou
 	return f.sources[entryID], nil
 }
 
+func (f *kbFake) LogKBAccess(context.Context, store.KBAccess) error { return nil }
+
 // kbLogFake also keeps the access log.
 type kbLogFake struct {
 	*kbFake
@@ -66,12 +69,24 @@ func (f *kbLogFake) LogKBAccess(_ context.Context, a store.KBAccess) error {
 	return nil
 }
 
-func newKBTestRunner(f *kbFake) *Runner {
-	return New(Options{Store: f, Bus: eventbus.New(), Endpoints: testEndpoints, RunTimeout: time.Minute})
+func newKBTestModule(st Store) *Module {
+	m := New(st, nil)
+	m.Bind(&moduletest.Host{})
+	return m
 }
 
-func kbTestCommander(project string) kbCaller {
-	return kbCaller{agentID: "commander", convID: "conv-1", project: func() string { return project }, reveal: true}
+// kbTestCommander is the Commander of conversation conv-1.
+func kbTestCommander(project string) caller {
+	return kbCommanderOf("conv-1", project)
+}
+
+func kbCommanderOf(conv, project string) caller {
+	return caller{run: &moduletest.Run{RunID: conv, Project: project}, agentID: "commander", project: func() string { return project }, reveal: true}
+}
+
+// kbTestMember is member-1 of a team run.
+func kbTestMember(run, team, project string) caller {
+	return caller{run: &moduletest.Run{RunID: run, Team: team, Project: project}, agentID: "member-1", role: "member", project: func() string { return project }}
 }
 
 // Every search and read is logged with what was found and read, so whether
@@ -89,8 +104,8 @@ func TestKBAccessIsLogged(t *testing.T) {
 			ProjectID: "other", Body: shared.Body, Status: store.KBStatusActive,
 		}},
 	}}
-	r := New(Options{Store: f, Bus: eventbus.New(), Endpoints: testEndpoints, RunTimeout: time.Minute})
-	agent := kbCaller{rs: &runState{id: "run-1", teamID: "team-1"}, agentID: "member-1", project: func() string { return "p" }}
+	r := newKBTestModule(f)
+	agent := kbTestMember("run-1", "team-1", "p")
 
 	callKBTool(t, r.kbSearchTool(agent), `{"query":"存档死锁","alternatives":["死锁"]}`)
 	callKBTool(t, r.kbSearchTool(agent), `{"query":"排行榜"}`)
@@ -132,7 +147,7 @@ func TestKBSearchDefaultKindsAndExplicitNote(t *testing.T) {
 		Ref: kbRefOf('a'), Title: "固态电池进展", Kind: store.KBKindSummary, Scope: store.KBScopeProject,
 		Body: "丰田计划 2027 年量产全固态电池", CreatedAt: time.Now(),
 	}}}
-	r := newKBTestRunner(f)
+	r := newKBTestModule(f)
 	tool := r.kbSearchTool(kbTestCommander("p"))
 
 	if out := callKBTool(t, tool, `{"query":"电池"}`); !strings.Contains(out, "固态电池进展") {
@@ -159,7 +174,7 @@ func TestKBSearchAlternativesAndFromProject(t *testing.T) {
 		Body: "## 关键发现\n- 并发下单偶发死锁：改成按商品 ID 升序加锁。", CreatedAt: time.Now(),
 		ProjectID: "other", ProjectName: "超市系统", Shared: true,
 	}}}
-	r := newKBTestRunner(f)
+	r := newKBTestModule(f)
 	tool := r.kbSearchTool(kbTestCommander("p"))
 	if out := callKBTool(t, tool, `{"query":"deadlock"}`); strings.Contains(out, "订单模块") {
 		t.Fatalf("the English word alone should not match Chinese text: %s", out)
@@ -178,7 +193,7 @@ func TestKBSearchCommanderGlobalIdentityAndOrigin(t *testing.T) {
 		Body: "数据库死锁按固定顺序加锁", ProjectID: "other", ProjectName: "平台自举", Shared: false,
 	}
 	f := &kbLogFake{kbFake: &kbFake{cands: []store.KBSearchCandidate{entry}}}
-	r := New(Options{Store: f, Bus: eventbus.New(), Endpoints: testEndpoints, RunTimeout: time.Minute})
+	r := newKBTestModule(f)
 	tool := r.kbSearchTool(kbTestCommander("current"))
 	out := callKBTool(t, tool, `{"query":"死锁","kinds":["note"]}`)
 	if f.project != "current" || !f.principal.IsCommander || f.principal.BypassKBScope || f.principal.RunID != "" {
@@ -198,7 +213,7 @@ func TestKBSearchCommanderGlobalIdentityAndOrigin(t *testing.T) {
 	if !strings.Contains(tool.Spec().Description, "all projects") || !strings.Contains(tool.Spec().Description, "unshared") {
 		t.Fatalf("Commander description must explain global, unshared visibility: %s", tool.Spec().Description)
 	}
-	member := kbCaller{rs: &runState{id: "run-1", teamID: "team-1"}, agentID: "member-1", project: func() string { return "current" }}
+	member := kbTestMember("run-1", "team-1", "current")
 	memberTool := r.kbSearchTool(member)
 	callKBTool(t, memberTool, `{"query":"死锁","scope":"commander"}`)
 	if f.principal.IsCommander || f.principal.BypassKBScope || f.principal.RunID != "run-1" || f.principal.TeamID != "team-1" {
@@ -217,7 +232,7 @@ func TestKBSearchByTopic(t *testing.T) {
 		Body: "## 1. 优惠券核销加唯一约束\n- 问题本质：同一份权益被并发请求重复兑现", CreatedAt: time.Now(),
 		ProjectID: "shop", ProjectName: "超市系统", Shared: true, Topics: []string{"CWE-840", "CWE-557"},
 	}}}
-	r := newKBTestRunner(f)
+	r := newKBTestModule(f)
 	tool := r.kbSearchTool(kbTestCommander("game"))
 	if out := callKBTool(t, tool, `{"query":"道具被复制"}`); strings.Contains(out, "一次性动作") {
 		t.Fatalf("no shared word and no topic: should not match: %s", out)
@@ -238,7 +253,7 @@ func TestKBSearchMatchesSummaryPhrasings(t *testing.T) {
 		Body: "## 结论\n- 积分批量写入改成分批提交", CreatedAt: time.Now(),
 		Meta: json.RawMessage(`{"source":"mission_end_hook","other_phrasings":["夜里跑批把白天的单子卡住","nightly batch locks the tables"]}`),
 	}}}
-	r := newKBTestRunner(f)
+	r := newKBTestModule(f)
 	tool := r.kbSearchTool(kbTestCommander("p"))
 	if out := callKBTool(t, tool, `{"query":"夜里跑批"}`); !strings.Contains(out, "会员积分上线") {
 		t.Fatalf("the summary's other phrasings should match: %s", out)
@@ -255,7 +270,7 @@ func TestKBSearchResultHasNoBodyAndIsCapped(t *testing.T) {
 		})
 	}
 	f := &kbFake{cands: cands}
-	r := newKBTestRunner(f)
+	r := newKBTestModule(f)
 	out := callKBTool(t, r.kbSearchTool(kbTestCommander("p")), `{"query":"电池","limit":20}`)
 
 	if len(out) > kbMaxBytes {
@@ -291,7 +306,7 @@ func TestKBReadForbidden(t *testing.T) {
 		entries: map[string]store.KBRecord{ref: {Ref: ref, Body: "绝密原文", Status: store.KBStatusActive}},
 		deny:    true,
 	}
-	r := newKBTestRunner(f)
+	r := newKBTestModule(f)
 	out := callKBTool(t, r.kbReadTool(kbTestCommander("p")), `{"ref":"`+ref+`"}`)
 	var got kbReadOutput
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
@@ -307,7 +322,7 @@ func TestKBReadForbidden(t *testing.T) {
 
 func TestKBReadTombstone(t *testing.T) {
 	f := &kbFake{}
-	r := newKBTestRunner(f)
+	r := newKBTestModule(f)
 	out := callKBTool(t, r.kbReadTool(kbTestCommander("p")),
 		`{"ref":"note:11111111-1111-1111-1111-111111111111"}`)
 	var got kbReadOutput
@@ -328,7 +343,7 @@ func TestKBReadTruncatesByRuneAndContinues(t *testing.T) {
 		ID: "id-1", Ref: ref, Title: "长文", Kind: store.KBKindNote, Scope: store.KBScopeTeam,
 		Body: "0123456789", Status: store.KBStatusActive,
 	}}}
-	r := newKBTestRunner(f)
+	r := newKBTestModule(f)
 	tool := r.kbReadTool(kbTestCommander("p"))
 
 	out := callKBTool(t, tool, `{"ref":"`+ref+`","max_chars":4}`)
@@ -366,7 +381,7 @@ func TestKBReadBySourceRefAndExpectScope(t *testing.T) {
 		bySrc:   map[string]store.KBRecord{src: e},
 		sources: map[string][]store.KBSourceRef{"id-2": {{Kind: "note", Ref: src, Live: true}}},
 	}
-	r := newKBTestRunner(f)
+	r := newKBTestModule(f)
 	out := callKBTool(t, r.kbReadTool(kbTestCommander("p")), `{"ref":"`+src+`"}`)
 	var got kbReadOutput
 	if err := json.Unmarshal([]byte(out), &got); err != nil {

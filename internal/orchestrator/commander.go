@@ -582,8 +582,12 @@ func (m *ChatManager) commanderTeamTools(convID string, cs *chatState) []tools.T
 			func(ctx context.Context, _ tools.Env, in whiteboardInput) (string, error) {
 				return m.whiteboard(ctx, in.RunID)
 			}),
-		m.r.kbSearchTool(kbCommander(convID, cs)),
-		m.r.kbReadTool(kbCommander(convID, cs)),
+	}
+}
+
+// commanderRunTools come after the knowledge base's.
+func (m *ChatManager) commanderRunTools(convID string, cs *chatState) []tools.Tool {
+	return []tools.Tool{
 		tools.NewFunc("resume_run",
 			"Reopen a team run that has ended (out of turns or time, interrupted, stopped, or finished) so the same team carries on where it left off: "+
 				"same files, whiteboard and milestones, and the members remember their work. Use it when the user wants a team to continue or finish a run, "+

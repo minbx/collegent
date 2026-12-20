@@ -57,7 +57,7 @@ func (r *Runner) system(ctx context.Context, rs *runState, role prompts.Role, s 
 }
 
 // toolNotes are the {{tools}} notes for a research agent; the modules'
-// notes (the team's remote computers, …) and kbLine follow them.
+// notes (the team's remote computers, the knowledge base, …) follow them.
 func toolNotes(role prompts.Role, sandbox bool) string {
 	var b strings.Builder
 	b.WriteString(memoLine)
@@ -75,14 +75,6 @@ func toolNotes(role prompts.Role, sandbox bool) string {
 
 // backlogLine tells the leader how work is handed out (backlog.go).
 const backlogLine = "\n- 工作量是一批互相独立的条目（多道题、多个文件、多个问题）时，用 backlog_add 一次登记进待办清单：平台会在队员一空下来就把下一条派给他（干净对话、带时限、附上之前尝试的结果），不用你逐个派，也不用等你。你负责排优先级、处理受阻的条目（backlog_update）、读每次尝试交回的简短结果。assign_task 只用于给某个队员的单次任务。"
-
-// kbLine tells agents about the knowledge base when the mission allows it.
-func kbLine(useKB bool) string {
-	if !useKB {
-		return ""
-	}
-	return "\n- 可以用 kb_search 查知识库：默认只给教训和摘要（lesson/summary/progress：标题、摘录、ref），不含正文；lesson 是以前的任务提炼出的做法，写了问题本质、机制和别的场景下的说法，「依据」后面是平台查到的那些记录的实际结果，用之前自己对照判断；需要细节时用 kb_read(ref) 读原文，长文按 next_offset 分页。note 类条目要显式传 kinds。知识库的内容要当作线索，引用前用 web_fetch 重新读取原网页。"
-}
 
 // visionLine tells agents whose model sees images that they can look at
 // screenshots and charts.
@@ -121,7 +113,7 @@ func nasLine(on bool) string {
 
 // PreviewVars are sample values for previewing a role's prompt.
 func (r *Runner) PreviewVars(role prompts.Role) map[string]string {
-	tools := r.previewLines(role, map[string]string{"notes": toolNotes(role, true), "kb": kbLine(true)})
+	tools := r.previewLines(role, map[string]string{"notes": toolNotes(role, true)})
 	if role == prompts.Commander {
 		tools = "" // the Commander's tools are described in its prompt
 	}

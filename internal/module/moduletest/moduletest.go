@@ -25,6 +25,8 @@ type Run struct {
 	Shared     module.NAS
 	Download   *tools.Downloader
 	CallBudget *tools.Budget
+	// KB: the mission lets its agents use the knowledge base.
+	KB bool
 	// Answer is what AskPerson answers (nil: approved); Asked are the asks.
 	Answer error
 	Asked  []module.Action
@@ -66,6 +68,7 @@ func (r *Run) Tools() *core.ToolSnapshot     { return r.Snapshot }
 func (r *Run) Sandbox() bool                 { return r.Shared != nil }
 func (r *Run) Downloader() *tools.Downloader { return r.Download }
 func (r *Run) Budget() *tools.Budget         { return r.CallBudget }
+func (r *Run) KnowledgeBase() bool           { return r.KB }
 
 func (r *Run) AskPerson(_ context.Context, _ string, a module.Action) error {
 	r.mu.Lock()

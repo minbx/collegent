@@ -27,6 +27,9 @@ type Host interface {
 	Emit(ctx context.Context, ev core.Event) error
 	// RunFiles reads the files of any run; nil when the platform keeps none.
 	RunFiles() RunFiles
+	// SearchArchive finds files on the team NAS of a project's finished
+	// missions (the files sandbox_import copies); nil without computers.
+	SearchArchive(ctx context.Context, project, query string, limit int) ([]ArchivedFile, error)
 	// StartAgentRun starts a run of one agent: a run of its own, with its
 	// cost and steps on record like any run's (an audit).
 	StartAgentRun(ctx context.Context, a AgentRun) (core.Run, error)
@@ -139,4 +142,10 @@ type RunEnder interface {
 type MissionEnder interface {
 	Module
 	MissionEnded(ctx context.Context, missionID string)
+}
+
+// ArchivedFile is a file on the team NAS of an earlier, finished mission.
+type ArchivedFile struct {
+	Run, Path, Excerpt string
+	Mission, Team      string // the mission's title and the team's name
 }

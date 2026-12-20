@@ -1,16 +1,14 @@
-package orchestrator
+package kbmod
 
 import (
 	"context"
 	"encoding/json"
 	"os"
 	"testing"
-	"time"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/minbx/collegent/internal/eventbus"
 	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/tools"
 )
@@ -66,7 +64,7 @@ func TestKBSmokeRealDB(t *testing.T) {
 	}
 	t.Logf("real db: note entries=%d admin candidates=%d normal candidates=%d default(summary+progress) candidates=%d", total, len(admin), len(normal), len(defaults))
 
-	r := New(Options{Store: st, Bus: eventbus.New(), Endpoints: testEndpoints, RunTimeout: time.Minute})
+	r := newKBTestModule(st)
 	read := r.kbReadTool(kbTestCommander(projectID))
 	out, err := read.Call(ctx, tools.Env{}, json.RawMessage(`{"ref":"`+srcRef+`"}`))
 	if err != nil {

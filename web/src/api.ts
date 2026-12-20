@@ -5,6 +5,7 @@ import type * as cost from "./gen/cost";
 import type * as dossier from "./gen/dossier";
 import type * as lessons from "./gen/lessons";
 import type * as audit from "./gen/audit";
+import type * as kb from "./gen/kb";
 import type * as plugins from "./gen/plugins";
 import type * as remote from "./gen/remote";
 import type * as skillpkg from "./gen/skillpkg";
@@ -88,7 +89,7 @@ export const fileURL = (runID: string, path: string, asText = false) =>
   `/api/runs/${enc(runID)}/files/raw?path=${enc(path)}${asText ? "&as=text" : ""}`;
 export const zipURL = (runID: string, paths: string[] = []) =>
   `/api/runs/${enc(runID)}/files/zip${paths.length ? "?" + paths.map((p) => `path=${enc(p)}`).join("&") : ""}`;
-export const searchKB = (q: string, project = "") => request<api.KBHit[]>(`/api/kb/search?q=${enc(q)}${inProject(project, "&")}`);
+export const searchKB = (q: string, project = "") => request<kb.KBHit[]>(`/api/kb/search?q=${enc(q)}${inProject(project, "&")}`);
 
 // prompt layers (project / team)
 export const getPromptLayer = (project: string, team?: string) =>
@@ -284,16 +285,16 @@ export type KBKind = "lesson" | "summary" | "progress" | "note" | "detail" | "co
 export type KBScopeName = "project" | "team" | "agent" | "commander";
 
 /** One row of the list: metadata only, no body. */
-export type KBEntrySummary = Refine<api.KBEntrySummary, { kind: KBKind; scope: KBScopeName }>;
+export type KBEntrySummary = Refine<kb.KBEntrySummary, { kind: KBKind; scope: KBScopeName }>;
 
 /** How often agents met an entry (kb_access_log): in kb_search results, read with kb_read, read from another project. */
 export type KBUsage = store.KBUsage;
 
-export type KBEntryList = Refine<api.KBEntryList, { entries: KBEntrySummary[] }>;
+export type KBEntryList = Refine<kb.KBEntryList, { entries: KBEntrySummary[] }>;
 
-export type KBEntryFull = Refine<api.KBEntryFull, { kind: KBKind; scope: KBScopeName }>;
+export type KBEntryFull = Refine<kb.KBEntryFull, { kind: KBKind; scope: KBScopeName }>;
 
-export type KBSourceRef = api.KBSourceRef;
+export type KBSourceRef = kb.KBSourceRef;
 
 /** Share a project-level entry with every project, or take it back (admin). */
 export const reviewKBEntry = (ref: string) =>
@@ -302,7 +303,7 @@ export const reviewKBEntry = (ref: string) =>
 export const shareKBEntry = (ref: string, shared: boolean) =>
   post<{ ref: string; shared_at?: string }>(`/api/kb/entries/${enc(ref)}/share`, { shared });
 
-export type KBEntryDetail = Refine<api.KBEntryDetail, { entry: KBEntryFull }>;
+export type KBEntryDetail = Refine<kb.KBEntryDetail, { entry: KBEntryFull }>;
 
 /** Query for the list. Empty strings / undefined are simply not sent. */
 export type KBListParams = {
@@ -330,7 +331,7 @@ export function listKBEntries(params: KBListParams = {}): Promise<KBEntryList> {
 export const getKBEntry = (ref: string) => request<KBEntryDetail>(`/api/kb/entries/${enc(ref)}`);
 
 // Topics (internal/kb/topics.go): CWE View-699 and ACM CCS 2012, for labels.
-export type KBTopic = Refine<api.KBTopic, { vocab: "CWE" | "ACM" }>;
+export type KBTopic = Refine<kb.KBTopic, { vocab: "CWE" | "ACM" }>;
 export const listKBTopics = () => request<KBTopic[]>("/api/kb/topics");
 
 // Skills (internal/skills/skillmod; drafting: internal/lessons/lessonmod): ways of doing a kind of work, distilled

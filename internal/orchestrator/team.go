@@ -400,7 +400,6 @@ func (r *Runner) recordTeamMembership(ctx context.Context, rs *runState) {
 // whiteboard and milestones are loaded and each agent's saved context is
 // restored before the leader is told to continue.
 func (r *Runner) runTeamWith(ctx context.Context, rs *runState, leader seat, memberSeats []seat, question string, resume *teamResume) core.RunFinishedPayload {
-	rs.noteSeats(append([]seat{leader}, memberSeats...)...)
 	r.recordTeamMembership(ctx, rs)
 	t := &teamRun{
 		rs: rs, question: question, leader: leader, byName: map[string]*member{},
@@ -438,7 +437,7 @@ func (r *Runner) runTeamWith(ctx context.Context, rs *runState, leader seat, mem
 			"mission": missionTools(s.info.ID),
 		})...)
 		notes := r.arrangeLines(ms, map[string]string{
-			"notes": toolNotes(prompts.Member, rs.sandboxOn), "kb": kbLine(rs.mission.UseKB), "vision": visionLine(rs.sandboxOn, s.model.Vision, prompts.Member),
+			"notes": toolNotes(prompts.Member, rs.sandboxOn), "vision": visionLine(rs.sandboxOn, s.model.Vision, prompts.Member),
 			"mission":      missionLine(rs.mission, false),
 			"breakthrough": breakthroughLine(t.sharingOn(), false), "chat": chatLine(t.chatOn()), "private": privateLine(rs.privateBriefs[s.info.Name]),
 		})
@@ -477,7 +476,7 @@ func (r *Runner) runTeamWith(ctx context.Context, rs *runState, leader seat, mem
 	}
 	ls := moduleSeat(rs, prompts.Leader, leader.info.ID)
 	leaderNotes := r.arrangeLines(ls, map[string]string{
-		"notes": toolNotes(prompts.Leader, rs.sandboxOn), "kb": kbLine(rs.mission.UseKB), "vision": visionLine(rs.sandboxOn, leader.model.Vision, prompts.Leader),
+		"notes": toolNotes(prompts.Leader, rs.sandboxOn), "vision": visionLine(rs.sandboxOn, leader.model.Vision, prompts.Leader),
 		"mission": missionLine(rs.mission, true), "ask": askLine(rs),
 		"breakthrough": breakthroughLine(t.sharingOn(), true),
 	})

@@ -5,6 +5,7 @@ import (
 
 	"github.com/minbx/collegent/internal/audit/auditmod"
 	"github.com/minbx/collegent/internal/dossier/dossiermod"
+	"github.com/minbx/collegent/internal/kb/kbmod"
 	"github.com/minbx/collegent/internal/lessons/lessonmod"
 	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/plugins"
@@ -30,5 +31,6 @@ func modules(st *store.Store, vaults *vault.Manager, remotes *remote.Manager, pl
 		dossiermod.New(st, log),
 		lessonmod.New(st, log),
 		auditmod.New(st, log),
+		kbmod.New(st, log),
 	)
 }

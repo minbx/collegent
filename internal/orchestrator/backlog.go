@@ -431,7 +431,7 @@ func (t *teamRun) itemTask(it *core.BacklogItem, n int) string {
 	return b.String()
 }
 
-func clipTo(s string, n int) string { return clipRunes(strings.TrimSpace(s), n) }
+func clipTo(s string, n int) string { return tools.ClipRunes(strings.TrimSpace(s), n) }
 
 // itemResult records a member's result for its current item.
 func (t *teamRun) itemResult(agentID string, in itemResultInput) (string, error) {

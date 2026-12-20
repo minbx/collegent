@@ -221,11 +221,6 @@ type MissionDetail struct {
 	Messages []core.MissionMessage `json:"messages"` // between teams (collab/split)
 }
 
-type KBHit struct {
-	Entry core.KBEntry `json:"entry"`
-	Score float64      `json:"score"`
-}
-
 // ---- prompts ----
 
 type PromptVariant struct {

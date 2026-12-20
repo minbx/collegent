@@ -8,7 +8,7 @@ packages:
     output_path: web/src/gen/auth.ts
   - path: github.com/minbx/collegent/internal/api
     output_path: web/src/gen/api.ts
-    include_files: [dto.go, kb.go]
+    include_files: [dto.go]
     type_mappings:
       core.Run: "core.Run"
       core.Source: "core.Source"
@@ -26,7 +26,6 @@ packages:
       core.PluginPolicy: "core.PluginPolicy"
       core.Memo: "core.Memo"
       core.MissionMessage: "core.MissionMessage"
-      core.KBEntry: "core.KBEntry"
       core.PromptOverride: "core.PromptOverride"
       core.PromptVersion: "core.PromptVersion"
       core.DefaultPromptVersion: "core.DefaultPromptVersion"
@@ -36,14 +35,9 @@ packages:
       auth.Role: "auth.Role"
       core.AgentModelChoice: "core.AgentModelChoice"
       json.RawMessage: "unknown"
-      store.KBUsage: "store.KBUsage"
-      store.Skill: "store.Skill"
-      store.SkillFileInfo: "store.SkillFileInfo"
-      store.SkillLesson: "store.SkillLesson"
     frontmatter: |
       import type * as auth from "./auth";
       import type * as core from "./core";
-      import type * as store from "./store";
   - path: github.com/minbx/collegent/internal/cost
     output_path: web/src/gen/cost.ts
     type_mappings:
@@ -65,6 +59,16 @@ packages:
       core.AuditFinding: "core.AuditFinding"
       core.DutyKind: "core.DutyKind"
       store.DossierRecord: "store.DossierRecord"
+    frontmatter: |
+      import type * as core from "./core";
+      import type * as store from "./store";
+  - path: github.com/minbx/collegent/internal/kb/kbmod
+    output_path: web/src/gen/kb.ts
+    include_files: [dto.go]
+    type_mappings:
+      core.KBEntry: "core.KBEntry"
+      store.KBUsage: "store.KBUsage"
+      json.RawMessage: "unknown"
     frontmatter: |
       import type * as core from "./core";
       import type * as store from "./store";

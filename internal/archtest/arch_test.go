@@ -195,7 +195,7 @@ var (
 		"internal/kb"}
 	// features: one capability each, used by the orchestrator and the API.
 	features = []string{"internal/remote", "internal/vault", "internal/plugins", "internal/sandbox", "internal/dossier",
-		"internal/cost", "internal/skills", "internal/lessons", "internal/audit"}
+		"internal/cost", "internal/skills", "internal/lessons", "internal/audit", "internal/kb/kbmod"}
 	// app: what assembles features into runs and serves them.
 	app = []string{"internal/orchestrator", "internal/api"}
 )

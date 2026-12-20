@@ -116,16 +116,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/missions", viewer(s.listMissions))
 	mux.HandleFunc("GET /api/missions/{id}", viewer(s.getMission))
 	mux.HandleFunc("GET /api/replay", viewer(s.replay))
-	mux.HandleFunc("GET /api/kb/search", viewer(s.searchKB))
-	mux.HandleFunc("GET /api/kb/topics", viewer(s.kbTopics))
-	// The knowledge base as a browsable place (the sandbox draws it as a library):
-	// a metadata list and one entry with its body. Read-only; signed-in people see
-	// every entry (the handlers bypass kb_can_read; agent tools still obey it),
-	// and ?project= only narrows — it is never an authorisation.
-	mux.HandleFunc("GET /api/kb/entries", viewer(s.listKBEntries))
-	mux.HandleFunc("GET /api/kb/entries/{ref}", viewer(s.getKBEntry))
-	mux.HandleFunc("POST /api/kb/entries/{ref}/share", admin(s.shareKBEntry))
-	mux.HandleFunc("POST /api/kb/entries/{ref}/review", admin(s.reviewKBEntry))
 	mux.HandleFunc("GET /api/teams/{id}", viewer(s.getTeam))
 
 	mux.HandleFunc("GET /api/commander", operator(s.getCommander))

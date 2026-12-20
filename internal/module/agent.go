@@ -43,6 +43,9 @@ type Run interface {
 	// budget; nil Downloader: no web access.
 	Downloader() *tools.Downloader
 	Budget() *tools.Budget
+	// KnowledgeBase: the run's mission lets its agents search the
+	// knowledge base. false for the Commander, who always may.
+	KnowledgeBase() bool
 	// AskPerson asks a person on the run page whether an agent's action
 	// may go ahead, and waits for the answer (at most 30 minutes, or until
 	// the run ends). nil: approved; otherwise an error that tells the

@@ -12,8 +12,6 @@ func Catalog() []core.ToolInfo {
 
 		{Name: "memo_write", Group: "agent", Description: "写私人备忘，只有自己能看到（网页上的人也能看）。"},
 		{Name: "memo_read", Group: "agent", Description: "读自己的私人备忘。"},
-		{Name: "kb_search", Group: "all", Description: "查知识库：默认只给 summary/progress 的摘要（不含正文）；note 要显式指定 kinds。可在派发时关闭。"},
-		{Name: "kb_read", Group: "all", Description: "按引用读知识库原文（kb_… / note: / run: / mission:），支持分页；无权限返回 forbidden。"},
 
 		{Name: "view_image", Group: "computer", Description: "看电脑或 NAS 上的图片（网页截图、图表），只给能看图的模型。"},
 		{Name: "sandbox_run", Group: "computer", Description: "在自己的沙箱里运行命令（Python、数据处理、解析 PDF 等），不能联网。"},

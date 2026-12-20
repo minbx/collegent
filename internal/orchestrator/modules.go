@@ -32,10 +32,10 @@ import (
 // and a module missing from the layout comes after everything, in
 // registration order. Caddy orders its HTTP handlers the same way.
 var toolLayout = map[prompts.Role][]string{
-	prompts.Researcher: {"research", "own", "skills", "sandbox", "image"},
-	prompts.Member:     {"research", "team", "audit", "own", "skills", "sandbox", "image", "remote", "plugins", "mission", "vault"},
-	prompts.Leader:     {"team", "ask", "audit", "research", "remote", "own", "skills", "sandbox", "image", "plugins", "mission", "vault"},
-	prompts.Commander:  {"research", "commander", "dossier", "commander-teams", "audit", "commander-end", "remote", "plugins", "vault", "files", "prompts", "default-prompts", "skills"},
+	prompts.Researcher: {"research", "own", "kb", "skills", "sandbox", "image"},
+	prompts.Member:     {"research", "team", "audit", "own", "kb", "skills", "sandbox", "image", "remote", "plugins", "mission", "vault"},
+	prompts.Leader:     {"team", "ask", "audit", "research", "remote", "own", "kb", "skills", "sandbox", "image", "plugins", "mission", "vault"},
+	prompts.Commander:  {"research", "commander", "dossier", "commander-teams", "kb", "commander-runs", "audit", "commander-end", "remote", "plugins", "vault", "files", "prompts", "default-prompts", "skills"},
 }
 
 // lineLayout is the order of the notes in the {{tools}} part of the system
@@ -144,6 +144,7 @@ func (v runView) Tools() *core.ToolSnapshot {
 func (v runView) Sandbox() bool                 { return v.rs.sandboxOn }
 func (v runView) Downloader() *tools.Downloader { return v.rs.kit.Downloader }
 func (v runView) Budget() *tools.Budget         { return v.rs.kit.Budget }
+func (v runView) KnowledgeBase() bool           { return v.rs.mission.UseKB }
 
 func (v runView) AskPerson(ctx context.Context, agent string, a module.Action) error {
 	return v.rs.r.askPerson(ctx, v.rs, agent, a)
@@ -529,6 +530,34 @@ func (r *Runner) runEnded(rs *runState, status core.RunStatus) {
 	for _, m := range module.Each[module.RunEnder](r.mods) {
 		m.RunEnded(r.baseCtx, e)
 	}
+}
+
+// SearchArchive searches the team NAS files of finished missions.
+func (h hostView) SearchArchive(ctx context.Context, project, q string, limit int) ([]module.ArchivedFile, error) {
+	r := h.r
+	if r.sandbox == nil {
+		return nil, nil
+	}
+	runs, err := r.store.ListArchivedTeamRuns(ctx, project)
+	if err != nil || len(runs) == 0 {
+		return nil, err
+	}
+	by := map[string]core.ArchivedRun{}
+	ids := make([]string, 0, len(runs))
+	for _, a := range runs {
+		by[a.RunID] = a
+		ids = append(ids, a.RunID)
+	}
+	hits, err := r.sandbox.Search(ctx, sandbox.SearchRequest{Runs: ids, Query: q, Limit: limit})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]module.ArchivedFile, 0, len(hits))
+	for _, h := range hits {
+		a := by[h.Run]
+		out = append(out, module.ArchivedFile{Run: h.Run, Path: h.Path, Excerpt: h.Excerpt, Mission: a.MissionTitle, Team: a.TeamName})
+	}
+	return out, nil
 }
 
 func (h hostView) RunFiles() module.RunFiles {

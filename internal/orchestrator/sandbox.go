@@ -375,40 +375,6 @@ func containsRun(runs []core.ArchivedRun, id string) bool {
 	return false
 }
 
-// kbFiles searches the team NAS files of finished missions.
-func (r *Runner) kbFiles(ctx context.Context, project, q string, limit int, reveal bool) ([]map[string]any, error) {
-	if r.sandbox == nil {
-		return nil, nil
-	}
-	runs, err := r.store.ListArchivedTeamRuns(ctx, project)
-	if err != nil || len(runs) == 0 {
-		return nil, err
-	}
-	by := map[string]core.ArchivedRun{}
-	ids := make([]string, 0, len(runs))
-	for _, a := range runs {
-		by[a.RunID] = a
-		ids = append(ids, a.RunID)
-	}
-	hits, err := r.sandbox.Search(ctx, sandbox.SearchRequest{Runs: ids, Query: q, Limit: limit})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]map[string]any, 0, len(hits))
-	for _, h := range hits {
-		a := by[h.Run]
-		v := map[string]any{"ref": h.Run + ":" + h.Path, "path": h.Path, "mission": a.MissionTitle}
-		if reveal {
-			v["team"] = a.TeamName
-		}
-		if h.Excerpt != "" {
-			v["excerpt"] = h.Excerpt
-		}
-		out = append(out, v)
-	}
-	return out, nil
-}
-
 type viewImageInput struct {
 	Path  string `json:"path" jsonschema:"required" jsonschema_description:"A PNG, JPEG, GIF or WebP file, e.g. /nas/shots/start.png or shot.png in /workspace"`
 	Frame int    `json:"frame,omitempty" jsonschema_description:"For an animated GIF: which frame to show, from 1 (default 1). The result says how many frames it has."`

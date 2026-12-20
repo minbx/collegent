@@ -40,7 +40,6 @@ type Store interface {
 	ReviewNote(ctx context.Context, runID, noteID string, status core.NoteStatus, comment, by string) (core.Note, error)
 	SetNoteSupersededBy(ctx context.Context, runID, noteID, by string) (core.Note, error)
 	InsertMemo(ctx context.Context, m core.Memo) (core.Memo, error)
-	ListArchivedNotes(ctx context.Context, project string, limit int) ([]core.KBEntry, error)
 	CreateMission(ctx context.Context, n store.NewMission) (core.Mission, error)
 	FinishMissionIfDone(ctx context.Context, id string) (bool, error)
 	ListArchivedTeamRuns(ctx context.Context, project string) ([]core.ArchivedRun, error)
@@ -289,19 +288,6 @@ func badRequest(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrBadRequest, fmt.Sprintf(format, a...))
 }
 
-// noteSeats records each seat's role; kbPrincipal reads it back for p_role.
-func (rs *runState) noteSeats(seats ...seat) {
-	if rs == nil || len(seats) == 0 {
-		return
-	}
-	if rs.agentRoles == nil {
-		rs.agentRoles = make(map[string]string, len(seats))
-	}
-	for _, s := range seats {
-		rs.agentRoles[s.info.ID] = string(s.info.Role)
-	}
-}
-
 // seat is a resolved agent: config plus its endpoint and model settings.
 type seat struct {
 	info  core.TeamAgent
@@ -442,7 +428,6 @@ func (r *Runner) Start(ctx context.Context, req StartRequest) (core.Run, error) 
 	rs.id, rs.hub = run.ID, r.hubFor(*mission)
 	rs.createdBy = req.UserID
 	rs.privateBriefs = req.PrivateBriefs
-	rs.noteSeats(seats...)
 	if rs.hub != nil {
 		rs.hub.track(run.ID)
 		if len(req.Reads) > 0 {
@@ -725,7 +710,7 @@ func (r *Runner) runSolo(ctx context.Context, rs *runState, s seat, prompt strin
 func (r *Runner) runSoloWith(ctx context.Context, rs *runState, s seat, prompt string, resume *soloResume) core.RunFinishedPayload {
 	ms := moduleSeat(rs, prompts.Researcher, s.info.ID)
 	notes := r.arrangeLines(ms, map[string]string{
-		"notes": toolNotes(prompts.Researcher, rs.sandboxOn), "kb": kbLine(rs.mission.UseKB), "vision": visionLine(rs.sandboxOn, s.model.Vision, prompts.Researcher),
+		"notes": toolNotes(prompts.Researcher, rs.sandboxOn), "vision": visionLine(rs.sandboxOn, s.model.Vision, prompts.Researcher),
 	})
 	sys := r.system(ctx, rs, prompts.Researcher, s, map[string]string{"tools": notes})
 	a, err := r.newAgent(rs, s, sys, tools.NewRegistry(r.arrangeTools(ctx, ms, map[string][]tools.Tool{
@@ -815,10 +800,8 @@ type runState struct {
 	// createdBy is the human who started the run (runs.created_by). Only this
 	// person is known by user id; the seats are agent ids, not users.
 	createdBy string
-	// agentRoles: seat id -> seat role, read back as kb_can_read's p_role.
-	agentRoles map[string]string
-	hub        *hub // multi-team missions
-	stage      string
+	hub       *hub // multi-team missions
+	stage     string
 	// maxTurns / leaderMaxTurns / timeout: the limits taken when this run
 	// started; leaderMaxTurns applies to the leader and the commander.
 	maxTurns       int

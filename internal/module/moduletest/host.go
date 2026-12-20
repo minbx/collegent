@@ -20,6 +20,8 @@ type Host struct {
 	Asked  []module.Ask
 	// Events are what was emitted.
 	Events []core.Event
+	// Archive is what SearchArchive finds, whatever is asked.
+	Archive []module.ArchivedFile
 	// Files are the runs' files (nil: none kept).
 	Files module.RunFiles
 	// Runs are the agent runs started, each recorded as run-<n> (Created
@@ -57,6 +59,10 @@ func (h *Host) Emit(_ context.Context, ev core.Event) error {
 }
 
 func (h *Host) RunFiles() module.RunFiles { return h.Files }
+
+func (h *Host) SearchArchive(context.Context, string, string, int) ([]module.ArchivedFile, error) {
+	return h.Archive, nil
+}
 
 func (h *Host) StartAgentRun(ctx context.Context, a module.AgentRun) (core.Run, error) {
 	if h.RunErr != nil {

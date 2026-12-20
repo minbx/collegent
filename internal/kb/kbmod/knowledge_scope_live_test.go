@@ -1,4 +1,4 @@
-package orchestrator
+package kbmod
 
 import (
 	"context"
@@ -9,10 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/minbx/collegent/internal/module/moduletest"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/minbx/collegent/internal/core"
-	"github.com/minbx/collegent/internal/eventbus"
 	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/tools"
 )
@@ -146,13 +147,9 @@ func TestKBCommanderGlobalSearchLive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := New(Options{Store: st, Bus: eventbus.New(), Endpoints: testEndpoints, RunTimeout: time.Minute})
-	commander := kbCommander(conversation.ID, &chatState{project: projects[0].ID})
-	member := kbCaller{
-		rs: &runState{id: runs[0].ID, teamID: teams[0].ID,
-			agentRoles: map[string]string{"member-1": "member", "member-2": "member", "leader": "leader"}},
-		agentID: "member-1", project: func() string { return projects[0].ID },
-	}
+	r := newKBTestModule(st)
+	commander := kbCommanderOf(conversation.ID, projects[0].ID)
+	member := kbTestMember(runs[0].ID, teams[0].ID, projects[0].ID)
 	call := func(t *testing.T, tool tools.Tool, in any, out any) {
 		t.Helper()
 		body, err := json.Marshal(in)
@@ -167,10 +164,10 @@ func TestKBCommanderGlobalSearchLive(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	search := func(t *testing.T, caller kbCaller, kinds []string, scope string, want []string) {
+	search := func(t *testing.T, c caller, kinds []string, scope string, want []string) {
 		t.Helper()
 		var out kbSearchOutput
-		call(t, r.kbSearchTool(caller), kbSearchInput{Query: marker, Kinds: kinds, Scope: scope, Limit: 20}, &out)
+		call(t, r.kbSearchTool(c), kbSearchInput{Query: marker, Kinds: kinds, Scope: scope, Limit: 20}, &out)
 		var refs []string
 		for _, hit := range out.Results {
 			refs = append(refs, hit.Ref)
@@ -249,7 +246,7 @@ func TestKBCommanderGlobalSearchLive(t *testing.T) {
 	})
 	t.Run("leader_can_find_same_run_personal_entry", func(t *testing.T) {
 		leader := member
-		leader.agentID = "leader"
+		leader.agentID, leader.role = "leader", "leader"
 		search(t, leader, notes, "", []string{entries[0][0].Ref, entries[0][1].Ref, entries[0][2].Ref, shared.Ref})
 	})
 	t.Run("scope_input_cannot_grant_commander_access", func(t *testing.T) {
@@ -267,7 +264,7 @@ func TestKBCommanderGlobalSearchLive(t *testing.T) {
 			t.Fatal(err)
 		}
 		caller := member
-		caller.rs = &runState{id: run.ID, teamID: teams[0].ID}
+		caller.run = &moduletest.Run{RunID: run.ID, Team: teams[0].ID, Project: projects[0].ID}
 		search(t, caller, notes, "", []string{entries[0][0].Ref, entries[0][1].Ref, shared.Ref})
 	})
 	t.Run("another_team_in_project_only_gets_project_and_shared", func(t *testing.T) {
@@ -283,7 +280,7 @@ func TestKBCommanderGlobalSearchLive(t *testing.T) {
 			t.Fatal(err)
 		}
 		caller := member
-		caller.rs = &runState{id: run.ID, teamID: team.ID}
+		caller.run = &moduletest.Run{RunID: run.ID, Team: team.ID, Project: projects[0].ID}
 		search(t, caller, notes, "", []string{entries[0][0].Ref, shared.Ref})
 	})
 	t.Run("global_read_retained_without_widening_ordinary_read", func(t *testing.T) {

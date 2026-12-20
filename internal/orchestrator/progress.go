@@ -247,10 +247,6 @@ func progressPhrase(a progressAction) string {
 		return "记了私人备忘"
 	case "memo_read":
 		return "看了自己的备忘"
-	case "kb_search":
-		return "查了知识库"
-	case "kb_read":
-		return "读了知识库原文"
 	case "ask_commander":
 		return "请示了主智能体"
 	}
