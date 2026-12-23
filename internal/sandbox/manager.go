@@ -264,6 +264,11 @@ func (m *Manager) prepare(w Who) error {
 			return err
 		}
 	}
+	if w.Home {
+		if err := ensureDir(filepath.Join(m.runDir(w.Run), HomesDir, w.Agent)); err != nil {
+			return err
+		}
+	}
 	if w.Access != AccessSolo {
 		return ensureDir(m.nasDir(w.Run))
 	}
@@ -757,10 +762,11 @@ func (m *Manager) List(_ context.Context, r ListRequest) ([]Entry, error) {
 	}
 	defer root.Close()
 	base := strings.TrimSuffix(sc.display, "/")
-	return walk(root.FS(), sc.rel, 500, func(p string) string { return base + "/" + strings.TrimPrefix(p, sc.rel+"/") })
+	return walk(root.FS(), sc.rel, 500, "", func(p string) string { return base + "/" + strings.TrimPrefix(p, sc.rel+"/") })
 }
 
-func walk(fsys fs.FS, start string, limit int, name func(string) string) ([]Entry, error) {
+// walk lists what is under start; skip is a directory to leave out.
+func walk(fsys fs.FS, start string, limit int, skip string, name func(string) string) ([]Entry, error) {
 	out := []Entry{}
 	err := fs.WalkDir(fsys, start, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -771,6 +777,9 @@ func walk(fsys fs.FS, start string, limit int, name func(string) string) ([]Entr
 		}
 		if p == start {
 			return nil
+		}
+		if skip != "" && p == skip && d.IsDir() {
+			return fs.SkipDir
 		}
 		if len(out) >= limit {
 			return fs.SkipAll
@@ -799,7 +808,7 @@ func (m *Manager) Tree(_ context.Context, run string) ([]Entry, error) {
 		return nil, err
 	}
 	defer root.Close()
-	return walk(root.FS(), ".", maxTreeSize, func(p string) string { return p })
+	return walk(root.FS(), ".", maxTreeSize, HomesDir, func(p string) string { return p })
 }
 
 // Open opens a file of a run for download (path as returned by Tree).

@@ -313,6 +313,9 @@ func TestNativeMode(t *testing.T) {
 	if h.execs[0][3] != "/srv/c/runs/run-9/agents/solo/nas" || h.execs[1] != [5]string{"host", "run-9", "/srv/c/runs/run-9/agents/member-1", "/srv/c/runs/run-9/nas", "ls /srv/c/runs/run-9/nas"} {
 		t.Fatalf("solo keeps its own, members share the team's: %v", h.execs)
 	}
+	if h.last.Home != "/srv/c/runs/run-9/homes/member-1" {
+		t.Fatalf("a home of its own: %q", h.last.Home)
+	}
 	if h.hidden != "/srv/c/runs" {
 		t.Fatalf("the other runs are hidden: %q", h.hidden)
 	}

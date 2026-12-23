@@ -32,7 +32,10 @@ type HostCommand struct {
 	// its own two. Tools is what the project's agents installed (install.go).
 	// "": none.
 	Hide, Tools string
-	Command     string
+	// Home is the agent's own in place of the account's home, which all
+	// agents share; "": the account's.
+	Home    string
+	Command string
 	// Fallback runs where the machine cannot give a command its own
 	// /workspace, /nas and /tmp: the command with those paths rewritten.
 	Fallback string
@@ -71,6 +74,7 @@ func (m *Module) nativeRun(ctx context.Context, set core.ToolSettings, project s
 	if m.host == nil {
 		return HostResult{}, errors.New("native mode: remote computers are not available")
 	}
+	who.Home = true
 	if _, err := m.sv.List(ctx, sandbox.ListRequest{Who: who, Path: "/workspace"}); err != nil {
 		return HostResult{}, fmt.Errorf("prepare the workspace: %w", err)
 	}
@@ -81,6 +85,7 @@ func (m *Module) nativeRun(ctx context.Context, set core.ToolSettings, project s
 		nas = path.Join(ws, "nas")
 	}
 	return m.host.ExecIn(ctx, set.NativeComputer, who.Run, HostCommand{Workspace: ws, NAS: nas, Hide: path.Join(set.NativeDataDir, "runs"),
+		Home:  path.Join(set.NativeDataDir, "runs", who.Run, sandbox.HomesDir, who.Agent),
 		Tools: toolsDir(set, project), Command: command, Fallback: nativeCommand(command, ws, nas), TimeoutSec: timeoutSec})
 }
 

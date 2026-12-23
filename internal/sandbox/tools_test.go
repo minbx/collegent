@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -164,5 +165,40 @@ func TestToolsBecomeTheProjectsImage(t *testing.T) {
 	}
 	if n < 5 {
 		t.Fatalf("installers removed: %d", n)
+	}
+}
+
+// An agent's home is kept with its run, but is not among the run's files.
+func TestHomesAreNotFiles(t *testing.T) {
+	ctx := context.Background()
+	m := &Manager{cfg: Config{DataRoot: t.TempDir(), Log: slog.New(slog.DiscardHandler)}}
+	w := Who{Run: project, Agent: "member-1", Access: AccessSolo, Home: true}
+	if _, err := m.List(ctx, ListRequest{Who: w, Path: "/workspace"}); err != nil {
+		t.Skip("needs to hand directories to the agents' account: ", err)
+	}
+	home := filepath.Join(m.runDir(project), HomesDir, "member-1")
+	if err := os.WriteFile(filepath.Join(home, ".netrc"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(m.agentDir(w), HomesDir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	es, err := m.Tree(ctx, project)
+	var got []string
+	for _, e := range es {
+		got = append(got, e.Path)
+	}
+	if err != nil || strings.Join(got, " ") != "agents agents/member-1 agents/member-1/homes" {
+		t.Fatalf("tree: %v %v", got, err)
+	}
+	if err := os.RemoveAll(m.runDir(project)); err != nil {
+		t.Fatal(err)
+	}
+	w.Home = false
+	if _, err := m.List(ctx, ListRequest{Who: w, Path: "/workspace"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(home); err == nil {
+		t.Fatal("a home nobody needs")
 	}
 }

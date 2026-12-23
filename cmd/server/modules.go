@@ -47,7 +47,7 @@ type nativeHost struct{ m *remote.Manager }
 
 func (h nativeHost) ExecIn(ctx context.Context, computer, run string, c sandboxmod.HostCommand) (sandboxmod.HostResult, error) {
 	tag := remote.RunTag(run) // so what it leaves running can be ended with the run
-	res, err := h.m.ExecIn(ctx, computer, remote.Native{Workspace: c.Workspace, NAS: c.NAS, Hide: c.Hide, Tools: c.Tools,
+	res, err := h.m.ExecIn(ctx, computer, remote.Native{Workspace: c.Workspace, NAS: c.NAS, Hide: c.Hide, Tools: c.Tools, Home: c.Home,
 		Command: tag + c.Command, Fallback: tag + c.Fallback, TimeoutSec: c.TimeoutSec})
 	return sandboxmod.HostResult{ExitCode: res.ExitCode, Stdout: res.Stdout, Stderr: res.Stderr, TimedOut: res.TimedOut, Truncated: res.Truncated,
 		DurationMS: res.DurationMS, Warnings: res.Warnings}, err

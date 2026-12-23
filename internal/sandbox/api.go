@@ -34,7 +34,14 @@ type Who struct {
 	Access Access `json:"access"`
 	// Project is whose tools its computer has (tools.go); "": none.
 	Project string `json:"project,omitempty"`
+	// Home: the agent needs a home directory (native mode; in containers it
+	// is /tmp).
+	Home bool `json:"home,omitempty"`
 }
+
+// HomesDir has the agents' home directories, in the run's directory beside
+// their workspaces. They are not among the run's files.
+const HomesDir = "homes"
 
 type ExecRequest struct {
 	Who

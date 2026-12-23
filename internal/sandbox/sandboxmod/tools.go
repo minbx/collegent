@@ -321,7 +321,8 @@ func nativeRunDesc(nasLine string) string {
 	return "Run a shell command on the host machine itself, under your team's account: no sandbox and no isolation, with every command " +
 		"installed there and its network. It starts in your workspace directory ($WORKSPACE, which the file tools call /workspace); " +
 		"the team directory is $NAS (also ./nas; the file tools call it /nas), and /workspace/… and /nas/… work in commands and in scripts as they do in the file tools. " +
-		"/tmp is yours too (tmp/ in your workspace, the file tools see it as /tmp as well); do not use the machine's other temporary directories. " +
+		"/tmp is yours too (tmp/ in your workspace, the file tools see it as /tmp as well), and so is your home directory: nobody else sees it, and it lasts as long as this task. " +
+		"The tools installed in ~/.local are there but cannot be changed; pip install --user and venvs work. " +
 		"Other users' files and the platform itself are on this machine too: leave them alone." + nasLine
 }
 

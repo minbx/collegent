@@ -422,10 +422,11 @@ func (m *Manager) Exec(ctx context.Context, w Where, command string) (Result, er
 // workspace and team NAS, and how the command is to see the rest.
 type Native struct {
 	Workspace, NAS string
-	Hide, Tools    string // see ExecIn; "": none
-	Command        string
-	Fallback       string // what runs where the command cannot have a view of its own ("": Command)
-	TimeoutSec     int
+	// See ExecIn; "": none.
+	Hide, Tools, Home string
+	Command           string
+	Fallback          string // what runs where the command cannot have a view of its own ("": Command)
+	TimeoutSec        int
 }
 
 // ExecIn runs a shell command on a computer in the given directories (native
@@ -449,6 +450,12 @@ type Native struct {
 // Tools, when set, is the directory of what the project's agents installed
 // (Tools/current/{usr,etc,opt}): in the command's own view those lie over the
 // system's directories, read-only, as if installed. Nothing else sees them.
+//
+// Home, when set, is a directory of the agent's own for what programs keep in
+// the account's home: every agent works as the same account, and what one left
+// there (keys, histories, shell start-up files) every other could read and
+// change. The tools installed in the account's home stay usable, read-only.
+// /var/tmp and /dev/shm are the agent's own with it.
 //
 // TimeoutSec, when positive, replaces the computer's time limit: native
 // mode keeps the sandbox's (run 01a250a5…ad4e: a looping script held a member
@@ -475,12 +482,12 @@ func (m *Manager) ExecIn(ctx context.Context, computer string, n Native) (Result
 	if n.TimeoutSec > 0 {
 		limit = n.TimeoutSec
 	}
-	if n.Tools != "" && !path.IsAbs(n.Tools) {
-		return Result{}, errors.New("the tools directory must be absolute")
+	if n.Tools != "" && !path.IsAbs(n.Tools) || n.Home != "" && !path.IsAbs(n.Home) {
+		return Result{}, errors.New("the tools and home directories must be absolute")
 	}
 	t := strconv.Itoa(limit)
 	script := prelude(workspace, nas) + nativeScript + fmt.Sprintf(
-		"if [ -n \"$ns\" ]; then exec unshare -rm sh -c %s collegent-ns \"$WORKSPACE\" \"$NAS\" \"$(id -u)\" \"$(id -g)\" %s %s %s %s; fi\n", shq(nativeInner), t, shq(command), shq(hide), shq(n.Tools)) +
+		"if [ -n \"$ns\" ]; then exec unshare -rm sh -c %s collegent-ns \"$WORKSPACE\" \"$NAS\" \"$(id -u)\" \"$(id -g)\" %s %s %s %s %s; fi\n", shq(nativeInner), t, shq(command), shq(hide), shq(n.Tools), shq(n.Home)) +
 		"[ -d \"$WORKSPACE/tmp\" ] && export TMPDIR=\"$WORKSPACE/tmp\" TMP=\"$WORKSPACE/tmp\" TEMP=\"$WORKSPACE/tmp\"\n" + fmt.Sprintf(
 		"if command -v timeout >/dev/null 2>&1; then exec timeout -s KILL %s sh -c %s; else exec sh -c %s; fi", t, shq(fallback), shq(fallback))
 	// No commandWarnings: here /nas is the team directory.
@@ -503,15 +510,33 @@ if [ -d "$WORKSPACE/tmp" ] && [ -d /workspace ] && [ -d /nas ] && command -v uns
 // their own paths too, where links like ./nas point). The command itself
 // runs in a user namespace below, which may not undo these mounts. $8 the
 // project's tools ("": none), laid over the system directories; a command
-// goes on without them when that fails.
+// goes on without them when that fails. $9 the agent's home ("": the
+// account's own).
 const nativeInner = `mount --bind "$1" /workspace && mount --bind "$2" /nas || exit 125
 if [ -n "$8" ] && t=$(readlink -f "$8/current" 2>/dev/null) && [ -d "$t" ]; then
   for d in usr etc opt; do
     [ -d "$t/$d" ] && [ -d "/$d" ] && mount -t overlay overlay -o "lowerdir=$t/$d:/$d" "/$d" 2>/dev/null
   done
 fi
+if [ -n "$9" ]; then
+  h=$9/home
+  mkdir -p "$h" "$9/none" "$9/shm" || exit 125
+  # Tools installed in the account's home, read-only (an overlay without an
+  # upper directory is). Only where programs are: the rest may be anyone's.
+  for d in .local/bin .local/lib .local/include .local/share/gem .dotnet .rustup .cargo/bin .foundry/bin go/bin .bun/bin .deno/bin .cache/ms-playwright; do
+    [ -d "$HOME/$d" ] && mkdir -p "$h/$d" && mount -t overlay overlay -o "lowerdir=$HOME/$d:$9/none" "$h/$d" 2>/dev/null
+  done
+  # What the agent installs for itself goes beside them, and finds them.
+  for d in "$HOME"/.local/lib/python3*; do
+    p=$h/.python/lib/${d##*/}/site-packages
+    [ -d "$d/site-packages" ] && mkdir -p "$p" && echo "$d/site-packages" >"$p/account.pth"
+  done
+  # The home last: the runs may be kept inside it.
+  mount --bind "$9/shm" /dev/shm && mount --bind /workspace/tmp /var/tmp && mount --rbind "$h" "$HOME" || exit 125
+  export PYTHONUSERBASE="$HOME/.python" DOTNET_CLI_HOME="$HOME/.dotnet-cli" PATH="$HOME/bin:$HOME/.python/bin:$PATH"
+fi
 if [ -n "$7" ]; then
-  mount -t tmpfs -o mode=755,size=1m none "$7" && mkdir -p "$1" && mount --bind /workspace "$1" && mkdir -p "$2" && mount --bind /nas "$2" || exit 125
+  mkdir -p "$7" && mount -t tmpfs -o mode=755,size=1m none "$7" && mkdir -p "$1" && mount --bind /workspace "$1" && mkdir -p "$2" && mount --bind /nas "$2" || exit 125
 fi
 mount --bind /workspace/tmp /tmp || exit 125
 cd /workspace || exit 125
