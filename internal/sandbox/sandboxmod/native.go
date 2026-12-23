@@ -18,15 +18,26 @@ import (
 
 // NativeHost runs native-mode sandboxes on a remote computer.
 type NativeHost interface {
-	// ExecIn runs a command of a run in given directories. fallback is the
-	// command for a machine where it cannot get its own /workspace, /nas and
-	// /tmp: with those paths rewritten. hide is the directory of all runs:
-	// the command sees nothing of it but its own two. timeoutSec > 0 replaces the
-	// computer's time limit. What the command leaves running can be ended
+	// ExecIn runs a command of a run. What it leaves running can be ended
 	// with Reap.
-	ExecIn(ctx context.Context, computer, run, workspace, nas, hide, command, fallback string, timeoutSec int) (HostResult, error)
+	ExecIn(ctx context.Context, computer, run string, c HostCommand) (HostResult, error)
 	// Reap ends the processes a finished run left on a computer.
 	Reap(ctx context.Context, computer, run string) (int, error)
+}
+
+// HostCommand is a command in an agent's directories on the host.
+type HostCommand struct {
+	Workspace, NAS string
+	// Hide is the directory of all runs: the command sees nothing of it but
+	// its own two. Tools is what the project's agents installed (install.go).
+	// "": none.
+	Hide, Tools string
+	Command     string
+	// Fallback runs where the machine cannot give a command its own
+	// /workspace, /nas and /tmp: the command with those paths rewritten.
+	Fallback string
+	// TimeoutSec > 0 replaces the computer's time limit.
+	TimeoutSec int
 }
 
 // HostResult is how a command on the host went.
@@ -40,8 +51,8 @@ type HostResult struct {
 
 // nativeExec runs an agent's command on the host (native sandbox mode), in
 // the host's view of its sandbox directories.
-func (m *Module) nativeExec(ctx context.Context, set core.ToolSettings, who sandbox.Who, command string) (sandbox.ExecResult, error) {
-	res, err := m.nativeRun(ctx, set, who, command, set.SandboxTimeoutSec)
+func (m *Module) nativeExec(ctx context.Context, set core.ToolSettings, project string, who sandbox.Who, command string) (sandbox.ExecResult, error) {
+	res, err := m.nativeRun(ctx, set, project, who, command, set.SandboxTimeoutSec)
 	if err != nil {
 		return sandbox.ExecResult{}, err
 	}
@@ -56,7 +67,7 @@ func (m *Module) nativeExec(ctx context.Context, set core.ToolSettings, who sand
 // given time limit (seconds). The sandbox service creates the directories
 // first (with the owner the host account shares), so the file tools and the
 // commands see the same files.
-func (m *Module) nativeRun(ctx context.Context, set core.ToolSettings, who sandbox.Who, command string, timeoutSec int) (HostResult, error) {
+func (m *Module) nativeRun(ctx context.Context, set core.ToolSettings, project string, who sandbox.Who, command string, timeoutSec int) (HostResult, error) {
 	if m.host == nil {
 		return HostResult{}, errors.New("native mode: remote computers are not available")
 	}
@@ -69,7 +80,8 @@ func (m *Module) nativeRun(ctx context.Context, set core.ToolSettings, who sandb
 		// the host account's to create one in: keep it inside the workspace.
 		nas = path.Join(ws, "nas")
 	}
-	return m.host.ExecIn(ctx, set.NativeComputer, who.Run, ws, nas, path.Join(set.NativeDataDir, "runs"), command, nativeCommand(command, ws, nas), timeoutSec)
+	return m.host.ExecIn(ctx, set.NativeComputer, who.Run, HostCommand{Workspace: ws, NAS: nas, Hide: path.Join(set.NativeDataDir, "runs"),
+		Tools: toolsDir(set, project), Command: command, Fallback: nativeCommand(command, ws, nas), TimeoutSec: timeoutSec})
 }
 
 // shellResult is a command's result as tools.StreamDownload sees it.

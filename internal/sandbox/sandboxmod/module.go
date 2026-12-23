@@ -12,6 +12,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/minbx/collegent/internal/core"
@@ -31,6 +32,7 @@ type Service interface {
 	List(ctx context.Context, r sandbox.ListRequest) ([]sandbox.Entry, error)
 	Import(ctx context.Context, r sandbox.ImportRequest) (string, error)
 	Search(ctx context.Context, r sandbox.SearchRequest) ([]sandbox.SearchHit, error)
+	Tools(ctx context.Context, r sandbox.ToolsRequest) (sandbox.ToolsResult, error)
 	Release(ctx context.Context, run string) error
 	CopyNAS(ctx context.Context, from, to string) (int, error)
 }
@@ -40,24 +42,34 @@ type Store interface {
 	// ListArchivedTeamRuns: those of finished missions.
 	ListArchivedTeamRuns(ctx context.Context, project string) ([]core.ArchivedRun, error)
 	ListRuns(ctx context.Context, project string, limit int) ([]core.Run, error)
+	// What agents installed for their project (install.go).
+	AddProjectTool(ctx context.Context, t core.ProjectTool) (core.ProjectTool, error)
+	ListProjectTools(ctx context.Context, project string) ([]core.ProjectTool, error)
+	DeleteProjectTool(ctx context.Context, project, id string) error
 }
 
 // Module is the agents' computers.
 type Module struct {
-	sv   Service
-	host NativeHost
-	st   Store
-	log  *slog.Logger
+	sv       Service
+	host     NativeHost
+	st       Store
+	settings func() core.ToolSettings
+	log      *slog.Logger
+	http     module.HTTP // set by Routes
+	// installing: one change of a project's tools at a time.
+	mu         sync.Mutex
+	installing map[string]*sync.Mutex
 }
 
 var _ module.Computers = (*Module)(nil)
 
-// New: host runs native mode's commands (nil: no native mode).
-func New(sv Service, host NativeHost, st Store, log *slog.Logger) *Module {
+// New: host runs native mode's commands (nil: no native mode); settings are
+// the tool settings as they are now, for work outside any run.
+func New(sv Service, host NativeHost, st Store, settings func() core.ToolSettings, log *slog.Logger) *Module {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &Module{sv: sv, host: host, st: st, log: log}
+	return &Module{sv: sv, host: host, st: st, settings: settings, log: log}
 }
 
 func (m *Module) ID() string { return "sandbox" }
@@ -181,6 +193,7 @@ func (m *Module) ToolTraits() []module.ToolTrait {
 		{Name: "sandbox_list_files", Group: "computer", Kind: module.KindList, ReadOnly: true, Catalog: "列出沙箱里的文件。"},
 		{Name: "sandbox_download", Group: "computer", Kind: module.KindDownload, Catalog: "由平台下载文件（PDF、表格等）放进沙箱，记为来源，计入调用次数。"},
 		{Name: "sandbox_import", Group: "computer", Progress: "从知识库导入了一个文件", Catalog: "把知识库里以前团队 NAS 上的文件复制到自己的沙箱（只给单独做任务的智能体；团队由队长用 project_import）。"},
+		{Name: "install_tools", Group: "computer", Progress: "装了工具", Catalog: "从系统的官方软件源给本项目装命令行工具：只有本项目的智能体看得到，主机不受影响；装了什么见「工具 › 沙箱」。"},
 		{Name: "project_files", Group: "leader", ReadOnly: true, Progress: "看了项目里其他团队的文件", Catalog: "查找本项目其他团队的文件：队长能看已经交付的和一起做任务的，主智能体能看全部；队员没有。"},
 		{Name: "project_read_file", Group: "leader", ReadOnly: true, Progress: "读了其他团队的一个文件", Catalog: "队长读其他团队的文件（只读）。"},
 		{Name: "project_import", Group: "leader", Progress: "从其他团队引进了一个文件", Catalog: "队长把其他团队的文件复制到本队 NAS，平台记下来源；主智能体复制到自己的电脑上查看。"},

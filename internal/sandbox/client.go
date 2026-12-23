@@ -126,6 +126,12 @@ func (c *Client) Extract(ctx context.Context, r ExtractRequest) (ExtractResult, 
 	return res, c.call(ctx, http.MethodPost, "/extract", r, &res)
 }
 
+// Tools installs packages for a project (see ToolsRequest).
+func (c *Client) Tools(ctx context.Context, r ToolsRequest) (ToolsResult, error) {
+	var res ToolsResult
+	return res, c.call(ctx, http.MethodPost, "/tools", r, &res)
+}
+
 func (c *Client) Release(ctx context.Context, run string) error {
 	return c.call(ctx, http.MethodPost, "/runs/"+url.PathEscape(run)+"/release", nil, nil)
 }

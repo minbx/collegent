@@ -25,7 +25,7 @@ import (
 // them (without a host for native mode).
 func sandboxModules(fs *fakeSandbox, st any) []module.Module {
 	archive, _ := st.(sandboxmod.Store) // nil: only the tool list is looked at
-	return []module.Module{sandboxmod.New(fs, nil, archive, nil), sandboxmod.NewImages(fs)}
+	return []module.Module{sandboxmod.New(fs, nil, archive, nil, nil), sandboxmod.NewImages(fs)}
 }
 
 // sandboxTraits is what is known about the computers' tools.
@@ -172,6 +172,9 @@ func (f *fakeSandbox) Import(context.Context, sandbox.ImportRequest) (string, er
 func (f *fakeSandbox) Search(context.Context, sandbox.SearchRequest) ([]sandbox.SearchHit, error) {
 	return nil, nil
 }
+func (f *fakeSandbox) Tools(context.Context, sandbox.ToolsRequest) (sandbox.ToolsResult, error) {
+	return sandbox.ToolsResult{}, nil
+}
 func (f *fakeSandbox) Release(_ context.Context, run string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -239,3 +242,10 @@ func TestNoSandboxWhenServiceDown(t *testing.T) {
 }
 
 func (s *memStore) ListRuns(context.Context, string, int) ([]core.Run, error) { return nil, nil }
+func (s *memStore) AddProjectTool(_ context.Context, t core.ProjectTool) (core.ProjectTool, error) {
+	return t, nil
+}
+func (s *memStore) ListProjectTools(context.Context, string) ([]core.ProjectTool, error) {
+	return nil, nil
+}
+func (s *memStore) DeleteProjectTool(context.Context, string, string) error { return nil }

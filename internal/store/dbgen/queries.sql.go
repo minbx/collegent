@@ -73,6 +73,54 @@ func (q *Queries) AddKnownAddress(ctx context.Context, arg AddKnownAddressParams
 	return err
 }
 
+const addProjectTool = `-- name: AddProjectTool :one
+INSERT INTO project_tools (id, project_id, packages, installed, commands, bytes, why, agent_id, run_id, conversation_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id, project_id, packages, installed, commands, bytes, why, agent_id, run_id, conversation_id, created_at
+`
+
+type AddProjectToolParams struct {
+	ID             string
+	ProjectID      string
+	Packages       []string
+	Installed      []string
+	Commands       []string
+	Bytes          int64
+	Why            string
+	AgentID        string
+	RunID          *string
+	ConversationID *string
+}
+
+func (q *Queries) AddProjectTool(ctx context.Context, arg AddProjectToolParams) (ProjectTool, error) {
+	row := q.db.QueryRow(ctx, addProjectTool,
+		arg.ID,
+		arg.ProjectID,
+		arg.Packages,
+		arg.Installed,
+		arg.Commands,
+		arg.Bytes,
+		arg.Why,
+		arg.AgentID,
+		arg.RunID,
+		arg.ConversationID,
+	)
+	var i ProjectTool
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.Packages,
+		&i.Installed,
+		&i.Commands,
+		&i.Bytes,
+		&i.Why,
+		&i.AgentID,
+		&i.RunID,
+		&i.ConversationID,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const addPromptVersion = `-- name: AddPromptVersion :exec
 INSERT INTO prompt_versions (project_id, team_id, role, seat, text, author, reason)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -1070,6 +1118,23 @@ DELETE FROM teams WHERE project_id = $1
 func (q *Queries) DeleteProjectTeams(ctx context.Context, projectID string) error {
 	_, err := q.db.Exec(ctx, deleteProjectTeams, projectID)
 	return err
+}
+
+const deleteProjectTool = `-- name: DeleteProjectTool :execrows
+DELETE FROM project_tools WHERE project_id = $1 AND id = $2
+`
+
+type DeleteProjectToolParams struct {
+	ProjectID string
+	ID        string
+}
+
+func (q *Queries) DeleteProjectTool(ctx context.Context, arg DeleteProjectToolParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteProjectTool, arg.ProjectID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deletePromptOverride = `-- name: DeletePromptOverride :execrows
@@ -2749,9 +2814,10 @@ func (q *Queries) ListNASFileOrigins(ctx context.Context, runID string) ([]ListN
 }
 
 const listProjectRunIDs = `-- name: ListProjectRunIDs :many
-SELECT id FROM runs WHERE project_id = $1
+SELECT r.id FROM runs r WHERE r.project_id = $1 UNION ALL SELECT c.id FROM conversations c WHERE c.project_id = $1
 `
 
+// The runs and conversations of a project: what has files with the sandbox service.
 func (q *Queries) ListProjectRunIDs(ctx context.Context, projectID string) ([]string, error) {
 	rows, err := q.db.Query(ctx, listProjectRunIDs, projectID)
 	if err != nil {
@@ -2765,6 +2831,42 @@ func (q *Queries) ListProjectRunIDs(ctx context.Context, projectID string) ([]st
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProjectTools = `-- name: ListProjectTools :many
+SELECT id, project_id, packages, installed, commands, bytes, why, agent_id, run_id, conversation_id, created_at FROM project_tools WHERE project_id = $1 ORDER BY created_at DESC
+`
+
+func (q *Queries) ListProjectTools(ctx context.Context, projectID string) ([]ProjectTool, error) {
+	rows, err := q.db.Query(ctx, listProjectTools, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProjectTool
+	for rows.Next() {
+		var i ProjectTool
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.Packages,
+			&i.Installed,
+			&i.Commands,
+			&i.Bytes,
+			&i.Why,
+			&i.AgentID,
+			&i.RunID,
+			&i.ConversationID,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

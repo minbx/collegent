@@ -835,6 +835,30 @@ export interface ProgressSnapshot {
 }
 
 //////////
+// source: projecttool.go
+
+/**
+ * ProjectTool is one install_tools call that installed something: Debian
+ * packages the agents of a project have besides what the host has.
+ */
+export interface ProjectTool {
+  id: string;
+  project_id: string;
+  packages: string[]; // as asked for
+  installed: string[]; // name version, dependencies included
+  commands: string[];
+  bytes: number /* int64 */;
+  why: string;
+  agent_id: string;
+  /**
+   * RunID or ConversationID: where it was asked for; "" once that is deleted.
+   */
+  run_id?: string;
+  conversation_id?: string;
+  created_at: string /* RFC3339 */;
+}
+
+//////////
 // source: prompts.go
 
 /**

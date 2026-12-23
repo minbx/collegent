@@ -418,6 +418,16 @@ func (m *Manager) Exec(ctx context.Context, w Where, command string) (Result, er
 	return res, err
 }
 
+// Native is a command of native sandbox mode: the host's view of an agent's
+// workspace and team NAS, and how the command is to see the rest.
+type Native struct {
+	Workspace, NAS string
+	Hide, Tools    string // see ExecIn; "": none
+	Command        string
+	Fallback       string // what runs where the command cannot have a view of its own ("": Command)
+	TimeoutSec     int
+}
+
 // ExecIn runs a shell command on a computer in the given directories (native
 // sandbox mode: the host's view of an agent's sandbox workspace and team
 // NAS), with the computer's time limit.
@@ -432,14 +442,19 @@ func (m *Manager) Exec(ctx context.Context, w Where, command string) (Result, er
 // /nas directories as mount points. Elsewhere fallback runs instead: the
 // command with those paths rewritten to the host's directories.
 //
-// hide, when set, is the directory of all runs: in its own view the command
+// Hide, when set, is the directory of all runs: in its own view the command
 // finds only its own two directories there, so a team does not see another's
 // files. The fallback cannot hide anything.
 //
-// timeoutSec, when positive, replaces the computer's time limit: native
+// Tools, when set, is the directory of what the project's agents installed
+// (Tools/current/{usr,etc,opt}): in the command's own view those lie over the
+// system's directories, read-only, as if installed. Nothing else sees them.
+//
+// TimeoutSec, when positive, replaces the computer's time limit: native
 // mode keeps the sandbox's (run 01a250a5…ad4e: a looping script held a member
 // for the host computer's 10 minutes instead of the sandbox's 2).
-func (m *Manager) ExecIn(ctx context.Context, computer, workspace, nas, hide, command, fallback string, timeoutSec int) (Result, error) {
+func (m *Manager) ExecIn(ctx context.Context, computer string, n Native) (Result, error) {
+	workspace, nas, hide, command, fallback := n.Workspace, n.NAS, n.Hide, n.Command, n.Fallback
 	if strings.TrimSpace(command) == "" {
 		return Result{}, errors.New("empty command")
 	}
@@ -457,12 +472,15 @@ func (m *Manager) ExecIn(ctx context.Context, computer, workspace, nas, hide, co
 		fallback = command
 	}
 	limit := c.TimeoutSec
-	if timeoutSec > 0 {
-		limit = timeoutSec
+	if n.TimeoutSec > 0 {
+		limit = n.TimeoutSec
+	}
+	if n.Tools != "" && !path.IsAbs(n.Tools) {
+		return Result{}, errors.New("the tools directory must be absolute")
 	}
 	t := strconv.Itoa(limit)
 	script := prelude(workspace, nas) + nativeScript + fmt.Sprintf(
-		"if [ -n \"$ns\" ]; then exec unshare -rm sh -c %s collegent-ns \"$WORKSPACE\" \"$NAS\" \"$(id -u)\" \"$(id -g)\" %s %s %s; fi\n", shq(nativeInner), t, shq(command), shq(hide)) +
+		"if [ -n \"$ns\" ]; then exec unshare -rm sh -c %s collegent-ns \"$WORKSPACE\" \"$NAS\" \"$(id -u)\" \"$(id -g)\" %s %s %s %s; fi\n", shq(nativeInner), t, shq(command), shq(hide), shq(n.Tools)) +
 		"[ -d \"$WORKSPACE/tmp\" ] && export TMPDIR=\"$WORKSPACE/tmp\" TMP=\"$WORKSPACE/tmp\" TEMP=\"$WORKSPACE/tmp\"\n" + fmt.Sprintf(
 		"if command -v timeout >/dev/null 2>&1; then exec timeout -s KILL %s sh -c %s; else exec sh -c %s; fi", t, shq(fallback), shq(fallback))
 	// No commandWarnings: here /nas is the team directory.
@@ -483,8 +501,15 @@ if [ -d "$WORKSPACE/tmp" ] && [ -d /workspace ] && [ -d /nas ] && command -v uns
 // time limit, $6 the command, $7 a directory to hide ("": none): an empty
 // one takes its place, with only the command's own two directories in it (at
 // their own paths too, where links like ./nas point). The command itself
-// runs in a user namespace below, which may not undo these mounts.
+// runs in a user namespace below, which may not undo these mounts. $8 the
+// project's tools ("": none), laid over the system directories; a command
+// goes on without them when that fails.
 const nativeInner = `mount --bind "$1" /workspace && mount --bind "$2" /nas || exit 125
+if [ -n "$8" ] && t=$(readlink -f "$8/current" 2>/dev/null) && [ -d "$t" ]; then
+  for d in usr etc opt; do
+    [ -d "$t/$d" ] && [ -d "/$d" ] && mount -t overlay overlay -o "lowerdir=$t/$d:/$d" "/$d" 2>/dev/null
+  done
+fi
 if [ -n "$7" ]; then
   mount -t tmpfs -o mode=755,size=1m none "$7" && mkdir -p "$1" && mount --bind /workspace "$1" && mkdir -p "$2" && mount --bind /nas "$2" || exit 125
 fi

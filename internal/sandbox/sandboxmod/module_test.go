@@ -27,6 +27,8 @@ type fakeSandbox struct {
 	released []string
 	imports  []sandbox.ImportRequest
 	searched []string
+	tools    sandbox.ToolsResult
+	asked    sandbox.ToolsRequest
 	down     bool
 }
 
@@ -111,6 +113,10 @@ func (f *fakeSandbox) Search(_ context.Context, r sandbox.SearchRequest) ([]sand
 	f.searched = r.Runs
 	return []sandbox.SearchHit{{Run: r.Runs[0], Path: "/nas/a.md", Excerpt: "…"}}, nil
 }
+func (f *fakeSandbox) Tools(_ context.Context, r sandbox.ToolsRequest) (sandbox.ToolsResult, error) {
+	f.asked = r
+	return f.tools, nil
+}
 func (f *fakeSandbox) Release(_ context.Context, run string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -120,14 +126,19 @@ func (f *fakeSandbox) Release(_ context.Context, run string) error {
 
 // fakeHost is the host of native mode.
 type fakeHost struct {
-	hidden string
-	execs  [][5]string // computer, run, workspace, nas, fallback
-	reaped []string
+	hidden, tools string
+	last          HostCommand
+	answer        func(HostCommand) HostResult
+	execs         [][5]string // computer, run, workspace, nas, fallback
+	reaped        []string
 }
 
-func (f *fakeHost) ExecIn(_ context.Context, computer, run, ws, nas, hide, _, fallback string, _ int) (HostResult, error) {
-	f.hidden = hide
-	f.execs = append(f.execs, [5]string{computer, run, ws, nas, fallback})
+func (f *fakeHost) ExecIn(_ context.Context, computer, run string, c HostCommand) (HostResult, error) {
+	f.hidden, f.tools, f.last = c.Hide, c.Tools, c
+	f.execs = append(f.execs, [5]string{computer, run, c.Workspace, c.NAS, c.Fallback})
+	if f.answer != nil {
+		return f.answer(c), nil
+	}
 	return HostResult{Stdout: "ok", Warnings: []string{"慢"}}, nil
 }
 
@@ -142,6 +153,13 @@ func (a archive) ListArchivedTeamRuns(context.Context, string) ([]core.ArchivedR
 	return a, nil
 }
 
+func (a archive) AddProjectTool(_ context.Context, t core.ProjectTool) (core.ProjectTool, error) {
+	return t, nil
+}
+func (a archive) ListProjectTools(context.Context, string) ([]core.ProjectTool, error) {
+	return nil, nil
+}
+func (a archive) DeleteProjectTool(context.Context, string, string) error { return nil }
 func (a archive) ListRuns(context.Context, string, int) ([]core.Run, error) {
 	return []core.Run{{ID: "live", Kind: core.RunTeam, Label: "正在做的", TeamName: "蓝队", Status: core.RunRunning}, {ID: "solo", Kind: core.RunSolo}}, nil
 }
@@ -180,11 +198,11 @@ func call(t *testing.T, ts []tools.Tool, name, in string) (string, error) {
 
 // Who gets a computer, and what the prompt says about it.
 func TestSeats(t *testing.T) {
-	m, im := New(&fakeSandbox{}, nil, archive{}, nil), NewImages(&fakeSandbox{})
+	m, im := New(&fakeSandbox{}, nil, archive{}, nil, nil), NewImages(&fakeSandbox{})
 	on, off := newRun(toolcfg.Defaults()), newRun(toolcfg.Defaults())
 	off.off = true
-	const computer = "sandbox_run sandbox_write_file sandbox_read_file sandbox_list_files sandbox_download"
-	const alone = computer + " sandbox_import"
+	const computer = "sandbox_run sandbox_write_file sandbox_read_file sandbox_list_files sandbox_download install_tools"
+	const alone = "sandbox_run sandbox_write_file sandbox_read_file sandbox_list_files sandbox_download install_tools sandbox_import"
 	for role, want := range map[prompts.Role]string{prompts.Member: computer, prompts.Researcher: alone,
 		prompts.Leader: computer + " project_files project_read_file project_import", prompts.Auditor: ""} {
 		s := module.Seat{Role: role, AgentID: "a", Run: on, Files: &moduletest.Files{}, Vision: true}
@@ -200,7 +218,7 @@ func TestSeats(t *testing.T) {
 		}
 	}
 	on.KB, on.Download = false, nil
-	if got := names(m.Tools(context.Background(), module.Seat{Role: prompts.Leader, Run: on, Files: &moduletest.Files{}})); got != "sandbox_run sandbox_write_file sandbox_read_file sandbox_list_files" {
+	if got := names(m.Tools(context.Background(), module.Seat{Role: prompts.Leader, Run: on, Files: &moduletest.Files{}})); got != "sandbox_run sandbox_write_file sandbox_read_file sandbox_list_files install_tools" {
 		t.Errorf("without the knowledge base and the web: %s", got)
 	}
 }
@@ -208,22 +226,22 @@ func TestSeats(t *testing.T) {
 func TestReady(t *testing.T) {
 	ctx, set := context.Background(), toolcfg.Defaults()
 	snap := &core.ToolSnapshot{Settings: set}
-	if !New(&fakeSandbox{}, nil, nil, nil).Ready(ctx, snap) || snap.SandboxRuntime != "runsc" {
+	if !New(&fakeSandbox{}, nil, nil, nil, nil).Ready(ctx, snap) || snap.SandboxRuntime != "runsc" {
 		t.Fatalf("ready: %+v", snap)
 	}
-	if New(&fakeSandbox{down: true}, nil, nil, nil).Ready(ctx, &core.ToolSnapshot{Settings: set}) {
+	if New(&fakeSandbox{down: true}, nil, nil, nil, nil).Ready(ctx, &core.ToolSnapshot{Settings: set}) {
 		t.Fatal("the service is down")
 	}
 	set.SandboxMode, set.NativeComputer, set.NativeDataDir = toolcfg.SandboxModeNative, "host", "/srv/c"
 	snap = &core.ToolSnapshot{Settings: set}
-	if New(&fakeSandbox{}, nil, nil, nil).Ready(ctx, snap) {
+	if New(&fakeSandbox{}, nil, nil, nil, nil).Ready(ctx, snap) {
 		t.Fatal("native mode needs a host")
 	}
-	if !New(&fakeSandbox{}, &fakeHost{}, nil, nil).Ready(ctx, snap) || snap.SandboxRuntime != "native:host" {
+	if !New(&fakeSandbox{}, &fakeHost{}, nil, nil, nil).Ready(ctx, snap) || snap.SandboxRuntime != "native:host" {
 		t.Fatalf("native: %+v", snap)
 	}
 	set.SandboxEnabled = false
-	if New(&fakeSandbox{}, nil, nil, nil).Ready(ctx, &core.ToolSnapshot{Settings: set}) || New(&fakeSandbox{}, nil, nil, nil).Ready(ctx, nil) {
+	if New(&fakeSandbox{}, nil, nil, nil, nil).Ready(ctx, &core.ToolSnapshot{Settings: set}) || New(&fakeSandbox{}, nil, nil, nil, nil).Ready(ctx, nil) {
 		t.Fatal("turned off")
 	}
 }
@@ -232,7 +250,7 @@ func TestToolsPassIdentityAndLimits(t *testing.T) {
 	sb, set := &fakeSandbox{}, toolcfg.Defaults()
 	set.SandboxTimeoutSec = 33
 	files := &moduletest.Files{}
-	ts := New(sb, nil, archive{}, nil).Tools(context.Background(), module.Seat{Role: prompts.Member, AgentID: "member-2", Run: newRun(set), Files: files})
+	ts := New(sb, nil, archive{}, nil, nil).Tools(context.Background(), module.Seat{Role: prompts.Member, AgentID: "member-2", Run: newRun(set), Files: files})
 	out, err := call(t, ts, "sandbox_run", `{"command":"python3 -c 'print(6*7)'"}`)
 	if err != nil || !strings.Contains(out, "42") {
 		t.Fatalf("%v %s", err, out)
@@ -246,7 +264,7 @@ func TestToolsPassIdentityAndLimits(t *testing.T) {
 // Only files of finished missions can be imported.
 func TestImport(t *testing.T) {
 	sb := &fakeSandbox{}
-	ts := New(sb, nil, archive{{RunID: "old"}}, nil).Tools(context.Background(), module.Seat{Role: prompts.Researcher, AgentID: "researcher", Run: newRun(toolcfg.Defaults()), Files: &moduletest.Files{}})
+	ts := New(sb, nil, archive{{RunID: "old"}}, nil, nil).Tools(context.Background(), module.Seat{Role: prompts.Researcher, AgentID: "researcher", Run: newRun(toolcfg.Defaults()), Files: &moduletest.Files{}})
 	if _, err := call(t, ts, "sandbox_import", `{"ref":"live:/nas/a"}`); err == nil || len(sb.imports) != 0 {
 		t.Fatal("a mission still going")
 	}
@@ -258,7 +276,7 @@ func TestImport(t *testing.T) {
 // The platform's own use of the shared directory.
 func TestComputers(t *testing.T) {
 	ctx, sb, r := context.Background(), &fakeSandbox{}, newRun(toolcfg.Defaults())
-	m := New(sb, nil, nil, nil)
+	m := New(sb, nil, nil, nil, nil)
 	if _, err := m.WriteShared(ctx, r, "member-1", "/nas/a.txt", []byte("x")); err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +303,7 @@ func TestComputers(t *testing.T) {
 // and the host account may not create it in the run directory.
 func TestNativeMode(t *testing.T) {
 	h, set := &fakeHost{}, core.ToolSettings{SandboxMode: "native", NativeComputer: "host", NativeDataDir: "/srv/c"}
-	m, r := New(&fakeSandbox{}, h, nil, nil), newRun(set)
+	m, r := New(&fakeSandbox{}, h, nil, nil, nil), newRun(set)
 	for _, s := range []module.Seat{{Role: prompts.Researcher, AgentID: "solo"}, {Role: prompts.Member, AgentID: "member-1"}} {
 		s.Run, s.Files = r, &moduletest.Files{}
 		if out, err := call(t, m.Tools(context.Background(), s), "sandbox_run", `{"command":"ls /nas"}`); err != nil || !strings.Contains(out, "慢") {
@@ -402,7 +420,7 @@ func TestNativeFilePathTmp(t *testing.T) {
 func TestOtherTeamsFiles(t *testing.T) {
 	ctx, sb := context.Background(), &fakeSandbox{files: map[string]string{
 		"old/nas/a.md": "交付的", "peer/nas/draft.md": "半成品", "live/nas/x.md": "别人的半成品", "old/member-1/secret.txt": "队员自己的"}}
-	m := New(sb, nil, archive{{RunID: "old", MissionTitle: "上一次"}, {RunID: "run-9"}}, nil)
+	m := New(sb, nil, archive{{RunID: "old", MissionTitle: "上一次"}, {RunID: "run-9"}}, nil, nil)
 	files, r := &moduletest.Files{}, newRun(toolcfg.Defaults())
 	leader := module.Seat{Role: prompts.Leader, AgentID: "leader", Run: r, Files: files}
 	ts := m.Tools(ctx, leader)
@@ -470,10 +488,10 @@ func TestCommandersComputer(t *testing.T) {
 	sb := &fakeSandbox{files: map[string]string{"live/nas/x.md": "半成品"}}
 	r := newRun(core.ToolSettings{SandboxMode: "native", NativeComputer: "host", NativeDataDir: "/srv/c"})
 	r.RunID, r.Team, r.KB = "conv", "", false
-	m := New(sb, h, archive{}, nil)
+	m := New(sb, h, archive{}, nil, nil)
 	files := &moduletest.Files{}
 	ts := m.Tools(ctx, module.Seat{Role: prompts.Commander, AgentID: "commander", Run: r, Files: files})
-	if names(ts) != "sandbox_run sandbox_write_file sandbox_read_file sandbox_list_files sandbox_download project_files project_import" {
+	if names(ts) != "sandbox_run sandbox_write_file sandbox_read_file sandbox_list_files sandbox_download install_tools project_files project_import" {
 		t.Fatalf("tools: %s", names(ts))
 	}
 	m.ReplyEnded(ctx, r)

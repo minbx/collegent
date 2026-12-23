@@ -67,6 +67,7 @@ func ValidMode(m string) bool {
 
 type box struct {
 	id       string
+	image    string
 	run      string
 	agent    string
 	lastUsed time.Time
@@ -85,6 +86,8 @@ type Manager struct {
 	creating map[string]chan struct{} // run/agent whose container is being created; closed when done
 	pending  int
 	freed    chan struct{}
+	images   map[string]string // project → its image with tools, "" when it has none (tools.go)
+	toolsMu  sync.Mutex
 }
 
 // NewManager prepares the sandbox backend for one mode (see newManagerFor).
@@ -159,6 +162,7 @@ func (m *Manager) startDocker(ctx context.Context) (*Manager, error) {
 	if len(old) > 0 {
 		cfg.Log.Info("removed leftover sandboxes", "count", len(old))
 	}
+	m.pruneTools(ctx)
 	go m.reap()
 	return m, nil
 }
@@ -373,8 +377,9 @@ func (m *Manager) create(ctx context.Context, w Who, lim Limits) (*box, error) {
 		})
 	}
 	mem := int64(max(256, lim.MemoryMB)) << 20
+	image := m.imageFor(ctx, w.Project)
 	spec := map[string]any{
-		"Image":           m.cfg.Image,
+		"Image":           image,
 		"User":            fmt.Sprintf("%d:%d", agentUID, agentUID),
 		"WorkingDir":      "/workspace",
 		"Cmd":             []string{"sleep", "infinity"},
@@ -404,6 +409,11 @@ func (m *Manager) create(ctx context.Context, w Who, lim Limits) (*box, error) {
 		_ = m.d.remove(cctx, name)
 		id, err = m.d.create(cctx, name, spec)
 	}
+	if isNotFound(err) && image != m.cfg.Image { // the project's image was deleted
+		m.setImage(w.Project, "")
+		image, spec["Image"] = m.cfg.Image, m.cfg.Image
+		id, err = m.d.create(cctx, name, spec)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("create sandbox: %w", err)
 	}
@@ -412,7 +422,7 @@ func (m *Manager) create(ctx context.Context, w Who, lim Limits) (*box, error) {
 		return nil, fmt.Errorf("start sandbox: %w", err)
 	}
 	m.cfg.Log.Info("sandbox started", "run", w.Run, "agent", w.Agent, "runtime", m.runtime)
-	return &box{id: id, run: w.Run, agent: w.Agent, lastUsed: time.Now()}, nil
+	return &box{id: id, image: image, run: w.Run, agent: w.Agent, lastUsed: time.Now()}, nil
 }
 
 func shortHash(s string) string {
@@ -474,6 +484,11 @@ func clean(b []byte) string { return strings.ToValidUTF8(string(b), "�") }
 func (m *Manager) Purge(ctx context.Context, run string) error {
 	if err := m.Release(ctx, run); err != nil {
 		return err
+	}
+	if m.d != nil { // a project with tools: their image too
+		if err := m.dropTools(ctx, run); err != nil {
+			m.cfg.Log.Warn("remove a project's image", "id", run, "err", err)
+		}
 	}
 	return os.RemoveAll(m.runDir(run))
 }

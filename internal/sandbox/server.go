@@ -94,6 +94,13 @@ func Handler(svc *Service, log *slog.Logger) http.Handler {
 			reply(w, res, err)
 		}
 	})
+	mux.HandleFunc("POST /tools", func(w http.ResponseWriter, r *http.Request) {
+		var req ToolsRequest
+		if decode(w, r, &req) {
+			res, err := svc.Manager().Tools(r.Context(), req)
+			reply(w, res, err)
+		}
+	})
 	mux.HandleFunc("POST /runs/{run}/release", func(w http.ResponseWriter, r *http.Request) {
 		reply(w, map[string]bool{"ok": true}, svc.Manager().Release(r.Context(), r.PathValue("run")))
 	})

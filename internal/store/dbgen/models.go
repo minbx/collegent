@@ -308,6 +308,20 @@ type ProjectSkill struct {
 	EnabledAt time.Time
 }
 
+type ProjectTool struct {
+	ID             string
+	ProjectID      string
+	Packages       []string
+	Installed      []string
+	Commands       []string
+	Bytes          int64
+	Why            string
+	AgentID        string
+	RunID          *string
+	ConversationID *string
+	CreatedAt      time.Time
+}
+
 type PromptDefaultVersion struct {
 	ID        string
 	Role      string

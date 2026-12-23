@@ -482,7 +482,8 @@ FOR UPDATE;
 UPDATE projects SET deleted_at = now() WHERE id = $1;
 
 -- name: ListProjectRunIDs :many
-SELECT id FROM runs WHERE project_id = $1;
+-- The runs and conversations of a project: what has files with the sandbox service.
+SELECT r.id FROM runs r WHERE r.project_id = $1 UNION ALL SELECT c.id FROM conversations c WHERE c.project_id = $1;
 
 -- name: DeleteProjectKBAccessLog :exec
 -- The project's knowledge-base access log, before its runs: a log row keeps
@@ -828,3 +829,13 @@ ORDER BY s.updated_at DESC;
 
 -- name: ListFinishedAuditFindings :many
 SELECT a.target_run_id, a.findings FROM audits a WHERE a.finished_at IS NOT NULL;
+
+-- name: AddProjectTool :one
+INSERT INTO project_tools (id, project_id, packages, installed, commands, bytes, why, agent_id, run_id, conversation_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *;
+
+-- name: ListProjectTools :many
+SELECT * FROM project_tools WHERE project_id = $1 ORDER BY created_at DESC;
+
+-- name: DeleteProjectTool :execrows
+DELETE FROM project_tools WHERE project_id = $1 AND id = $2;

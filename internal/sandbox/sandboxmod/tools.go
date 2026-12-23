@@ -55,7 +55,7 @@ func (m *Module) Tools(_ context.Context, s module.Seat) []tools.Tool {
 	}
 	agentID := s.AgentID
 	set := settingsOf(s.Run)
-	who := sandbox.Who{Run: s.Run.ID(), Agent: agentID, Access: access}
+	who := sandbox.Who{Run: s.Run.ID(), Agent: agentID, Access: access, Project: s.Run.ProjectID()}
 	lim := limitsOf(set)
 	native := set.SandboxMode == toolcfg.SandboxModeNative
 	// fpath: in native mode an agent's /tmp is in its workspace, for the
@@ -142,7 +142,7 @@ func (m *Module) Tools(_ context.Context, s module.Seat) []tools.Tool {
 				var res sandbox.ExecResult
 				var err error
 				if native {
-					res, err = m.nativeExec(ctx, set, who, in.Command)
+					res, err = m.nativeExec(ctx, set, s.Run.ProjectID(), who, in.Command)
 				} else {
 					res, err = m.sv.Exec(ctx, sandbox.ExecRequest{Who: who, Limits: lim, Command: in.Command})
 				}
@@ -163,6 +163,9 @@ func (m *Module) Tools(_ context.Context, s module.Seat) []tools.Tool {
 				}
 				if res.Warning != "" {
 					out["warning"] = res.Warning
+				}
+				if hint := m.missingHint(ctx, s.Run.ProjectID(), native, res.Stdout+"\n"+res.Stderr); hint != "" {
+					out["hint"] = hint
 				}
 				return tools.ToJSON(out), nil
 			}),
@@ -227,7 +230,7 @@ func (m *Module) Tools(_ context.Context, s module.Seat) []tools.Tool {
 					}
 					got, id, err := tools.StreamDownload(ctx, s.Run.Downloader(), env, in.URL, dest,
 						func(cmd string) (tools.ShellResult, error) {
-							return shellResult(m.nativeRun(ctx, set, who, cmd, tools.StreamTimeoutSec))
+							return shellResult(m.nativeRun(ctx, set, s.Run.ProjectID(), who, cmd, tools.StreamTimeoutSec))
 						},
 						func(max int) (string, bool) {
 							res, err := m.sv.Read(ctx, sandbox.ReadRequest{Who: who, Path: dest, MaxBytes: max})
@@ -267,6 +270,9 @@ func (m *Module) Tools(_ context.Context, s module.Seat) []tools.Tool {
 				return tools.ToJSON(map[string]any{"path": saved, "source_id": d.SourceID, "url": d.URL, "content_type": d.ContentType, "size": len(d.Data)}), nil
 			})
 		ts = append(ts, tools.WithBudget(s.Run.Budget(), dl)...)
+	}
+	if s.Run.ProjectID() != "" && (!native || m.host != nil) {
+		ts = append(ts, m.installTool(s))
 	}
 	if s.Role == prompts.Commander {
 		ts = append(ts, m.projectTools(s)...)

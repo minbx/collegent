@@ -134,7 +134,7 @@ func run(log *slog.Logger) error {
 	vaults.Start(ctx)
 
 	bus := eventbus.New()
-	mods, err := modules(st, sandboxes, vaults, remotes, pluginMgr, log)
+	mods, err := modules(st, sandboxes, toolCfg, vaults, remotes, pluginMgr, log)
 	if err != nil {
 		return err
 	}

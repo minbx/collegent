@@ -45,6 +45,29 @@ Write down privately something you did not want to, or could not, say in the tea
   "type": "object"
 }
 
+## install_tools
+Install command-line tools and libraries that this computer lacks, from the official package archive of its system (Debian or Ubuntu), dependencies included. Use this instead of sudo or apt, which do not work here, and instead of unpacking packages by hand. It takes seconds; the commands are then there as if installed, for every agent of this project and for later tasks, so do not install what is already there. Not for services that must keep running, drivers or changes to the system: report those as a blocker. For Python or Node packages use pip (in a venv) or npm.
+{
+  "properties": {
+    "packages": {
+      "description": "Debian or Ubuntu package names, e.g. [\"xxd\", \"qemu-system-misc\"]. If you only know the command, give its name: when no package is called that, you get names that come close",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "why": {
+      "description": "One sentence on what you need them for, for the record",
+      "type": "string"
+    }
+  },
+  "required": [
+    "packages",
+    "why"
+  ],
+  "type": "object"
+}
+
 ## item_result
 Hand back the backlog item you are working on, in fixed fields: call it when the goal is met, when you are stuck or blocked, or when the time is up. Put the details in files on the NAS, not here. Then end your turn with a sentence or two.
 {

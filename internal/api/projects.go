@@ -138,6 +138,9 @@ func (s *Server) deleteProject(w http.ResponseWriter, r *http.Request, _ auth.Us
 	}
 	// The rows are gone; the files of its runs (workspaces and team NAS)
 	// follow.
+	if withData {
+		runs = append(runs, r.PathValue("id")) // the tools its agents installed
+	}
 	s.purge(r.Context(), runs...)
 	w.WriteHeader(http.StatusNoContent)
 }

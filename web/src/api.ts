@@ -89,6 +89,9 @@ export const fileURL = (runID: string, path: string, asText = false) =>
   `/api/runs/${enc(runID)}/files/raw?path=${enc(path)}${asText ? "&as=text" : ""}`;
 export const zipURL = (runID: string, paths: string[] = []) =>
   `/api/runs/${enc(runID)}/files/zip${paths.length ? "?" + paths.map((p) => `path=${enc(p)}`).join("&") : ""}`;
+export const listProjectTools = (project: string) => request<core.ProjectTool[]>(`/api/projects/${enc(project)}/tools`);
+export const removeProjectTool = (project: string, id: string) => request<void>(`/api/projects/${enc(project)}/tools/${enc(id)}`, { method: "DELETE" });
+
 export const searchKB = (q: string, project = "") => request<kb.KBHit[]>(`/api/kb/search?q=${enc(q)}${inProject(project, "&")}`);
 
 // prompt layers (project / team)

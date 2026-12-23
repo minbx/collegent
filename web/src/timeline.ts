@@ -114,6 +114,7 @@ export const toolLabel: Record<string, string> = {
   memo_read: tr("看备忘"),
   nas_list: tr("查看 NAS"),
   nas_read: tr("读 NAS 文件"),
+  install_tools: tr("安装工具"),
   project_files: tr("查看项目里其他团队的文件"),
   project_read_file: tr("读其他团队的文件"),
   project_import: tr("引进其他团队的文件"),
@@ -166,6 +167,8 @@ export function toolArg(name: string, input: unknown): string {
     case "remote_write_file":
     case "nas_read":
       return String(i.path ?? "");
+    case "install_tools":
+      return ((i.packages as string[] | undefined) ?? []).join(" ");
     case "project_files":
       return String(i.query ?? i.run_id ?? "");
     case "project_read_file":

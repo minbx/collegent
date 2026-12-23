@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { createSearchBackend, deleteSearchBackend, getRemote, getTools, getToolStats, saveToolSettings, testSearchBackend, updateSearchBackend } from "./api";
+import { createSearchBackend, deleteSearchBackend, getRemote, getTools, getToolStats, listProjectTools, removeProjectTool, saveToolSettings, testSearchBackend, updateSearchBackend } from "./api";
 import type * as api from "./gen/api";
 import type * as core from "./gen/core";
 import { Plugins } from "./Plugins";
 import { RemoteComputers } from "./Remote";
 import { PageHeader } from "./ui";
+import { humanSize } from "./Composer";
+import { ago } from "./format";
+import { useProject } from "./project";
 import { tr } from "./i18n";
 
 const kinds: { id: core.SearchBackendKind; label: string; help: string; key: "none" | "required" | "optional" }[] = [
@@ -473,7 +476,92 @@ function SandboxSettings({ data, onSaved }: { data: api.ToolsOverview; onSaved: 
           </button>
         </div>
       </form>
+      <InstalledTools />
     </>
+  );
+}
+
+// What the agents of the current project installed with install_tools.
+function InstalledTools() {
+  const { current, name } = useProject();
+  const [tools, setTools] = useState<core.ProjectTool[] | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+  const load = () => (current ? listProjectTools(current).then(setTools) : Promise.resolve(setTools(null)));
+  useEffect(() => {
+    setTools(null);
+    setError("");
+    load().catch((e: Error) => setError(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current]);
+  const remove = async (t: core.ProjectTool) => {
+    if (!confirm(tr("删除 {name}？本项目的智能体下一条命令起就用不了它，需要时可以再装。", { name: t.packages.join(tr("、")) }))) return;
+    setBusy(t.id);
+    setError("");
+    try {
+      await removeProjectTool(current, t.id);
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy("");
+  };
+  return (
+    <div className="card">
+      <h3>{tr("智能体装的工具")}</h3>
+      <p className="muted small">
+        {tr("智能体缺工具时，自己用 install_tools 从系统的官方软件源安装，不用批准。只有本项目的智能体看得到，主机本身没有装。")}
+      </p>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      {!current ? (
+        <p className="muted">{tr("先在左上角选一个项目。")}</p>
+      ) : !tools ? null : tools.length === 0 ? (
+        <p className="muted">{tr("「{name}」还没有装过工具。", { name: name(current) })}</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>{tr("软件包")}</th>
+                <th>{tr("用途")}</th>
+                <th>{tr("大小")}</th>
+                <th>{tr("谁装的")}</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {tools.map((t) => (
+                <tr key={t.id}>
+                  <td title={t.installed.join("\n")}>
+                    <code>{t.packages.join(" ")}</code>
+                    {t.commands.length > 0 && (
+                      <div className="muted small">
+                        {tr("命令：{list}", { list: t.commands.slice(0, 8).join(tr("、")) + (t.commands.length > 8 ? " …" : "") })}
+                      </div>
+                    )}
+                  </td>
+                  <td>{t.why}</td>
+                  <td className="nowrap">{humanSize(t.bytes)}</td>
+                  <td className="nowrap">
+                    {t.run_id ? <a href={`#/runs/${t.run_id}`}>{t.agent_id}</a> : t.agent_id === "commander" ? tr("主智能体") : t.agent_id}
+                    <div className="muted small">{ago(t.created_at)}</div>
+                  </td>
+                  <td>
+                    <button type="button" disabled={busy !== ""} onClick={() => remove(t)}>
+                      {busy === t.id ? tr("正在删除…") : tr("删除")}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 }
 

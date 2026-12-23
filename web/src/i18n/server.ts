@@ -74,6 +74,8 @@ const rows: [string, string, string][] = [
   ["Choose the model to test", "请指定要测试的模型", "テストするモデルを指定してください"],
   ["Only openai-chat endpoints with a key can list models", "只有已设置 Key 的 openai-chat 端点支持获取模型列表", "モデル一覧を取得できるのは、キーを設定した openai-chat エンドポイントだけです"],
   ["The provider returned HTTP {0}", "服务商返回 HTTP {0}", "プロバイダーが HTTP {0} を返しました"],
+  ["These tools are not installed (any more)", "这些工具没有装，或者已经删掉了", "これらのツールはインストールされていないか、すでに削除されています"],
+  ["The tools could not be removed; the server log says why", "没能删除，原因见服务器日志", "削除できませんでした。理由はサーバーログを確認してください"],
   ["Could not read the model list from the provider", "无法解析服务商返回的模型列表", "プロバイダーから返されたモデル一覧を解析できませんでした"],
   ["This project already has a team with this name", "这个项目里已有同名团队", "このプロジェクトには同じ名前のチームがすでにあります"],
   ["A team with this name already exists", "已有同名团队", "同じ名前のチームがすでにあります"],

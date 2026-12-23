@@ -1,6 +1,7 @@
 DELETE /api/attachments/{id}	operator
 DELETE /api/conversations/{id}	operator
 DELETE /api/projects/{id}	operator
+DELETE /api/projects/{id}/tools/{tool}	admin
 DELETE /api/runs/{id}/scores	viewer
 DELETE /api/settings/endpoints/{id}	admin
 DELETE /api/settings/plugins/{id}	admin
@@ -36,6 +37,7 @@ GET /api/missions/{id}	viewer
 GET /api/notices/startup	viewer
 GET /api/projects	viewer
 GET /api/projects/{id}/auditor	viewer
+GET /api/projects/{id}/tools	viewer
 GET /api/prompt-layers	operator
 GET /api/prompt-layers/versions	operator
 GET /api/replay	viewer
@@ -133,6 +135,7 @@ POST /runs/{run}/copy-nas	public
 POST /runs/{run}/purge	public
 POST /runs/{run}/release	public
 POST /search	public
+POST /tools	public
 PUT /api/commander	admin
 PUT /api/conversations/{id}	operator
 PUT /api/conversations/{id}/queue	operator

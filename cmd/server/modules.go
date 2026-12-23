@@ -17,6 +17,7 @@ import (
 	"github.com/minbx/collegent/internal/sandbox/sandboxmod"
 	"github.com/minbx/collegent/internal/skills/skillmod"
 	"github.com/minbx/collegent/internal/store"
+	"github.com/minbx/collegent/internal/toolcfg"
 	"github.com/minbx/collegent/internal/vault"
 	"github.com/minbx/collegent/internal/vault/vaultmod"
 )
@@ -25,9 +26,9 @@ import (
 // removing its line here; its tools, prompt lines, routes and run state go
 // with it. The order is registration order, which only matters for modules
 // the platform's layouts do not name (internal/orchestrator/modules.go).
-func modules(st *store.Store, boxes *sandbox.Client, vaults *vault.Manager, remotes *remote.Manager, plugs *plugins.Manager, log *slog.Logger) (*module.Registry, error) {
+func modules(st *store.Store, boxes *sandbox.Client, toolCfg *toolcfg.Manager, vaults *vault.Manager, remotes *remote.Manager, plugs *plugins.Manager, log *slog.Logger) (*module.Registry, error) {
 	return module.NewRegistry(
-		sandboxmod.New(boxes, nativeHost{remotes}, st, log),
+		sandboxmod.New(boxes, nativeHost{remotes}, st, toolCfg.Settings, log),
 		sandboxmod.NewImages(boxes),
 		remotemod.New(remotes, st, log),
 		pluginmod.New(plugs, st),
@@ -44,9 +45,10 @@ func modules(st *store.Store, boxes *sandbox.Client, vaults *vault.Manager, remo
 // computer: the two features meet only here.
 type nativeHost struct{ m *remote.Manager }
 
-func (h nativeHost) ExecIn(ctx context.Context, computer, run, workspace, nas, hide, command, fallback string, timeoutSec int) (sandboxmod.HostResult, error) {
+func (h nativeHost) ExecIn(ctx context.Context, computer, run string, c sandboxmod.HostCommand) (sandboxmod.HostResult, error) {
 	tag := remote.RunTag(run) // so what it leaves running can be ended with the run
-	res, err := h.m.ExecIn(ctx, computer, workspace, nas, hide, tag+command, tag+fallback, timeoutSec)
+	res, err := h.m.ExecIn(ctx, computer, remote.Native{Workspace: c.Workspace, NAS: c.NAS, Hide: c.Hide, Tools: c.Tools,
+		Command: tag + c.Command, Fallback: tag + c.Fallback, TimeoutSec: c.TimeoutSec})
 	return sandboxmod.HostResult{ExitCode: res.ExitCode, Stdout: res.Stdout, Stderr: res.Stderr, TimedOut: res.TimedOut, Truncated: res.Truncated,
 		DurationMS: res.DurationMS, Warnings: res.Warnings}, err
 }

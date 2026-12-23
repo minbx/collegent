@@ -32,6 +32,8 @@ type Who struct {
 	Run    string `json:"run"`
 	Agent  string `json:"agent"`
 	Access Access `json:"access"`
+	// Project is whose tools its computer has (tools.go); "": none.
+	Project string `json:"project,omitempty"`
 }
 
 type ExecRequest struct {
