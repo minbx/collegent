@@ -195,7 +195,9 @@ func TestWriteGateCoversEveryWriteTool(t *testing.T) {
 	st.runMission["run-old"] = "ms-1"
 
 	fs.files[key(who, "/workspace/dl.csv")] = "old"
-	fs.files[key(who, "/workspace/kb/notes.md")] = "old kb file"
+	alone := sandbox.Who{Run: "run-rbw", Agent: "researcher"}
+	fs.files[key(alone, "/workspace/kb/notes.md")] = "old kb file"
+	fs.files["run-rbw/nas/imported/notes.md"] = "the team's own"
 
 	if _, err := callFileTool(t, ts["sandbox_write_file"], map[string]string{"path": "/workspace/dl.csv", "content": "new"}); err == nil || !strings.Contains(err.Error(), "必须先读取") {
 		t.Fatalf("sandbox_write_file: %v", err)
@@ -204,12 +206,23 @@ func TestWriteGateCoversEveryWriteTool(t *testing.T) {
 	if _, err := callFileTool(t, ts["sandbox_download"], map[string]string{"url": "http://example.com/x.csv", "path": "/workspace/dl.csv"}); err == nil || !strings.Contains(err.Error(), "必须先读取") {
 		t.Fatalf("sandbox_download: %v", err)
 	}
-	// Import lands in /workspace/kb/<name>: an existing file there must be read first.
+	// Imports land in /workspace/kb/<name> and /nas/imported/<name>: an
+	// existing file there must be read first.
+	for agent, name := range map[string]string{"researcher": "sandbox_import", "leader": "project_import"} {
+		for _, x := range sandboxToolsOf(r, rs, agent) {
+			if x.Spec().Name == name {
+				ts[name] = x
+			}
+		}
+	}
+	if _, err := callFileTool(t, ts["project_import"], map[string]string{"ref": "run-old:/nas/notes.md"}); err == nil || !strings.Contains(err.Error(), "必须先读取") {
+		t.Fatalf("project_import: %v", err)
+	}
 	if _, err := callFileTool(t, ts["sandbox_import"], map[string]string{"ref": "run-old:/nas/notes.md"}); err == nil || !strings.Contains(err.Error(), "必须先读取") {
 		t.Fatalf("sandbox_import: %v", err)
 	}
-	if n := rs.reads.RefusedCount(); n != 3 {
-		t.Fatalf("three refusals expected: %d", n)
+	if n := rs.reads.RefusedCount(); n != 4 {
+		t.Fatalf("four refusals expected: %d", n)
 	}
 
 	// The remote computer: same rule for its write and download tools.

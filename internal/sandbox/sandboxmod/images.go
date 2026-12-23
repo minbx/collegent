@@ -59,15 +59,13 @@ func (m *Images) Tools(_ context.Context, s module.Seat) []tools.Tool {
 	who := sandbox.Who{Run: s.Run.ID(), Agent: s.AgentID, Access: access}
 	where := "on your computer (/workspace) or the team NAS (/nas)"
 	switch access {
-	case sandbox.AccessNASRead:
-		where = "on the team NAS (/nas), e.g. screenshots your members saved there"
 	case sandbox.AccessSolo:
 		where = "on your computer (/workspace)"
 	}
 	return []tools.Tool{tools.NewFunc("view_image",
 		"Look at a picture "+where+": a screenshot (see webshot), a chart, a photo. The picture is shown to you with the result.",
 		func(ctx context.Context, _ tools.Env, in viewImageInput) (string, error) {
-			if settingsOf(s.Run).SandboxMode == toolcfg.SandboxModeNative && access != sandbox.AccessNASRead {
+			if settingsOf(s.Run).SandboxMode == toolcfg.SandboxModeNative {
 				in.Path = nativeFilePath(in.Path)
 			}
 			res, err := m.sv.Read(ctx, sandbox.ReadRequest{Who: who, Path: in.Path, MaxBytes: maxImageBytes, Raw: true})

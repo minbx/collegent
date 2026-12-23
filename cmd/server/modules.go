@@ -44,9 +44,9 @@ func modules(st *store.Store, boxes *sandbox.Client, vaults *vault.Manager, remo
 // computer: the two features meet only here.
 type nativeHost struct{ m *remote.Manager }
 
-func (h nativeHost) ExecIn(ctx context.Context, computer, run, workspace, nas, command, fallback string, timeoutSec int) (sandboxmod.HostResult, error) {
+func (h nativeHost) ExecIn(ctx context.Context, computer, run, workspace, nas, hide, command, fallback string, timeoutSec int) (sandboxmod.HostResult, error) {
 	tag := remote.RunTag(run) // so what it leaves running can be ended with the run
-	res, err := h.m.ExecIn(ctx, computer, workspace, nas, tag+command, tag+fallback, timeoutSec)
+	res, err := h.m.ExecIn(ctx, computer, workspace, nas, hide, tag+command, tag+fallback, timeoutSec)
 	return sandboxmod.HostResult{ExitCode: res.ExitCode, Stdout: res.Stdout, Stderr: res.Stderr, TimedOut: res.TimedOut, Truncated: res.Truncated,
 		DurationMS: res.DurationMS, Warnings: res.Warnings}, err
 }

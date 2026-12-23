@@ -10,6 +10,7 @@ import (
 
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/module"
+	"github.com/minbx/collegent/internal/prompts"
 	"github.com/minbx/collegent/internal/sandbox"
 	"github.com/minbx/collegent/internal/toolcfg"
 	"github.com/minbx/collegent/internal/tools"
@@ -42,9 +43,12 @@ type sbImportInput struct {
 	Ref string `json:"ref" jsonschema:"required,description=The ref of a file found by kb_search"`
 }
 
-// Tools are the tools of an agent's computer: a computer of their own for
-// team members and single agents, reading the NAS for team leaders.
+// Tools are the tools of an agent's computer, and for leaders and the
+// Commander those for the project's other teams (project.go).
 func (m *Module) Tools(_ context.Context, s module.Seat) []tools.Tool {
+	if s.Role == prompts.Commander {
+		return m.projectTools(s)
+	}
 	access, ok := accessOf(s.Role)
 	if !ok || !s.Run.Sandbox() {
 		return nil
@@ -57,7 +61,7 @@ func (m *Module) Tools(_ context.Context, s module.Seat) []tools.Tool {
 	// fpath: in native mode an agent's /tmp is in its workspace, for the
 	// file tools as for its commands.
 	fpath := func(p string) string {
-		if native && access != sandbox.AccessNASRead {
+		if native {
 			return nativeFilePath(p)
 		}
 		return p
@@ -87,9 +91,6 @@ func (m *Module) Tools(_ context.Context, s module.Seat) []tools.Tool {
 		p := fpath(in.Path)
 		if p == "" {
 			p = "/workspace"
-			if access == sandbox.AccessNASRead {
-				p = "/nas"
-			}
 		}
 		es, err := m.sv.List(ctx, sandbox.ListRequest{Who: who, Path: p})
 		if err != nil {
@@ -115,18 +116,12 @@ func (m *Module) Tools(_ context.Context, s module.Seat) []tools.Tool {
 		return tools.ToJSON(map[string]any{"path": p, "entries": out}), nil
 	}
 
-	if access == sandbox.AccessNASRead {
-		return []tools.Tool{
-			tools.NewFunc("nas_list", "List the files on your team's shared NAS (/nas). You can read them but not change them or run programs.",
-				func(ctx context.Context, _ tools.Env, in sbListInput) (string, error) { return list(ctx, in) }),
-			tools.NewFunc("nas_read", "Read a text file from the team NAS, e.g. /nas/results/summary.csv.",
-				func(ctx context.Context, _ tools.Env, in sbReadInput) (string, error) { return read(ctx, in) }),
-		}
-	}
-
 	nasLine := ""
 	if access == sandbox.AccessMember {
 		nasLine = " The team NAS is mounted at /nas (shared with your teammates; your leader can read it)."
+		if s.Role == prompts.Leader {
+			nasLine = " The team NAS is mounted at /nas (shared with your members). Use this computer to check your members' work; the work itself is theirs."
+		}
 	}
 	runDesc := sandboxRunDesc(nasLine)
 	if native {
@@ -266,7 +261,12 @@ func (m *Module) Tools(_ context.Context, s module.Seat) []tools.Tool {
 			})
 		ts = append(ts, tools.WithBudget(s.Run.Budget(), dl)...)
 	}
-	if s.Run.KnowledgeBase() {
+	if s.Role == prompts.Leader {
+		if _, together := s.Run.Peers(); together || s.Run.KnowledgeBase() {
+			ts = append(ts, m.projectTools(s)...)
+		}
+	}
+	if s.Run.KnowledgeBase() && s.Role == prompts.Researcher {
 		ts = append(ts, tools.NewFunc("sandbox_import",
 			"Copy a team NAS file found by kb_search (from an earlier, finished mission) into /workspace/kb/.",
 			func(ctx context.Context, _ tools.Env, in sbImportInput) (string, error) {

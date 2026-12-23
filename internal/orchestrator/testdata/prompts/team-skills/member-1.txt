@@ -357,21 +357,6 @@ Download a file (PDF, spreadsheet, CSV, data file, wordlist…) from a public UR
   "type": "object"
 }
 
-## sandbox_import
-Copy a team NAS file found by kb_search (from an earlier, finished mission) into /workspace/kb/.
-{
-  "properties": {
-    "ref": {
-      "description": "The ref of a file found by kb_search",
-      "type": "string"
-    }
-  },
-  "required": [
-    "ref"
-  ],
-  "type": "object"
-}
-
 ## sandbox_list_files
 List files in your sandbox.
 {

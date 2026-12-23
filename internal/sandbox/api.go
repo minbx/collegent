@@ -101,6 +101,8 @@ type ImportRequest struct {
 	Limits  Limits `json:"limits"`
 	FromRun string `json:"from_run"`
 	Path    string `json:"path"` // path inside that run's /nas
+	// To is where the copy goes, as the agent sees paths ("": /workspace/kb/<name>).
+	To string `json:"to,omitempty"`
 }
 
 type SearchRequest struct {

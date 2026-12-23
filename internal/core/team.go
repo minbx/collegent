@@ -385,7 +385,7 @@ type MissionMessage struct {
 type FileOrigin struct {
 	Path     string    `json:"path"`               // as in the run's file tree: nas/…
 	Agent    string    `json:"agent"`              // agent ID
-	How      string    `json:"how"`                // written (a file tool) | command
-	Computer string    `json:"computer,omitempty"` // remote computer of a remote command
+	How      string    `json:"how"`                // written (a file tool) | command | mixed | imported
+	Computer string    `json:"computer,omitempty"` // remote computer of a remote command; imported: the task it came from
 	At       time.Time `json:"at"`
 }

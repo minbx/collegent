@@ -97,7 +97,7 @@ func budgetLine(m core.Mission, rs *runState, leader bool) string {
 const closingLine = "\n\n收尾：验收标准每一条都已有平台能核对的证据（命令回执 c…、白板条目 n…、/nas 上的文件）时，直接调用 submit_report，" +
 	"不要为了「再确认一遍」另派核实任务——交报告时平台会逐条核对证据，站不住的会标出来。" +
 	"也不用等其他队员交回手上的任务：每一条都核实成立时，报告直接通过，没做完的任务随之结束。" +
-	"只有某条没有回执、只有队员的一句话，或者两份证据互相矛盾时，才派一次只针对那一条的核实；拿不准的可以自己用 note_list、nas_read 看原始输出。"
+	"只有某条没有回执、只有队员的一句话，或者两份证据互相矛盾时，才派一次只针对那一条的核实；拿不准的可以自己用 note_list、sandbox_read_file 看原始输出，或者自己把命令重跑一遍。"
 
 // leaderGoal is what the leader is told beside the task: the acceptance
 // criteria (or that the team must set its own) and the budget.

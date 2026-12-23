@@ -61,18 +61,31 @@ func (m *Module) Tools(_ context.Context, s module.Seat) []tools.Tool {
 	var c caller
 	switch s.Role {
 	case prompts.Commander:
-		c = caller{run: s.Run, agentID: s.AgentID, reveal: true}
+		c = caller{run: s.Run, agentID: s.AgentID, reveal: true, files: "read one with read_run_file (the ref is run_id:path)"}
 	case prompts.Researcher, prompts.Member, prompts.Leader:
 		if !s.Run.KnowledgeBase() {
 			return nil
 		}
-		c = caller{run: s.Run, agentID: s.AgentID, role: seatRole(s.Role)}
+		c = caller{run: s.Run, agentID: s.AgentID, role: seatRole(s.Role), files: fileUse(s.Role)}
 	default:
 		return nil
 	}
 	project := s.Run.ProjectID()
 	c.project = func() string { return project }
 	return []tools.Tool{m.kbSearchTool(c), m.kbReadTool(c)}
+}
+
+// fileUse says how a role uses the files of earlier teams; "": it does not
+// get them. In a team they are the leader's to look through and bring in, so
+// that one person answers for what the team takes over from others.
+func fileUse(r prompts.Role) string {
+	switch r {
+	case prompts.Leader:
+		return "read one with project_read_file(ref), bring it into your team's NAS with project_import(ref)"
+	case prompts.Researcher:
+		return "copy one to your computer with sandbox_import(ref)"
+	}
+	return ""
 }
 
 // seatRole is p_role in kb_can_read: only a leader may read its
@@ -128,6 +141,7 @@ type caller struct {
 	role    string        // the seat's role, for p_role
 	project func() string // the project the caller works in
 	reveal  bool
+	files   string // how the caller uses earlier teams' files (fileUse)
 }
 
 // principal is the §5.1 table as code: the Commander is its own principal

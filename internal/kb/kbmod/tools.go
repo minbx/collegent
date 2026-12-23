@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/minbx/collegent/internal/kb"
+	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/tools"
 )
@@ -223,7 +224,11 @@ func (m *Module) kbSearchTool(c caller) tools.Tool {
 			if len(res.Results) > limit {
 				res.Results = res.Results[:limit]
 			}
-			files, ferr := m.h.SearchArchive(ctx, project(), q, limit)
+			var files []module.ArchivedFile
+			var ferr error
+			if c.files != "" {
+				files, ferr = m.h.SearchArchive(ctx, project(), q, limit)
+			}
 			if ferr != nil {
 				m.log.Warn("knowledge-base file search", "err", ferr)
 			}
@@ -235,7 +240,7 @@ func (m *Module) kbSearchTool(c caller) tools.Tool {
 				res.Files = append(res.Files, h)
 			}
 			if len(res.Files) > 0 {
-				res.FilesNote = "files from earlier teams' NAS; members with a sandbox can copy one with sandbox_import(ref)"
+				res.FilesNote = "files from earlier teams' NAS; " + c.files
 			}
 			if len(res.Results) == 0 && len(res.Files) == 0 {
 				res.Note = "知识库里没有相关条目"

@@ -208,7 +208,7 @@ func (s *Server) checkNative(ctx context.Context, in core.ToolSettings) error {
 	// different files. The sandbox data has the mode file and runs/.
 	runs := in.NativeDataDir + "/runs"
 	q := "'" + strings.ReplaceAll(in.NativeDataDir, "'", `'\''`) + "'"
-	res, err := s.Native.ExecIn(ctx, in.NativeComputer, runs, runs, "test -f "+q+"/sandbox_mode && test -d "+q+"/runs && echo sandbox-data", "", 30)
+	res, err := s.Native.ExecIn(ctx, in.NativeComputer, runs, runs, "", "test -f "+q+"/sandbox_mode && test -d "+q+"/runs && echo sandbox-data", "", 30)
 	if err != nil {
 		return fmt.Errorf("连不上本机账号 %s：%v", in.NativeComputer, err)
 	}

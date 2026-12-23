@@ -46,6 +46,12 @@ type Run interface {
 	// KnowledgeBase: the run's mission lets its agents search the
 	// knowledge base. false for the Commander, who always may.
 	KnowledgeBase() bool
+	// Peers are the other runs of this run's multi-team mission whose work it
+	// may see while they go on (the boards mission_boards shows): the teams
+	// of a mission done together, the reviewed teams of a review. together is
+	// false when the run has no such mission; teams in a contest see nothing
+	// of each other.
+	Peers() (peers []Peer, together bool)
 	// AskPerson asks a person on the run page whether an agent's action
 	// may go ahead, and waits for the answer (at most 30 minutes, or until
 	// the run ends). nil: approved; otherwise an error that tells the
@@ -57,6 +63,10 @@ type Run interface {
 type Participant struct {
 	ProjectID, TeamID string
 }
+
+// Peer is another run of the same mission: Name is how its team is called
+// there (板2), which does not say who it is.
+type Peer struct{ Run, Name string }
 
 // ErrNoMission: the run is not part of a multi-team mission.
 var ErrNoMission = errors.New("not in a multi-team mission")

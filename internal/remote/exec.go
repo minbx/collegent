@@ -432,10 +432,14 @@ func (m *Manager) Exec(ctx context.Context, w Where, command string) (Result, er
 // /nas directories as mount points. Elsewhere fallback runs instead: the
 // command with those paths rewritten to the host's directories.
 //
+// hide, when set, is the directory of all runs: in its own view the command
+// finds only its own two directories there, so a team does not see another's
+// files. The fallback cannot hide anything.
+//
 // timeoutSec, when positive, replaces the computer's time limit: native
 // mode keeps the sandbox's (run 01a250a5…ad4e: a looping script held a member
 // for the host computer's 10 minutes instead of the sandbox's 2).
-func (m *Manager) ExecIn(ctx context.Context, computer, workspace, nas, command, fallback string, timeoutSec int) (Result, error) {
+func (m *Manager) ExecIn(ctx context.Context, computer, workspace, nas, hide, command, fallback string, timeoutSec int) (Result, error) {
 	if strings.TrimSpace(command) == "" {
 		return Result{}, errors.New("empty command")
 	}
@@ -446,6 +450,9 @@ func (m *Manager) ExecIn(ctx context.Context, computer, workspace, nas, command,
 	if !path.IsAbs(workspace) || !path.IsAbs(nas) {
 		return Result{}, errors.New("native directories must be absolute")
 	}
+	if hide != "" && (!path.IsAbs(hide) || !strings.HasPrefix(workspace, hide+"/") || !strings.HasPrefix(nas, hide+"/")) {
+		return Result{}, errors.New("the hidden directory must hold the command's own directories")
+	}
 	if fallback == "" {
 		fallback = command
 	}
@@ -455,7 +462,7 @@ func (m *Manager) ExecIn(ctx context.Context, computer, workspace, nas, command,
 	}
 	t := strconv.Itoa(limit)
 	script := prelude(workspace, nas) + nativeScript + fmt.Sprintf(
-		"if [ -n \"$ns\" ]; then exec unshare -rm sh -c %s collegent-ns \"$WORKSPACE\" \"$NAS\" \"$(id -u)\" \"$(id -g)\" %s %s; fi\n", shq(nativeInner), t, shq(command)) +
+		"if [ -n \"$ns\" ]; then exec unshare -rm sh -c %s collegent-ns \"$WORKSPACE\" \"$NAS\" \"$(id -u)\" \"$(id -g)\" %s %s %s; fi\n", shq(nativeInner), t, shq(command), shq(hide)) +
 		"[ -d \"$WORKSPACE/tmp\" ] && export TMPDIR=\"$WORKSPACE/tmp\" TMP=\"$WORKSPACE/tmp\" TEMP=\"$WORKSPACE/tmp\"\n" + fmt.Sprintf(
 		"if command -v timeout >/dev/null 2>&1; then exec timeout -s KILL %s sh -c %s; else exec sh -c %s; fi", t, shq(fallback), shq(fallback))
 	// No commandWarnings: here /nas is the team directory.
@@ -473,8 +480,15 @@ if [ -d "$WORKSPACE/tmp" ] && [ -d /workspace ] && [ -d /nas ] && command -v uns
 
 // nativeInner runs as root of a new user namespace with its own mounts:
 // $1 workspace, $2 team directory, $3 $4 the account's uid and gid, $5 the
-// time limit, $6 the command.
-const nativeInner = `mount --bind "$1" /workspace && mount --bind "$2" /nas && mount --bind "$1/tmp" /tmp || exit 125
+// time limit, $6 the command, $7 a directory to hide ("": none): an empty
+// one takes its place, with only the command's own two directories in it (at
+// their own paths too, where links like ./nas point). The command itself
+// runs in a user namespace below, which may not undo these mounts.
+const nativeInner = `mount --bind "$1" /workspace && mount --bind "$2" /nas || exit 125
+if [ -n "$7" ]; then
+  mount -t tmpfs -o mode=755,size=1m none "$7" && mkdir -p "$1" && mount --bind /workspace "$1" && mkdir -p "$2" && mount --bind /nas "$2" || exit 125
+fi
+mount --bind /workspace/tmp /tmp || exit 125
 cd /workspace || exit 125
 export WORKSPACE=/workspace NAS=/nas TMPDIR=/tmp TMP=/tmp TEMP=/tmp
 exec unshare -U --map-user="$3" --map-group="$4" timeout -s KILL "$5" sh -c "$6"`

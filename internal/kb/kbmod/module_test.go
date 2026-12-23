@@ -70,12 +70,28 @@ func TestSearchFindsArchivedFiles(t *testing.T) {
 	for _, c := range []struct {
 		who  caller
 		team string
-	}{{kbTestMember("run-1", "team-1", "p"), ""}, {kbTestCommander("p"), "红队"}} {
+	}{{fileCaller("run-1", prompts.Leader), ""}, {fileCaller("run-1", prompts.Researcher), ""}, {kbTestCommander("p"), "红队"}} {
 		var out kbSearchOutput
 		_ = json.Unmarshal([]byte(callKBTool(t, m.kbSearchTool(c.who), `{"query":"存档"}`)), &out)
 		if len(out.Files) != 1 || out.Files[0] != (kbFileHit{Ref: "r0:/nas/save.go", Path: "/nas/save.go", Mission: "存档", Team: c.team, Excerpt: "func save"}) ||
-			!strings.Contains(out.FilesNote, "sandbox_import") || out.Note != "" {
+			!strings.Contains(out.FilesNote, c.who.files) || out.Note != "" {
 			t.Errorf("reveal %v: %+v", c.who.reveal, out)
 		}
+	}
+}
+
+func fileCaller(run string, r prompts.Role) caller {
+	c := kbTestMember(run, "team-1", "p")
+	c.role, c.files = seatRole(r), fileUse(r)
+	return c
+}
+
+// Members do not get other teams' files, not even by searching.
+func TestMembersFindNoFiles(t *testing.T) {
+	m := New(&kbFake{}, nil)
+	m.Bind(&moduletest.Host{Archive: []module.ArchivedFile{{Run: "r0", Path: "/nas/save.go"}}})
+	ts := m.Tools(context.Background(), module.Seat{Role: prompts.Member, AgentID: "member-1", Run: &moduletest.Run{RunID: "run-1", Project: "p", KB: true}})
+	if out := callKBTool(t, ts[0], `{"query":"save"}`); strings.Contains(out, "save.go") {
+		t.Fatalf("a member's search: %s", out)
 	}
 }

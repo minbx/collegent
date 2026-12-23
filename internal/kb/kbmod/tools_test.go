@@ -81,7 +81,7 @@ func kbTestCommander(project string) caller {
 }
 
 func kbCommanderOf(conv, project string) caller {
-	return caller{run: &moduletest.Run{RunID: conv, Project: project}, agentID: "commander", project: func() string { return project }, reveal: true}
+	return caller{run: &moduletest.Run{RunID: conv, Project: project}, agentID: "commander", project: func() string { return project }, reveal: true, files: "read_run_file"}
 }
 
 // kbTestMember is member-1 of a team run.

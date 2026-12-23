@@ -23,6 +23,9 @@ const (
 	MadeByHand    = "written" // a file tool wrote the text the agent gave
 	MadeByCommand = "command" // a command's output
 	MadeMixed     = "mixed"   // a command's output with text the command itself wrote in
+	// MadeByImport: copied from another team of the project; the origin's
+	// Computer says from which task.
+	MadeByImport = "imported"
 )
 
 // Files is the platform's account of the files an agent works on, for tools
@@ -87,6 +90,8 @@ func DescribeOrigin(o core.FileOrigin, names map[string]string) string {
 		who = o.Agent
 	}
 	switch {
+	case o.How == MadeByImport:
+		return who + "从本项目的其他任务复制来的：" + o.Computer
 	case o.How == MadeByHand:
 		return who + "用文件工具手写的"
 	case o.How == MadeMixed && o.Computer != "":

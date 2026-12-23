@@ -24,7 +24,7 @@ import (
 // sandboxModules are the agents' computers on fs, as cmd/server registers
 // them (without a host for native mode).
 func sandboxModules(fs *fakeSandbox, st any) []module.Module {
-	archive, _ := st.(sandboxmod.Store)
+	archive, _ := st.(sandboxmod.Store) // nil: only the tool list is looked at
 	return []module.Module{sandboxmod.New(fs, nil, archive, nil), sandboxmod.NewImages(fs)}
 }
 
@@ -50,8 +50,11 @@ func withSandbox(r *Runner, fs *fakeSandbox) { addModules(r, sandboxModules(fs, 
 // sandboxToolsOf are the tools an agent gets for its computer.
 func sandboxToolsOf(r *Runner, rs *runState, agent string) []tools.Tool {
 	role := prompts.Member
-	if agent == "leader" {
+	switch agent {
+	case "leader":
 		role = prompts.Leader
+	case "researcher":
+		role = prompts.Researcher
 	}
 	m, _ := r.mods.Get("sandbox")
 	return m.(module.ToolProvider).Tools(context.Background(), moduleSeat(rs, role, idSeat(agent)))
@@ -216,8 +219,8 @@ func TestTeamRunGetsComputersAndNAS(t *testing.T) {
 	if !has("member-1", "sandbox_run") || !has("member-1", "sandbox_download") || has("member-1", "nas_read") {
 		t.Errorf("members get a computer: %v", tools["member-1"])
 	}
-	if has("leader", "sandbox_run") || !has("leader", "nas_read") || !has("leader", "nas_list") {
-		t.Errorf("the leader only gets read access to the NAS: %v", tools["leader"])
+	if !has("leader", "sandbox_run") || !has("leader", "project_import") || has("member-1", "project_files") || has("member-1", "sandbox_import") {
+		t.Errorf("the leader has a computer and, alone in the team, the other teams' files: %v / %v", tools["leader"], tools["member-1"])
 	}
 }
 
@@ -234,3 +237,5 @@ func TestNoSandboxWhenServiceDown(t *testing.T) {
 		t.Fatalf("run: %+v", st.finished[run.ID])
 	}
 }
+
+func (s *memStore) ListRuns(context.Context, string, int) ([]core.Run, error) { return nil, nil }

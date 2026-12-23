@@ -901,7 +901,11 @@ func (m *Manager) Import(ctx context.Context, r ImportRequest) (string, error) {
 	if int64(len(data)) > limit {
 		return "", fmt.Errorf("%w: file is larger than the storage limit", ErrDenied)
 	}
-	return m.Write(ctx, WriteRequest{Who: r.Who, Limits: r.Limits, Path: "/workspace/kb/" + path.Base(rel), Data: data})
+	to := r.To
+	if to == "" {
+		to = "/workspace/kb/" + path.Base(rel)
+	}
+	return m.Write(ctx, WriteRequest{Who: r.Who, Limits: r.Limits, Path: to, Data: data})
 }
 
 // maxCopyNAS caps how much one CopyNAS moves.

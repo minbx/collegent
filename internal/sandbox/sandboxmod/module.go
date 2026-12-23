@@ -35,9 +35,11 @@ type Service interface {
 	CopyNAS(ctx context.Context, from, to string) (int, error)
 }
 
-// Store finds the finished runs whose files sandbox_import may copy.
+// Store finds the project's runs whose files an agent may see.
 type Store interface {
+	// ListArchivedTeamRuns: those of finished missions.
 	ListArchivedTeamRuns(ctx context.Context, project string) ([]core.ArchivedRun, error)
+	ListRuns(ctx context.Context, project string, limit int) ([]core.Run, error)
 }
 
 // Module is the agents' computers.
@@ -66,10 +68,8 @@ func accessOf(r prompts.Role) (a sandbox.Access, ok bool) {
 	switch r {
 	case prompts.Researcher:
 		return sandbox.AccessSolo, true
-	case prompts.Member:
+	case prompts.Member, prompts.Leader:
 		return sandbox.AccessMember, true
-	case prompts.Leader:
-		return sandbox.AccessNASRead, true
 	}
 	return "", false
 }
@@ -164,20 +164,36 @@ func (m *Module) ToolTraits() []module.ToolTrait {
 		{Name: "sandbox_read_file", Group: "computer", Kind: module.KindRead, ReadOnly: true, Catalog: "读沙箱里的文件。"},
 		{Name: "sandbox_list_files", Group: "computer", Kind: module.KindList, ReadOnly: true, Catalog: "列出沙箱里的文件。"},
 		{Name: "sandbox_download", Group: "computer", Kind: module.KindDownload, Catalog: "由平台下载文件（PDF、表格等）放进沙箱，记为来源，计入调用次数。"},
-		{Name: "sandbox_import", Group: "computer", Progress: "从知识库导入了一个文件", Catalog: "把知识库里以前团队 NAS 上的文件复制到自己的沙箱。"},
-		{Name: "nas_list", Group: "leader", Kind: module.KindList, ReadOnly: true, Catalog: "查看团队 NAS 上的文件（只读）。"},
-		{Name: "nas_read", Group: "leader", Kind: module.KindRead, ReadOnly: true, Catalog: "读团队 NAS 上的文件（只读）。"},
+		{Name: "sandbox_import", Group: "computer", Progress: "从知识库导入了一个文件", Catalog: "把知识库里以前团队 NAS 上的文件复制到自己的沙箱（只给单独做任务的智能体；团队由队长用 project_import）。"},
+		{Name: "project_files", Group: "leader", ReadOnly: true, Progress: "看了项目里其他团队的文件", Catalog: "查找本项目其他团队的文件：队长能看已经交付的和一起做任务的，主智能体能看全部；队员没有。"},
+		{Name: "project_read_file", Group: "leader", ReadOnly: true, Progress: "读了其他团队的一个文件", Catalog: "队长读其他团队的文件（只读）。"},
+		{Name: "project_import", Group: "leader", Progress: "从其他团队引进了一个文件", Catalog: "队长把其他团队的文件复制到本队 NAS，平台记下来源。"},
+		// Leaders read the NAS with these before they had computers of their
+		// own; no longer given, but on record in earlier runs.
+		{Name: "nas_list", Kind: module.KindList, ReadOnly: true},
+		{Name: "nas_read", Kind: module.KindRead, ReadOnly: true},
 	}
 }
 
-func (m *Module) PromptLine(s module.Seat) string { return line(s.Role, s.Run.Sandbox()) }
+func (m *Module) PromptLine(s module.Seat) string {
+	l := line(s.Role, s.Run.Sandbox())
+	if s.Role == prompts.Leader && l != "" && !s.Run.KnowledgeBase() {
+		if _, together := s.Run.Peers(); !together {
+			return leaderLine
+		}
+	}
+	return l
+}
 
 func (m *Module) PreviewLine(r prompts.Role) string { return line(r, true) }
 
 func line(r prompts.Role, on bool) string {
 	switch r {
 	case prompts.Leader:
-		return nasLine(on)
+		if !on {
+			return ""
+		}
+		return leaderLine + projectLine
 	case prompts.Member:
 		return computerLine(on, true)
 	case prompts.Researcher:
@@ -200,12 +216,11 @@ func computerLine(on, team bool) string {
 	return l
 }
 
-func nasLine(on bool) string {
-	if !on {
-		return ""
-	}
-	return "\n- 队员有自己的电脑，团队有共享 NAS。你没有电脑，但可以用 nas_list / nas_read 查看 NAS 上的文件（只读）。"
-}
+// leaderLine tells the leader what its computer is for.
+const leaderLine = "\n- 你也有一台自己的电脑（沙箱），用来验收：sandbox_run 运行命令，sandbox_read_file / sandbox_list_files 看文件；团队共享的 NAS 挂在 /nas，你能读也能写。队员说跑通了、算出来了，关键的结果自己跑一遍再认，别只看汇报。写代码、做调研这些活还是派给队员；发现他们的文件有问题，让他们改，不要替他们改。"
+
+// projectLine tells the leader about the other teams' files.
+const projectLine = "\n- 本项目其他团队交付的文件只有你能看，队员看不到：project_files 查找，project_read_file 读，队里用得上的用 project_import 复制到 /nas，再告诉队员用哪个文件。那是别人的成果，用之前先核对。"
 
 // fileMissing reports whether a read failed because the file is not there.
 func fileMissing(err error) bool {

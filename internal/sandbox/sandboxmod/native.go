@@ -20,10 +20,11 @@ import (
 type NativeHost interface {
 	// ExecIn runs a command of a run in given directories. fallback is the
 	// command for a machine where it cannot get its own /workspace, /nas and
-	// /tmp: with those paths rewritten. timeoutSec > 0 replaces the
+	// /tmp: with those paths rewritten. hide is the directory of all runs:
+	// the command sees nothing of it but its own two. timeoutSec > 0 replaces the
 	// computer's time limit. What the command leaves running can be ended
 	// with Reap.
-	ExecIn(ctx context.Context, computer, run, workspace, nas, command, fallback string, timeoutSec int) (HostResult, error)
+	ExecIn(ctx context.Context, computer, run, workspace, nas, hide, command, fallback string, timeoutSec int) (HostResult, error)
 	// Reap ends the processes a finished run left on a computer.
 	Reap(ctx context.Context, computer, run string) (int, error)
 }
@@ -68,7 +69,7 @@ func (m *Module) nativeRun(ctx context.Context, set core.ToolSettings, who sandb
 		// the host account's to create one in: keep it inside the workspace.
 		nas = path.Join(ws, "nas")
 	}
-	return m.host.ExecIn(ctx, set.NativeComputer, who.Run, ws, nas, command, nativeCommand(command, ws, nas), timeoutSec)
+	return m.host.ExecIn(ctx, set.NativeComputer, who.Run, ws, nas, path.Join(set.NativeDataDir, "runs"), command, nativeCommand(command, ws, nas), timeoutSec)
 }
 
 // shellResult is a command's result as tools.StreamDownload sees it.

@@ -662,8 +662,8 @@ func (s *mockSession) leader() *Turn {
 			}
 			calls = append(calls, call(fmt.Sprintf("progress%d", i), "report_progress", in))
 		}
-		if s.hasTool("nas_list") {
-			calls = append(calls, call("nas", "nas_list", map[string]any{}))
+		if s.hasTool("sandbox_list_files") {
+			calls = append(calls, call("nas", "sandbox_list_files", map[string]any{"path": "/nas"}))
 		}
 		if len(notes) > 0 && s.hasTool("note_review") {
 			calls = append(calls, call("review", "note_review", map[string]any{"note": notes[0].Ref, "status": "verified", "comment": "来源可靠"}))

@@ -26,6 +26,7 @@ type fakeSandbox struct {
 	files    map[string]string // run/agent-or-nas/path
 	released []string
 	imports  []sandbox.ImportRequest
+	searched []string
 	down     bool
 }
 
@@ -80,8 +81,14 @@ func (f *fakeSandbox) Read(_ context.Context, r sandbox.ReadRequest) (sandbox.Re
 	return sandbox.ReadResult{Path: r.Path, Text: t, Size: int64(len(t))}, nil
 }
 
-func (f *fakeSandbox) List(context.Context, sandbox.ListRequest) ([]sandbox.Entry, error) {
-	return nil, nil
+func (f *fakeSandbox) List(_ context.Context, r sandbox.ListRequest) ([]sandbox.Entry, error) {
+	var out []sandbox.Entry
+	for k := range f.files {
+		if rest, ok := strings.CutPrefix(k, r.Run+"/nas/"); ok && r.Path == "/nas" {
+			out = append(out, sandbox.Entry{Path: "/nas/" + rest, Size: 1})
+		}
+	}
+	return out, nil
 }
 func (f *fakeSandbox) CopyNAS(_ context.Context, from, to string) (int, error) {
 	f.mu.Lock()
@@ -100,8 +107,9 @@ func (f *fakeSandbox) Import(_ context.Context, r sandbox.ImportRequest) (string
 	f.imports = append(f.imports, r)
 	return "/workspace/kb/x", nil
 }
-func (f *fakeSandbox) Search(context.Context, sandbox.SearchRequest) ([]sandbox.SearchHit, error) {
-	return nil, nil
+func (f *fakeSandbox) Search(_ context.Context, r sandbox.SearchRequest) ([]sandbox.SearchHit, error) {
+	f.searched = r.Runs
+	return []sandbox.SearchHit{{Run: r.Runs[0], Path: "/nas/a.md", Excerpt: "…"}}, nil
 }
 func (f *fakeSandbox) Release(_ context.Context, run string) error {
 	f.mu.Lock()
@@ -112,11 +120,13 @@ func (f *fakeSandbox) Release(_ context.Context, run string) error {
 
 // fakeHost is the host of native mode.
 type fakeHost struct {
+	hidden string
 	execs  [][5]string // computer, run, workspace, nas, fallback
 	reaped []string
 }
 
-func (f *fakeHost) ExecIn(_ context.Context, computer, run, ws, nas, _, fallback string, _ int) (HostResult, error) {
+func (f *fakeHost) ExecIn(_ context.Context, computer, run, ws, nas, hide, _, fallback string, _ int) (HostResult, error) {
+	f.hidden = hide
 	f.execs = append(f.execs, [5]string{computer, run, ws, nas, fallback})
 	return HostResult{Stdout: "ok", Warnings: []string{"慢"}}, nil
 }
@@ -130,6 +140,10 @@ type archive []core.ArchivedRun
 
 func (a archive) ListArchivedTeamRuns(context.Context, string) ([]core.ArchivedRun, error) {
 	return a, nil
+}
+
+func (a archive) ListRuns(context.Context, string, int) ([]core.Run, error) {
+	return []core.Run{{ID: "live", Kind: core.RunTeam, Label: "正在做的", TeamName: "蓝队", Status: core.RunRunning}, {ID: "solo", Kind: core.RunSolo}}, nil
 }
 
 // boxRun is a run with computers.
@@ -169,9 +183,10 @@ func TestSeats(t *testing.T) {
 	m, im := New(&fakeSandbox{}, nil, archive{}, nil), NewImages(&fakeSandbox{})
 	on, off := newRun(toolcfg.Defaults()), newRun(toolcfg.Defaults())
 	off.off = true
-	const computer = "sandbox_run sandbox_write_file sandbox_read_file sandbox_list_files sandbox_download sandbox_import"
-	for role, want := range map[prompts.Role]string{prompts.Member: computer, prompts.Researcher: computer,
-		prompts.Leader: "nas_list nas_read", prompts.Commander: "", prompts.Auditor: ""} {
+	const computer = "sandbox_run sandbox_write_file sandbox_read_file sandbox_list_files sandbox_download"
+	const alone = computer + " sandbox_import"
+	for role, want := range map[prompts.Role]string{prompts.Member: computer, prompts.Researcher: alone,
+		prompts.Leader: computer + " project_files project_read_file project_import", prompts.Auditor: ""} {
 		s := module.Seat{Role: role, AgentID: "a", Run: on, Files: &moduletest.Files{}, Vision: true}
 		if got := names(m.Tools(context.Background(), s)); got != want {
 			t.Errorf("%s: %q, want %q", role, got, want)
@@ -185,7 +200,7 @@ func TestSeats(t *testing.T) {
 		}
 	}
 	on.KB, on.Download = false, nil
-	if got := names(m.Tools(context.Background(), module.Seat{Role: prompts.Member, Run: on, Files: &moduletest.Files{}})); strings.Contains(got, "import") || strings.Contains(got, "download") {
+	if got := names(m.Tools(context.Background(), module.Seat{Role: prompts.Leader, Run: on, Files: &moduletest.Files{}})); got != "sandbox_run sandbox_write_file sandbox_read_file sandbox_list_files" {
 		t.Errorf("without the knowledge base and the web: %s", got)
 	}
 }
@@ -231,7 +246,7 @@ func TestToolsPassIdentityAndLimits(t *testing.T) {
 // Only files of finished missions can be imported.
 func TestImport(t *testing.T) {
 	sb := &fakeSandbox{}
-	ts := New(sb, nil, archive{{RunID: "old"}}, nil).Tools(context.Background(), module.Seat{Role: prompts.Member, AgentID: "member-1", Run: newRun(toolcfg.Defaults()), Files: &moduletest.Files{}})
+	ts := New(sb, nil, archive{{RunID: "old"}}, nil).Tools(context.Background(), module.Seat{Role: prompts.Researcher, AgentID: "researcher", Run: newRun(toolcfg.Defaults()), Files: &moduletest.Files{}})
 	if _, err := call(t, ts, "sandbox_import", `{"ref":"live:/nas/a"}`); err == nil || len(sb.imports) != 0 {
 		t.Fatal("a mission still going")
 	}
@@ -279,6 +294,9 @@ func TestNativeMode(t *testing.T) {
 	}
 	if h.execs[0][3] != "/srv/c/runs/run-9/agents/solo/nas" || h.execs[1] != [5]string{"host", "run-9", "/srv/c/runs/run-9/agents/member-1", "/srv/c/runs/run-9/nas", "ls /srv/c/runs/run-9/nas"} {
 		t.Fatalf("solo keeps its own, members share the team's: %v", h.execs)
+	}
+	if h.hidden != "/srv/c/runs" {
+		t.Fatalf("the other runs are hidden: %q", h.hidden)
 	}
 	m.FinishRun(context.Background(), r)
 	m.FinishRun(context.Background(), newRun(toolcfg.Defaults()))
@@ -377,5 +395,70 @@ func TestNativeFilePathTmp(t *testing.T) {
 		if got := nativeFilePath(in); got != want {
 			t.Errorf("%q → %q, want %q", in, got, want)
 		}
+	}
+}
+
+// Who sees which other teams' files (12-23: only leaders and the Commander).
+func TestOtherTeamsFiles(t *testing.T) {
+	ctx, sb := context.Background(), &fakeSandbox{files: map[string]string{
+		"old/nas/a.md": "交付的", "peer/nas/draft.md": "半成品", "live/nas/x.md": "别人的半成品", "old/member-1/secret.txt": "队员自己的"}}
+	m := New(sb, nil, archive{{RunID: "old", MissionTitle: "上一次"}, {RunID: "run-9"}}, nil)
+	files, r := &moduletest.Files{}, newRun(toolcfg.Defaults())
+	leader := module.Seat{Role: prompts.Leader, AgentID: "leader", Run: r, Files: files}
+	ts := m.Tools(ctx, leader)
+
+	out, err := call(t, ts, "project_files", `{}`)
+	if err != nil || !strings.Contains(out, `"old"`) || strings.Contains(out, "run-9") || strings.Contains(out, "live") {
+		t.Fatalf("delivered work, without its own and without unfinished: %s %v", out, err)
+	}
+	if out, err := call(t, ts, "project_read_file", `{"ref":"old:/nas/a.md"}`); err != nil || !strings.Contains(out, "交付的") {
+		t.Fatalf("read: %s %v", out, err)
+	}
+	for _, ref := range []string{"live:/nas/x.md", "peer:/nas/draft.md", "old:/nas/../member-1/secret.txt", "old:/workspace/x", "a.md"} {
+		for _, name := range []string{"project_read_file", "project_import"} {
+			if out, err := call(t, ts, name, `{"ref":"`+ref+`"}`); err == nil {
+				t.Errorf("%s %s: %s", name, ref, out)
+			}
+		}
+	}
+	if _, err := call(t, ts, "project_files", `{"run_id":"live"}`); err == nil {
+		t.Error("listing an unfinished run")
+	}
+
+	// Bringing a file in: copied by the platform, with where it came from.
+	if out, err := call(t, ts, "project_import", `{"ref":"old:/nas/a.md"}`); err != nil || !strings.Contains(out, "上一次") {
+		t.Fatalf("import: %s %v", out, err)
+	}
+	if im := sb.imports[0]; im.FromRun != "old" || im.To != "/nas/imported/a.md" || im.Run != "run-9" || im.Access != sandbox.AccessMember {
+		t.Fatalf("import request: %+v", im)
+	}
+	if o := files.Origins(ctx)["nas/imported/a.md"]; o.How != module.MadeByImport || !strings.Contains(module.DescribeOrigin(o, nil), "上一次") {
+		t.Fatalf("origin: %+v", o)
+	}
+	if _, err := call(t, ts, "project_import", `{"ref":"old:/nas/a.md","to":"/workspace/a.md"}`); err == nil {
+		t.Error("it goes to the team, not to the leader alone")
+	}
+
+	// Teams working together see each other's work in progress; a mission
+	// that starts from nothing sees no earlier work.
+	r.Mates, r.KB = []module.Peer{{Run: "peer", Name: "板2"}}, false
+	ts = m.Tools(ctx, leader)
+	if out, err := call(t, ts, "project_read_file", `{"ref":"peer:/nas/draft.md"}`); err != nil || !strings.Contains(out, "半成品") {
+		t.Fatalf("a peer's: %s %v", out, err)
+	}
+	if _, err := call(t, ts, "project_read_file", `{"ref":"old:/nas/a.md"}`); err == nil {
+		t.Error("without the knowledge base there are no earlier results")
+	}
+
+	// The Commander sees every team run, live ones too, and only looks.
+	cts := m.Tools(ctx, module.Seat{Role: prompts.Commander, AgentID: "commander", Run: &moduletest.Run{RunID: "conv", Project: "p"}})
+	if names(cts) != "project_files" {
+		t.Fatalf("commander: %s", names(cts))
+	}
+	if out, err := call(t, cts, "project_files", `{"query":"x"}`); err != nil || strings.Join(sb.searched, " ") != "live" || !strings.Contains(out, "蓝队") || !strings.Contains(out, "running") {
+		t.Fatalf("commander search: %s %v", out, err)
+	}
+	if out, err := call(t, cts, "project_files", `{"run_id":"live"}`); err != nil || !strings.Contains(out, "live:/nas/x.md") {
+		t.Fatalf("commander list: %s %v", out, err)
 	}
 }

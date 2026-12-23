@@ -1314,8 +1314,8 @@ export interface MissionMessage {
 export interface FileOrigin {
   path: string; // as in the run's file tree: nas/…
   agent: string; // agent ID
-  how: string; // written (a file tool) | command
-  computer?: string; // remote computer of a remote command
+  how: string; // written (a file tool) | command | mixed | imported
+  computer?: string; // remote computer of a remote command; imported: the task it came from
   at: string /* RFC3339 */;
 }
 

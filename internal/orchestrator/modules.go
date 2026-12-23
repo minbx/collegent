@@ -35,7 +35,7 @@ var toolLayout = map[prompts.Role][]string{
 	prompts.Researcher: {"research", "own", "kb", "skills", "sandbox", "image"},
 	prompts.Member:     {"research", "team", "audit", "own", "kb", "skills", "sandbox", "image", "remote", "plugins", "mission", "vault"},
 	prompts.Leader:     {"team", "ask", "audit", "research", "remote", "own", "kb", "skills", "sandbox", "image", "plugins", "mission", "vault"},
-	prompts.Commander:  {"research", "commander", "dossier", "commander-teams", "kb", "commander-runs", "audit", "commander-end", "remote", "plugins", "vault", "files", "prompts", "default-prompts", "skills"},
+	prompts.Commander:  {"research", "commander", "dossier", "commander-teams", "kb", "commander-runs", "audit", "commander-end", "remote", "plugins", "vault", "files", "sandbox", "prompts", "default-prompts", "skills"},
 }
 
 // lineLayout is the order of the notes in the {{tools}} part of the system
@@ -158,6 +158,18 @@ func (v runView) Sandbox() bool                 { return v.rs.sandboxOn }
 func (v runView) Downloader() *tools.Downloader { return v.rs.kit.Downloader }
 func (v runView) Budget() *tools.Budget         { return v.rs.kit.Budget }
 func (v runView) KnowledgeBase() bool           { return v.rs.mission.UseKB }
+
+func (v runView) Peers() ([]module.Peer, bool) {
+	h := v.rs.hub
+	if h == nil {
+		return nil, false
+	}
+	var out []module.Peer
+	for _, id := range h.boardsFor(v.rs.id) {
+		out = append(out, module.Peer{Run: id, Name: h.boardName(id)})
+	}
+	return out, true
+}
 
 func (v runView) AskPerson(ctx context.Context, agent string, a module.Action) error {
 	return v.rs.r.askPerson(ctx, v.rs, agent, a)

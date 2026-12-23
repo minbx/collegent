@@ -116,7 +116,7 @@ func (tr *teamResume) leaderInput(question string, remembers bool) string {
 	if remembers {
 		b.WriteString("，你和队员也都记得之前做过的事")
 	}
-	b.WriteString("。先用 note_list 和 nas_list 核对一下进度，再把剩下的做完，最后调用 submit_report。")
+	b.WriteString("。先用 note_list 和 sandbox_list_files（/nas）核对一下进度，再把剩下的做完，最后调用 submit_report。")
 	// Where the last attempt actually stopped: the platform assembled this
 	// when the run was cut off, so the leader need not work it out again.
 	b.WriteString(progressHint(tr.past))

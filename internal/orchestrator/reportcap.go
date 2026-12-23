@@ -30,5 +30,5 @@ func (r *Runner) fileReport(ctx context.Context, rs *runState, m *member, taskID
 		r.log.Warn("save a long report", "run", rs.id, "member", m.id, "err", err)
 		return text
 	}
-	return string(runes[:reportHeadRunes]) + fmt.Sprintf("\n\n……（汇报共 %d 字，超过 %d 字，后面没有显示。全文在 %s，需要时用 nas_read 看。）", len(runes), maxReportRunes, saved)
+	return string(runes[:reportHeadRunes]) + fmt.Sprintf("\n\n……（汇报共 %d 字，超过 %d 字，后面没有显示。全文在 %s，需要时用 sandbox_read_file 看。）", len(runes), maxReportRunes, saved)
 }

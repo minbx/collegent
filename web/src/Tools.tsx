@@ -91,7 +91,7 @@ export const toolTabs: { id: ToolTab; label: string; description: string }[] = [
   {
     id: "sandbox",
     label: tr("沙箱"),
-    description: tr("每个队员和单独执行任务的智能体有一台自己的电脑（隔离的容器，不能联网），团队共享一个 NAS；队长只能只读查看 NAS。修改只影响之后开始的任务。"),
+    description: tr("每个队员、队长和单独执行任务的智能体有一台自己的电脑（隔离的容器，不能联网），团队共享一个 NAS。其他团队交付的文件只有队长和主智能体能看。修改只影响之后开始的任务。"),
   },
   {
     id: "remote",
