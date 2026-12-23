@@ -550,7 +550,7 @@ export function Composer({
               <span className="att-text">
                 <span className="att-name">{f.name}</span>
                 <span className="att-info">
-                  {f.error ? f.error : f.att ? f.att.info || humanSize(f.att.size) : f.progress < 1 ? tr("上传中 {round}%", { round: Math.round(f.progress * 100) }) : tr("正在读取文件…")}
+                  {f.error ? f.error : f.att ? [f.att.info, humanSize(f.att.size)].filter(Boolean).join(" · ") : f.progress < 1 ? tr("上传中 {round}%", { round: Math.round(f.progress * 100) }) : tr("正在读取文件…")}
                 </span>
               </span>
               <button type="button" className="att-remove" onClick={() => remove(f)} aria-label={tr("移除 {name}", { name: f.name })}>

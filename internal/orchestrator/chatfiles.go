@@ -65,7 +65,7 @@ func userInput(text string, atts []store.AttachmentData, vision bool) (string, [
 		case a.Kind == core.AttachImage:
 			b.WriteString("当前模型不能识别图片，这张图片没有发给你。")
 		case a.Text == "":
-			b.WriteString("没能提取出文字。")
+			b.WriteString("没有可以放进对话的文字内容。")
 		default:
 			t := a.Text
 			limit := min(attachFileChars, budget)
