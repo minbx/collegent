@@ -147,13 +147,37 @@ func (r *Runner) placeFiles(ctx context.Context, rs *runState, team bool, files 
 	if len(files) == 0 || !rs.sandboxOn {
 		return
 	}
-	dir := "attachments"
+	agent, dir := "researcher", "attachments"
 	if team {
-		dir = "/nas/attachments"
+		agent, dir = "", "/nas/attachments"
 	}
 	for i, f := range files {
-		if err := r.computers.Attach(ctx, runView{rs}, team, dir+"/"+safeFileName(f.Name, i), f.Data); err != nil {
+		if err := r.computers.Attach(ctx, runView{rs}, agent, dir+"/"+safeFileName(f.Name, i), f.Data); err != nil {
 			r.log.Warn("copy attachment into the run", "run", rs.id, "file", f.Name, "err", err)
 		}
 	}
+}
+
+// placeChatFiles puts what the user attached to a message on the Commander's
+// computer, and says where.
+func (r *Runner) placeChatFiles(ctx context.Context, rs *runState, atts []store.AttachmentData) string {
+	if !rs.sandboxOn {
+		return ""
+	}
+	var at []string
+	for i, f := range atts {
+		if len(f.Data) == 0 {
+			continue
+		}
+		p := "/workspace/attachments/" + safeFileName(f.Name, i)
+		if err := r.computers.Attach(ctx, runView{rs}, "commander", p, f.Data); err != nil {
+			r.log.Warn("copy attachment to the commander's computer", "conversation", rs.id, "file", f.Name, "err", err)
+			continue
+		}
+		at = append(at, p)
+	}
+	if len(at) == 0 {
+		return ""
+	}
+	return "\n\n（附件也放在你的电脑上：" + strings.Join(at, "、") + "）"
 }

@@ -271,8 +271,8 @@ func TestComputers(t *testing.T) {
 	if err := m.DeleteShared(ctx, r, "member-1", "/nas/a.txt"); err != nil || sb.files["run-9/nas/a.txt"] != "" {
 		t.Fatalf("delete: %v", err)
 	}
-	_ = m.Attach(ctx, r, true, "/nas/attachments/f", []byte("team"))
-	_ = m.Attach(ctx, r, false, "attachments/f", []byte("solo"))
+	_ = m.Attach(ctx, r, "", "/nas/attachments/f", []byte("team"))
+	_ = m.Attach(ctx, r, "researcher", "attachments/f", []byte("solo"))
 	if sb.files["run-9/nas/attachments/f"] != "team" || sb.files["run-9/researcher/attachments/f"] != "solo" {
 		t.Fatalf("attachments: %v", sb.files)
 	}
@@ -460,5 +460,41 @@ func TestOtherTeamsFiles(t *testing.T) {
 	}
 	if out, err := call(t, cts, "project_files", `{"run_id":"live"}`); err != nil || !strings.Contains(out, "live:/nas/x.md") {
 		t.Fatalf("commander list: %s %v", out, err)
+	}
+}
+
+// The Commander's computer (12-23): to look into things, given up when the
+// reply is over; files of the teams come as copies.
+func TestCommandersComputer(t *testing.T) {
+	ctx, h := context.Background(), &fakeHost{}
+	sb := &fakeSandbox{files: map[string]string{"live/nas/x.md": "半成品"}}
+	r := newRun(core.ToolSettings{SandboxMode: "native", NativeComputer: "host", NativeDataDir: "/srv/c"})
+	r.RunID, r.Team, r.KB = "conv", "", false
+	m := New(sb, h, archive{}, nil)
+	files := &moduletest.Files{}
+	ts := m.Tools(ctx, module.Seat{Role: prompts.Commander, AgentID: "commander", Run: r, Files: files})
+	if names(ts) != "sandbox_run sandbox_write_file sandbox_read_file sandbox_list_files sandbox_download project_files project_import" {
+		t.Fatalf("tools: %s", names(ts))
+	}
+	m.ReplyEnded(ctx, r)
+	if len(sb.released)+len(h.reaped) != 0 {
+		t.Fatal("a reply that ran nothing has nothing to end")
+	}
+	if _, err := call(t, ts, "sandbox_run", `{"command":"ls"}`); err != nil {
+		t.Fatal(err)
+	}
+	if e := h.execs[0]; e[1] != "conv" || e[2] != "/srv/c/runs/conv/agents/commander" || e[3] != "/srv/c/runs/conv/agents/commander/nas" || h.hidden != "/srv/c/runs" {
+		t.Fatalf("a workspace of its own, without the runs: %v", e)
+	}
+	m.ReplyEnded(ctx, r)
+	m.ReplyEnded(ctx, r)
+	if len(sb.released) != 1 || len(h.reaped) != 1 || h.reaped[0] != "host/conv" {
+		t.Fatalf("ended once, after the reply that used it: %v %v", sb.released, h.reaped)
+	}
+	if out, err := call(t, ts, "project_import", `{"ref":"live:/nas/x.md"}`); err != nil || !strings.Contains(out, "蓝队") {
+		t.Fatalf("import: %s %v", out, err)
+	}
+	if im := sb.imports[0]; im.To != "/workspace/runs/live/nas/x.md" || im.Run != "conv" || im.Agent != "commander" || im.Access != sandbox.AccessSolo {
+		t.Fatalf("a copy on its own computer: %+v", im)
 	}
 }

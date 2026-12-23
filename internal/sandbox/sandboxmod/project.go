@@ -121,8 +121,9 @@ type projectImportInput struct {
 	To  string `json:"to,omitempty" jsonschema_description:"Where it goes on your team's NAS (default /nas/imported/<file name>)"`
 }
 
-// projectTools look into the other teams' files: all three for a leader,
-// project_files for the Commander, who reads with read_run_file.
+// projectTools look into the other teams' files: all three for a leader;
+// project_files for the Commander, who reads with read_run_file, and a copy
+// on its own computer to work through one with programs.
 func (m *Module) projectTools(s module.Seat) []tools.Tool {
 	about := "Look through the files other teams of this project have delivered (their shared folders): find them by query, or list one run's. " +
 		"Of teams working on this task together with yours you also see the files in progress; of competing teams, none. Only you as the leader can see them, your members cannot."
@@ -134,7 +135,10 @@ func (m *Module) projectTools(s module.Seat) []tools.Tool {
 		return m.projectFiles(ctx, s, in)
 	})
 	if s.Role == prompts.Commander {
-		return []tools.Tool{files}
+		if !s.Run.Sandbox() {
+			return []tools.Tool{files}
+		}
+		return []tools.Tool{files, m.lookAtFile(s)}
 	}
 	return []tools.Tool{files,
 		tools.NewFunc("project_read_file", "Read a text file of another team in this project, found with project_files or kb_search.",
@@ -195,6 +199,31 @@ func (m *Module) projectTools(s module.Seat) []tools.Tool {
 				s.Files.SetOrigin(key, module.MadeByImport, "「"+tools.ClipLine(src.Task, 60)+"」"+p)
 				return "已复制到 " + saved + "，来自" + "「" + src.Task + "」。队员现在可以用这个路径读它。", nil
 			})}
+}
+
+// lookAtFile gives the Commander a copy of a run's file on its own computer:
+// it can take it apart there, and the team's file stays as it is.
+func (m *Module) lookAtFile(s module.Seat) tools.Tool {
+	return tools.NewFunc("project_import", "Copy a shared file of any run in this project onto your own computer, to look at it with programs (sandbox_run). The team's file is not touched.",
+		func(ctx context.Context, _ tools.Env, in lookInput) (string, error) {
+			src, p, err := m.find(ctx, s, in.Ref)
+			if err != nil {
+				return "", err
+			}
+			who := sandbox.Who{Run: s.Run.ID(), Agent: s.AgentID, Access: sandbox.AccessSolo}
+			// By run, so files of the same name do not replace each other.
+			to := "/workspace/runs/" + src.Run + p
+			saved, err := m.sv.Import(ctx, sandbox.ImportRequest{Who: who, Limits: limitsOf(settingsOf(s.Run)), FromRun: src.Run, Path: p, To: to})
+			if err != nil {
+				return "", err
+			}
+			s.Files.Read(ctx, "sandbox:"+s.AgentID, saved, m.probe(who))
+			return "已复制到你的电脑：" + saved + "，来自「" + src.Task + "」（" + src.Team + "）。", nil
+		})
+}
+
+type lookInput struct {
+	Ref string `json:"ref" jsonschema:"required" jsonschema_description:"A file as project_files or kb_search gives it: <run_id>:/nas/<path>"`
 }
 
 func (m *Module) projectFiles(ctx context.Context, s module.Seat, in projectFilesInput) (string, error) {

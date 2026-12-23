@@ -241,7 +241,22 @@ func (s *Server) deleteConversation(w http.ResponseWriter, r *http.Request, u au
 		s.internal(w, err)
 		return
 	}
+	s.purge(r.Context(), c.ID)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// purge removes the files of deleted runs and conversations. One that cannot
+// be removed is logged, not reported: they are deleted either way, and the
+// files are unreachable without them.
+func (s *Server) purge(ctx context.Context, ids ...string) {
+	if s.Sandbox == nil {
+		return
+	}
+	for _, id := range ids {
+		if err := s.Sandbox.Purge(ctx, id); err != nil {
+			s.Log.Warn("deleted, files left behind", "id", id, "err", err)
+		}
+	}
 }
 
 func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request, u auth.User) {

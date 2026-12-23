@@ -214,7 +214,7 @@ func TestPromptSnapshots(t *testing.T) {
 		got[sc.name] = snapRunOn(t, sst.memStore, onSandbox(Options{Store: sst, Modules: module.MustRegistry(skillmod.New(sst, nil, nil), snapAudit(), snapKB()), Tools: sandboxSource{}}, &fakeSandbox{}), sc.req)
 	}
 	got["commander"] = snapCommander(t, Options{Modules: module.MustRegistry(snapSkillMod(), snapDossier(), snapAudit(), snapKB())})
-	got["commander-all"] = snapCommander(t, Options{Modules: snapModules(snapFR, snapPlugins())})
+	got["commander-all"] = snapCommander(t, onSandbox(Options{Tools: sandboxSource{}, Modules: snapModules(snapFR, snapPlugins())}, &fakeSandbox{}))
 	got["auditor"] = snapAuditor(t)
 
 	dir := filepath.Join("testdata", "prompts")

@@ -1349,7 +1349,7 @@ const en: Record<string, string> = {
   "联网工具": "Web tools",
   "web_search 和 web_fetch 的开关、参数与访问限制。修改只影响之后开始的任务：每次任务都会记录开始时的工具配置，方便对比和复现。": "Switches, parameters and access limits for web_search and web_fetch. Changes affect only tasks started afterwards: every task records its tool set-up at the start, for comparison and reproduction.",
   "沙箱": "Sandbox",
-  "每个队员、队长和单独执行任务的智能体有一台自己的电脑（隔离的容器，不能联网），团队共享一个 NAS。其他团队交付的文件只有队长和主智能体能看。修改只影响之后开始的任务。": "Each member, leader and solo task agent has a computer of its own (an isolated container with no network), and the team shares a NAS. Only leaders and the main agent can see the files other teams have delivered. Changes affect only tasks started afterwards.",
+  "每个队员、队长、单独执行任务的智能体和主智能体都有一台自己的电脑（隔离的容器，不能联网），团队共享一个 NAS。其他团队交付的文件只有队长和主智能体能看。修改只影响之后开始的任务。": "Each member, leader, solo task agent and the main agent has a computer of its own (an isolated container with no network), and the team shares a NAS. Only leaders and the main agent can see the files other teams have delivered. Changes affect only tasks started afterwards.",
   "远程电脑": "Remote computers",
   "通过 SSH 接入有特殊环境的机器。在主智能体对话里授权某个团队后，这个团队的队员可以直接在上面执行命令。": "Machines with special environments, reached over SSH. Once a team is granted one in a main-agent conversation, its members can run commands on it directly.",
   "插件": "Plugins",

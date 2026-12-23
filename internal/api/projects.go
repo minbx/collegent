@@ -137,15 +137,8 @@ func (s *Server) deleteProject(w http.ResponseWriter, r *http.Request, _ auth.Us
 		return
 	}
 	// The rows are gone; the files of its runs (workspaces and team NAS)
-	// follow. One that cannot be removed is logged, not reported: the project
-	// is deleted either way, and the files are unreachable without it.
-	if s.Sandbox != nil {
-		for _, id := range runs {
-			if err := s.Sandbox.Purge(r.Context(), id); err != nil {
-				s.Log.Warn("project deleted, run files left behind", "run", id, "err", err)
-			}
-		}
-	}
+	// follow.
+	s.purge(r.Context(), runs...)
 	w.WriteHeader(http.StatusNoContent)
 }
 

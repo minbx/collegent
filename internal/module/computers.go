@@ -20,9 +20,9 @@ type Computers interface {
 	ReadShared(ctx context.Context, r Run, agent, path string, max int) (string, []byte, error)
 	WriteShared(ctx context.Context, r Run, agent, path string, data []byte) (string, error)
 	DeleteShared(ctx context.Context, r Run, agent, path string) error
-	// Attach puts a file the user gave with the task in the shared
-	// directory (path under /nas) or, for a single agent, on its computer.
-	Attach(ctx context.Context, r Run, team bool, path string, data []byte) error
+	// Attach puts a file the user gave in the shared directory (agent "",
+	// path under /nas) or on the computer of an agent working alone.
+	Attach(ctx context.Context, r Run, agent, path string, data []byte) error
 	// CopyShared copies run from's shared directory into run to's: how many
 	// files.
 	CopyShared(ctx context.Context, from, to string) (int, error)

@@ -147,7 +147,7 @@ func (m *Module) PreviewLine(role module.Role) string {
 
 func (m *Module) ToolTraits() []module.ToolTrait {
 	return []module.ToolTrait{
-		{Name: "remote_run", Group: "remote", Catalog: "在团队被授权的远程电脑上运行命令（不是隔离环境）。", Risky: true, Kind: module.KindCommand, Audit: "用了远程电脑"},
+		{Name: "remote_run", Group: "remote", Catalog: "在团队被授权的远程电脑上运行命令（不是隔离环境）；主智能体也有，每条命令都先请你批准。", Risky: true, Kind: module.KindCommand, Audit: "用了远程电脑"},
 		{Name: "remote_read_file", Group: "remote", Catalog: "读远程电脑上的文件（队长也有，只读）。", ReadOnly: true, Kind: module.KindRead},
 		{Name: "remote_write_file", Group: "remote", Catalog: "在远程电脑上写文件。", Risky: true, Kind: module.KindWrite},
 		{Name: "remote_list_files", Group: "remote", Catalog: "列出远程电脑上的文件。", ReadOnly: true, Kind: module.KindList},

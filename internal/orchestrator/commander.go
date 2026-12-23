@@ -67,6 +67,8 @@ func (m *ChatManager) pass(ctx context.Context, convID string, cs *chatState, g 
 
 	timer := time.NewTimer(approvalTimeout)
 	defer timer.Stop()
+	asked := time.Now()
+	defer func() { cs.excuse(time.Since(asked)) }() // the user's time, not the reply's
 	var d decision
 	select {
 	case d = <-ap.ch:

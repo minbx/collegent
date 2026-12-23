@@ -56,14 +56,14 @@ note_review	catalog=leader:审核白板条目：已核实、有争议或已排�
 notify_members	catalog=leader:在队员干活时把一条发现或更正推给指定的人（下一次调用工具后看到），有频率上限。	readonly=false	risky=false	quiet=false	progress=调用了 notify_members	audit=-
 plan_milestones	catalog=leader:把任务拆成里程碑。	readonly=false	risky=false	quiet=false	progress=拆了里程碑	audit=-
 project_files	catalog=leader:查找本项目其他团队的文件：队长能看已经交付的和一起做任务的，主智能体能看全部；队员没有。	readonly=true	risky=false	quiet=false	progress=看了项目里其他团队的文件	audit=-
-project_import	catalog=leader:队长把其他团队的文件复制到本队 NAS，平台记下来源。	readonly=false	risky=false	quiet=false	progress=从其他团队引进了一个文件	audit=-
+project_import	catalog=leader:队长把其他团队的文件复制到本队 NAS，平台记下来源；主智能体复制到自己的电脑上查看。	readonly=false	risky=false	quiet=false	progress=从其他团队引进了一个文件	audit=-
 project_read_file	catalog=leader:队长读其他团队的文件（只读）。	readonly=true	risky=false	quiet=false	progress=读了其他团队的一个文件	audit=-
 read_run_file	catalog=commander:读某次执行留下的文本文件（前 40 KB）。	readonly=true	risky=false	quiet=false	progress=调用了 read_run_file	audit=-
 remote_copy_from_nas	catalog=remote:把团队 NAS 里的文件（如插件取回的附件）复制到远程电脑上，二进制文件也可以。	readonly=false	risky=false	quiet=false	progress=调用了 remote_copy_from_nas	audit=-
 remote_download	catalog=remote:由平台下载文件放到远程电脑上，记为来源，计入调用次数。	readonly=false	risky=false	quiet=false	progress=下载了一个文件	audit=-
 remote_list_files	catalog=remote:列出远程电脑上的文件。	readonly=true	risky=false	quiet=false	progress=列了目录	audit=-
 remote_read_file	catalog=remote:读远程电脑上的文件（队长也有，只读）。	readonly=true	risky=false	quiet=false	progress=读了一个文件	audit=-
-remote_run	catalog=remote:在团队被授权的远程电脑上运行命令（不是隔离环境）。	readonly=false	risky=true	quiet=false	progress=运行了一条命令	audit=用了远程电脑
+remote_run	catalog=remote:在团队被授权的远程电脑上运行命令（不是隔离环境）；主智能体也有，每条命令都先请你批准。	readonly=false	risky=true	quiet=false	progress=运行了一条命令	audit=用了远程电脑
 remote_write_file	catalog=remote:在远程电脑上写文件。	readonly=false	risky=true	quiet=false	progress=写了一个文件	audit=-
 replace_member	catalog=commander:把执行里某个队员换成另一个模型：新模型带着交接材料接手，进行中的任务重做，已结束的执行接着做。	readonly=false	risky=false	quiet=false	progress=调用了 replace_member	audit=-
 report_progress	catalog=leader:更新里程碑进度。	readonly=false	risky=false	quiet=false	progress=更新了里程碑进度	audit=-

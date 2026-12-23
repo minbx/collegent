@@ -32,7 +32,7 @@ type Run interface {
 
 	// Tools is the run's record of its tools (settings, what the team was
 	// given). Additions in LoadRun when the run starts are kept with the
-	// run. nil for the Commander.
+	// run. For the Commander, the settings its reply works with.
 	Tools() *core.ToolSnapshot
 	// Sandbox: the run's agents have computers (sandboxes) and the team a
 	// shared directory on the platform (NAS).
@@ -78,8 +78,7 @@ type Seat struct {
 	Run     Run
 	// Gate is the Commander's approvals; nil for every other role.
 	Gate Gate
-	// Files keeps account of the files the agent reads and writes; nil for
-	// the Commander.
+	// Files keeps account of the files the agent reads and writes.
 	Files Files
 	// Vision: the agent's model sees pictures.
 	Vision bool
@@ -168,6 +167,14 @@ type TeamDescriber interface {
 type RunFinisher interface {
 	Module
 	FinishRun(ctx context.Context, r Run)
+}
+
+// ReplyEnder is told when a reply of the Commander is over: what its
+// commands left running ends, and its computer is given up until the next
+// one (its files stay). A conversation has no end of its own.
+type ReplyEnder interface {
+	Module
+	ReplyEnded(ctx context.Context, r Run)
 }
 
 // PreviewProvider gives the prompt line a role would get, with sample

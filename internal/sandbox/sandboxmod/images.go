@@ -45,6 +45,9 @@ func (m *Images) PromptLine(s module.Seat) string {
 	if _, ok := accessOf(s.Role); !ok || !s.Run.Sandbox() || !s.Vision {
 		return ""
 	}
+	if s.Role == prompts.Commander {
+		return "" // its tools are described in its prompt
+	}
 	if s.Role == prompts.Leader {
 		return "\n- 你能看图片：view_image 可以看队员放在 /nas 上的截图和图表。验收网页、游戏、图表这类成果时，要求队员把运行截图放到 /nas，自己看过再判断。"
 	}

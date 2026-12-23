@@ -177,6 +177,8 @@ func TestTraitsCoverTools(t *testing.T) {
 		t.Fatalf("a solo researcher has no remote computers: %v", names(ts))
 	}
 	given := append(member, names(m.Tools(context.Background(), module.Seat{Role: prompts.Commander, AgentID: "commander", Run: r}))...)
+	slices.Sort(given)
+	given = slices.Compact(given) // remote_run: the Commander has its own
 	var traits []string
 	for _, tr := range m.ToolTraits() {
 		traits = append(traits, tr.Name)
@@ -268,3 +270,48 @@ func TestRoutes(t *testing.T) {
 		t.Fatalf("revoke: %d %v", w.Code, fs.Grants())
 	}
 }
+
+// The Commander looks at a remote computer one command at a time, each
+// allowed by the user (12-23).
+func TestCommanderRunsWhatTheUserAllows(t *testing.T) {
+	ctx, svc := context.Background(), newService()
+	svc.comps[1].HostFingerprint = "SHA256:y"
+	m := New(svc, teams{}, nil)
+	set := core.ToolSettings{SandboxMode: "native", NativeComputer: "host"}
+	r := &nativeRun{moduletest.Run{RunID: "conv", Project: "p", Snapshot: &core.ToolSnapshot{Settings: set}}}
+	gate := &moduletest.Gate{UserID: "u1", Refuse: "用户没有同意"}
+	var run tools.Tool
+	for _, x := range m.Tools(ctx, module.Seat{Role: prompts.Commander, AgentID: "commander", Run: r, Gate: gate, Files: &moduletest.Files{}}) {
+		if x.Spec().Name == "remote_run" {
+			run = x
+		}
+	}
+	call := func(in string) (string, error) { return run.Call(ctx, tools.Env{}, json.RawMessage(in)) }
+
+	out, err := call(`{"computer":"gpu","command":"df -h","why":"看磁盘"}`)
+	if err != nil || out != "用户没有同意" || len(svc.execs) != 0 {
+		t.Fatalf("refused: %q %v, ran %d", out, err, len(svc.execs))
+	}
+	if a := gate.Asked[0]; !a.Always || a.Detail != "df -h" || !strings.Contains(a.Reason, "看磁盘") || !strings.Contains(a.Reason, "agent@10.0.0.5") {
+		t.Fatalf("the user sees the command and decides each time: %+v", a)
+	}
+	gate.Refuse = ""
+	if _, err := call(`{"computer":"GPU 机器","command":"df -h","why":"看磁盘"}`); err != nil || len(svc.execs) != 1 || svc.execs[0] != (remote.Where{Computer: "gpu", Run: "conv", Agent: "commander"}) {
+		t.Fatalf("allowed: %v %v", err, svc.execs)
+	}
+	if len(gate.Asked) != 2 {
+		t.Fatal("allowing one does not allow the next")
+	}
+	if _, err := call(`{"computer":"host","command":"ls","why":"x"}`); err == nil || !strings.Contains(err.Error(), "sandbox_run") || len(gate.Asked) != 2 {
+		t.Fatalf("the host of its own computer: %v", err)
+	}
+	m.ReplyEnded(ctx, r)
+	m.ReplyEnded(ctx, r)
+	if !slices.Equal(svc.reaped, []string{"gpu/conv"}) {
+		t.Fatalf("what it left running ends with the reply: %v", svc.reaped)
+	}
+}
+
+type nativeRun struct{ moduletest.Run }
+
+func (*nativeRun) Sandbox() bool { return true }

@@ -46,11 +46,11 @@ type sbImportInput struct {
 // Tools are the tools of an agent's computer, and for leaders and the
 // Commander those for the project's other teams (project.go).
 func (m *Module) Tools(_ context.Context, s module.Seat) []tools.Tool {
-	if s.Role == prompts.Commander {
-		return m.projectTools(s)
-	}
 	access, ok := accessOf(s.Role)
 	if !ok || !s.Run.Sandbox() {
+		if s.Role == prompts.Commander {
+			return m.projectTools(s) // looking needs no computer of its own
+		}
 		return nil
 	}
 	agentID := s.AgentID
@@ -123,6 +123,10 @@ func (m *Module) Tools(_ context.Context, s module.Seat) []tools.Tool {
 			nasLine = " The team NAS is mounted at /nas (shared with your members). Use this computer to check your members' work; the work itself is theirs."
 		}
 	}
+	if s.Role == prompts.Commander {
+		nasLine = " This is your computer for looking into things: reproduce a problem, read code, check data and results. " +
+			"Changes and deliverables are the teams' work: hand them on with what you found. Programs left running end with your reply; files stay."
+	}
 	runDesc := sandboxRunDesc(nasLine)
 	if native {
 		runDesc = nativeRunDesc(nasLine)
@@ -132,6 +136,9 @@ func (m *Module) Tools(_ context.Context, s module.Seat) []tools.Tool {
 			runDesc,
 			func(ctx context.Context, _ tools.Env, in sbRunInput) (string, error) {
 				start := time.Now()
+				if s.Role == prompts.Commander {
+					s.Run.SetValue(usedKey{}, true)
+				}
 				var res sandbox.ExecResult
 				var err error
 				if native {
@@ -260,6 +267,9 @@ func (m *Module) Tools(_ context.Context, s module.Seat) []tools.Tool {
 				return tools.ToJSON(map[string]any{"path": saved, "source_id": d.SourceID, "url": d.URL, "content_type": d.ContentType, "size": len(d.Data)}), nil
 			})
 		ts = append(ts, tools.WithBudget(s.Run.Budget(), dl)...)
+	}
+	if s.Role == prompts.Commander {
+		ts = append(ts, m.projectTools(s)...)
 	}
 	if s.Role == prompts.Leader {
 		if _, together := s.Run.Peers(); together || s.Run.KnowledgeBase() {

@@ -66,7 +66,7 @@ func (m *Module) ID() string { return "sandbox" }
 // that have none.
 func accessOf(r prompts.Role) (a sandbox.Access, ok bool) {
 	switch r {
-	case prompts.Researcher:
+	case prompts.Researcher, prompts.Commander:
 		return sandbox.AccessSolo, true
 	case prompts.Member, prompts.Leader:
 		return sandbox.AccessMember, true
@@ -126,9 +126,9 @@ func memberOf(r module.Run, agent string) sandbox.Who {
 	return sandbox.Who{Run: r.ID(), Agent: agent, Access: sandbox.AccessMember}
 }
 
-func (m *Module) Attach(ctx context.Context, r module.Run, team bool, p string, data []byte) error {
-	who := sandbox.Who{Run: r.ID(), Agent: "researcher", Access: sandbox.AccessSolo}
-	if team {
+func (m *Module) Attach(ctx context.Context, r module.Run, agent, p string, data []byte) error {
+	who := sandbox.Who{Run: r.ID(), Agent: agent, Access: sandbox.AccessSolo}
+	if agent == "" {
 		who = memberOf(r, "member-1")
 	}
 	lim := limitsOf(settingsOf(r))
@@ -155,6 +155,22 @@ func (m *Module) SearchShared(ctx context.Context, runs []string, q string, limi
 	return out, nil
 }
 
+// usedKey marks a conversation whose current reply ran a command.
+type usedKey struct{}
+
+// ReplyEnded ends what the Commander's commands left running and gives up
+// its computer; the next command starts it again, with its files.
+func (m *Module) ReplyEnded(ctx context.Context, r module.Run) {
+	if used, _ := r.Value(usedKey{}).(bool); !used {
+		return
+	}
+	r.SetValue(usedKey{}, false)
+	if err := m.sv.Release(ctx, r.ID()); err != nil {
+		m.log.Warn("release the commander's computer", "conversation", r.ID(), "err", err)
+	}
+	m.FinishRun(ctx, r)
+}
+
 func (m *Module) Release(ctx context.Context, runID string) error { return m.sv.Release(ctx, runID) }
 
 func (m *Module) ToolTraits() []module.ToolTrait {
@@ -167,7 +183,7 @@ func (m *Module) ToolTraits() []module.ToolTrait {
 		{Name: "sandbox_import", Group: "computer", Progress: "从知识库导入了一个文件", Catalog: "把知识库里以前团队 NAS 上的文件复制到自己的沙箱（只给单独做任务的智能体；团队由队长用 project_import）。"},
 		{Name: "project_files", Group: "leader", ReadOnly: true, Progress: "看了项目里其他团队的文件", Catalog: "查找本项目其他团队的文件：队长能看已经交付的和一起做任务的，主智能体能看全部；队员没有。"},
 		{Name: "project_read_file", Group: "leader", ReadOnly: true, Progress: "读了其他团队的一个文件", Catalog: "队长读其他团队的文件（只读）。"},
-		{Name: "project_import", Group: "leader", Progress: "从其他团队引进了一个文件", Catalog: "队长把其他团队的文件复制到本队 NAS，平台记下来源。"},
+		{Name: "project_import", Group: "leader", Progress: "从其他团队引进了一个文件", Catalog: "队长把其他团队的文件复制到本队 NAS，平台记下来源；主智能体复制到自己的电脑上查看。"},
 		// Leaders read the NAS with these before they had computers of their
 		// own; no longer given, but on record in earlier runs.
 		{Name: "nas_list", Kind: module.KindList, ReadOnly: true},

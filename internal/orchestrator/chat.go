@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -14,10 +15,10 @@ import (
 
 	"github.com/minbx/collegent/internal/config"
 	"github.com/minbx/collegent/internal/core"
-	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/prompts"
 	"github.com/minbx/collegent/internal/provider"
 	"github.com/minbx/collegent/internal/store"
+	"github.com/minbx/collegent/internal/toolcfg"
 	"github.com/minbx/collegent/internal/tools"
 )
 
@@ -98,6 +99,7 @@ type chatState struct {
 	key    string // endpoint|model the agent was built for (also the saved history's key)
 	effort string // the effort it was built with
 	prompt string // version of the system prompt it was built with
+	setup  string // the tool settings it was built with, and whether it has a computer
 	busy   bool
 	cancel context.CancelCauseFunc
 	userID string // whose behalf team runs are started on
@@ -107,6 +109,10 @@ type chatState struct {
 	// queue holds messages people sent while the Commander was replying; each
 	// is run as its own turn when the current one ends, in order.
 	queue []queuedMsg
+	// began is when the current reply started; told are the platform's notes
+	// the reply has had about the user waiting (waitingNote).
+	began               time.Time
+	toldLong, toldQueue bool
 }
 
 // queuedMsg is a message that arrived while the Commander was replying. It is
@@ -343,14 +349,17 @@ func (m *ChatManager) startTurn(ctx context.Context, convID string, conv core.Co
 	// A changed system prompt rebuilds the session; the saved native
 	// history (same model) is restored under the new prompt.
 	promptV := m.r.pickIn(ctx, prompts.Commander, seat, cs.project, "").Version()
-	if cs.agent == nil || cs.key != key || cs.prompt != promptV || cs.effort != seat.model.Effort {
-		if err := m.build(ctx, cs, conv, saved, seat, key); err != nil {
+	kit, setup, computer := m.kitFor(ctx, convID)
+	if cs.agent == nil || cs.key != key || cs.prompt != promptV || cs.effort != seat.model.Effort || cs.setup != setup {
+		if err := m.build(ctx, cs, conv, saved, seat, key, kit, computer); err != nil {
 			cs.mu.Unlock()
 			return err
 		}
 	}
 	turnCtx, cancel := context.WithCancelCause(m.r.baseCtx)
+	cs.setup = setup
 	cs.busy, cs.cancel, cs.userID = true, cancel, userID
+	cs.began, cs.toldLong, cs.toldQueue = time.Now(), false, false
 	a, rs := cs.agent, cs.rs
 	cs.mu.Unlock()
 
@@ -371,7 +380,9 @@ func (m *ChatManager) startTurn(ctx context.Context, convID string, conv core.Co
 		defer m.r.wg.Done()
 		defer cancel(nil)
 		a.setStatus(core.AgentWorking)
+		input += m.r.placeChatFiles(turnCtx, rs, atts)
 		out, err := a.runTaskWith(turnCtx, input, images)
+		m.r.endReply(rs)
 		fin := core.ChatTurnFinishedPayload{}
 		switch {
 		case err != nil && errors.Is(context.Cause(turnCtx), errCancelledByUser):
@@ -447,17 +458,64 @@ func (m *ChatManager) deliverNext(convID string) {
 	}
 }
 
-// build creates the Commander agent for a conversation and loads its history.
-func (m *ChatManager) build(ctx context.Context, cs *chatState, conv core.Conversation, saved store.ConversationState, s seat, key string) error {
+// kitFor is what a reply works with: the web tools and settings as they are
+// now, and whether the Commander has a computer. setup changes when either
+// does: a conversation goes on for weeks, and the agent is made again then.
+func (m *ChatManager) kitFor(ctx context.Context, convID string) (kit toolcfg.Kit, setup string, computer bool) {
 	kit, err := m.r.research()
-	research := kit.Tools
 	if err != nil {
 		// The Commander still works without web access; runs report the problem.
-		m.r.log.Warn("commander without research tools", "conversation", conv.ID, "err", err)
-		research = nil
+		m.r.log.Warn("commander without research tools", "conversation", convID, "err", err)
+		kit = toolcfg.Kit{}
 	}
-	rs := &runState{id: conv.ID, r: m.r, conv: true, usage: conv.Usage, cost: conv.CostUSD, research: research, project: cs.project}
-	cseat := module.Seat{Role: prompts.Commander, AgentID: "commander", Run: runView{rs}, Gate: commanderGate{m: m, conv: conv.ID, cs: cs}}
+	computer = m.r.computersReady(ctx, kit.Snapshot)
+	set, _ := json.Marshal(kit.Snapshot)
+	return kit, fmt.Sprintf("%v %s", computer, set), computer
+}
+
+// longReply is how long a reply may look into something before the
+// Commander is reminded that the user is waiting.
+const longReply = 10 * time.Minute
+
+// excuse leaves a wait for the user's decision out of the reply's time.
+func (cs *chatState) excuse(d time.Duration) {
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	cs.began = cs.began.Add(d)
+}
+
+// waitingNote tells the Commander, once each, that its reply has taken long
+// and that the user has written meanwhile: messages wait until it is over.
+func (cs *chatState) waitingNote(now time.Time) string {
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	if !cs.busy {
+		return ""
+	}
+	var b strings.Builder
+	waiting := 0
+	for _, q := range cs.queue {
+		if !q.notice {
+			waiting++
+		}
+	}
+	if waiting > 0 && !cs.toldQueue {
+		cs.toldQueue = true
+		fmt.Fprintf(&b, "\n【平台提醒】用户又发来 %d 条消息，要等你这次回复结束才能看到。手上这一步做完就先回复。", waiting)
+	}
+	if took := now.Sub(cs.began); took >= longReply && !cs.toldLong {
+		cs.toldLong = true
+		fmt.Fprintf(&b, "\n【平台提醒】这次回复已经用了 %d 分钟，用户一直在等。先停下来告诉用户查到哪里、还差什么；要继续查就建议派单个智能体去做。", int(took.Minutes()))
+	}
+	return b.String()
+}
+
+// build creates the Commander agent for a conversation and loads its history.
+func (m *ChatManager) build(ctx context.Context, cs *chatState, conv core.Conversation, saved store.ConversationState, s seat, key string, kit toolcfg.Kit, computer bool) error {
+	research := kit.Tools
+	rs := &runState{id: conv.ID, r: m.r, conv: true, usage: conv.Usage, cost: conv.CostUSD, research: research, kit: kit, sandboxOn: computer, project: cs.project}
+	cseat := moduleSeat(rs, prompts.Commander, s)
+	cseat.AgentID, cseat.Files, cseat.Gate = "commander", fileGate{rs, "commander"}, commanderGate{m: m, conv: conv.ID, cs: cs}
 	reg := tools.NewRegistry(m.r.arrangeTools(ctx, cseat, map[string][]tools.Tool{
 		"research": research, "commander": m.commanderTools(conv.ID, cs), "commander-teams": m.commanderTeamTools(conv.ID, cs), "commander-runs": m.commanderRunTools(conv.ID, cs), "commander-end": m.commanderEndTools(conv.ID, cs),
 		"files": m.fileTools(cs), "prompts": m.promptTools(conv.ID, cs), "default-prompts": m.defaultPromptTools(conv.ID, cs),
@@ -467,7 +525,7 @@ func (m *ChatManager) build(ctx context.Context, cs *chatState, conv core.Conver
 		return err
 	}
 	// Leaders' requests reach a Commander in the middle of a reply here.
-	a.mail = func() string { return formatAsks(m.r.asks.takeUndelivered(conv.ID)) }
+	a.mail = func() string { return formatAsks(m.r.asks.takeUndelivered(conv.ID)) + cs.waitingNote(time.Now()) }
 	// Continue turn numbering so timeline keys stay unique.
 	evs, err := m.allEvents(ctx, conv.ID)
 	if err != nil {

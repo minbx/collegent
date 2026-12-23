@@ -35,7 +35,7 @@ var toolLayout = map[prompts.Role][]string{
 	prompts.Researcher: {"research", "own", "kb", "skills", "sandbox", "image"},
 	prompts.Member:     {"research", "team", "audit", "own", "kb", "skills", "sandbox", "image", "remote", "plugins", "mission", "vault"},
 	prompts.Leader:     {"team", "ask", "audit", "research", "remote", "own", "kb", "skills", "sandbox", "image", "plugins", "mission", "vault"},
-	prompts.Commander:  {"research", "commander", "dossier", "commander-teams", "kb", "commander-runs", "audit", "commander-end", "remote", "plugins", "vault", "files", "sandbox", "prompts", "default-prompts", "skills"},
+	prompts.Commander:  {"research", "commander", "dossier", "commander-teams", "kb", "commander-runs", "audit", "commander-end", "remote", "plugins", "vault", "files", "sandbox", "image", "prompts", "default-prompts", "skills"},
 }
 
 // lineLayout is the order of the notes in the {{tools}} part of the system
@@ -147,12 +147,7 @@ func (v runView) Participant(_ context.Context, handle string) (module.Participa
 	return module.Participant{ProjectID: t.rs.project, TeamID: t.rs.teamID}, nil
 }
 
-func (v runView) Tools() *core.ToolSnapshot {
-	if v.rs.conv {
-		return nil
-	}
-	return v.rs.kit.Snapshot
-}
+func (v runView) Tools() *core.ToolSnapshot { return v.rs.kit.Snapshot }
 
 func (v runView) Sandbox() bool                 { return v.rs.sandboxOn }
 func (v runView) Downloader() *tools.Downloader { return v.rs.kit.Downloader }
@@ -347,6 +342,15 @@ func withFacts(v any, facts []teamFact) (json.RawMessage, error) {
 func (r *Runner) finishModules(rs *runState) {
 	for _, f := range module.Each[module.RunFinisher](r.mods) {
 		f.FinishRun(context.Background(), runView{rs})
+	}
+}
+
+// endReply tells the modules a reply of the Commander is over.
+func (r *Runner) endReply(rs *runState) {
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	for _, e := range module.Each[module.ReplyEnder](r.mods) {
+		e.ReplyEnded(ctx, runView{rs})
 	}
 }
 
