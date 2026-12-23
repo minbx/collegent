@@ -47,7 +47,7 @@ func TestBuildProgressSnapshotFromEvents(t *testing.T) {
 		called("c6", "sandbox_run", map[string]any{"command": "python3 analyze.py"}),
 		// c6 never returned: the run was cut off inside it.
 	}
-	got := buildProgressSnapshot(ProgressInput{
+	got := buildProgressSnapshot(ProgressInput{traits: sandboxTraits,
 		Status: core.RunExhausted, Error: "reached the 30m0s time limit", Turns: 50,
 		InterruptedAt: time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC),
 		Events:        events,
@@ -107,7 +107,7 @@ func TestBuildProgressSnapshotFromEvents(t *testing.T) {
 // A run cut off before it called any tool (its first turn): the snapshot says
 // so instead of guessing, and still records the status and the error.
 func TestBuildProgressSnapshotWithoutEvents(t *testing.T) {
-	got := buildProgressSnapshot(ProgressInput{Status: core.RunFailed, Error: "server restarted while the run was in progress"})
+	got := buildProgressSnapshot(ProgressInput{traits: sandboxTraits, Status: core.RunFailed, Error: "server restarted while the run was in progress"})
 	if got.Assembled {
 		t.Error("no tool call means assembled: false")
 	}
@@ -136,7 +136,7 @@ func TestBuildProgressSnapshotStaysSmall(t *testing.T) {
 			resulted(id+"-r", command(0), false),
 		)
 	}
-	got := buildProgressSnapshot(ProgressInput{Status: core.RunCancelled, Turns: 400, Events: events,
+	got := buildProgressSnapshot(ProgressInput{traits: sandboxTraits, Status: core.RunCancelled, Turns: 400, Events: events,
 		Files: []string{"nas/a.md", "nas/b.md", "nas/c.md", "nas/d.md"}})
 	checkSizes(t, got)
 	if len(got.Done) > maxSnapshotItems {
@@ -157,7 +157,7 @@ func TestProgressHint(t *testing.T) {
 	if progressHint(nil) != "" {
 		t.Error("a run without a snapshot adds nothing to the prompt")
 	}
-	snap := buildProgressSnapshot(ProgressInput{Status: core.RunExhausted, Turns: 20,
+	snap := buildProgressSnapshot(ProgressInput{traits: sandboxTraits, Status: core.RunExhausted, Turns: 20,
 		Events: []core.Event{called("c1", "sandbox_run", map[string]any{"command": "npm run typecheck"}), resulted("c1", command(0), false)}})
 	hint := progressHint(&snap)
 	for _, want := range []string{"上次停下的地方", "已完成：", "运行 npm run typecheck（通过）", "下一步建议：", "不要重新摸一遍"} {

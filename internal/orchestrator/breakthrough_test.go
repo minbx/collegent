@@ -70,7 +70,8 @@ func TestBreakthroughPushAndRefute(t *testing.T) {
 		t.Fatalf("no evidence: %v", err)
 	}
 	fs := &fakeSandbox{files: map[string]string{"run-bt/nas/mem/strings.txt": "pass=Zq7"}}
-	tr.rs.r.sandbox, tr.rs.r.files = fs, fs
+	withSandbox(tr.rs.r, fs)
+	tr.rs.r.files = fs
 	tr.rs.sandboxOn = true
 	out, err := callAs(t, mt, "note_add", ms[0].id, map[string]any{"content": "内存里有攻击者密码 Zq7…", "breakthrough": true, "evidence": []string{"/nas/mem/strings.txt"}})
 	if err != nil || !strings.Contains(out, "已作为突破推给") {
@@ -130,7 +131,8 @@ func TestBreakthroughPushLimit(t *testing.T) {
 func TestBreakthroughOff(t *testing.T) {
 	tr, ms := goalTeam(t, false)
 	fs := &fakeSandbox{files: map[string]string{"run-bt/nas/a.txt": "x"}}
-	tr.rs.r.sandbox, tr.rs.r.files = fs, fs
+	withSandbox(tr.rs.r, fs)
+	tr.rs.r.files = fs
 	tr.rs.sandboxOn = true
 	mt := tr.memberTools(ms[0].id)
 	for _, tl := range mt {

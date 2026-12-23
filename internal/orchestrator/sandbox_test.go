@@ -1,26 +1,63 @@
 package orchestrator
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"image"
-	"image/png"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/minbx/collegent/internal/config"
-
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/eventbus"
+	"github.com/minbx/collegent/internal/module"
+	"github.com/minbx/collegent/internal/prompts"
 	"github.com/minbx/collegent/internal/sandbox"
+	"github.com/minbx/collegent/internal/sandbox/sandboxmod"
 	"github.com/minbx/collegent/internal/toolcfg"
 	"github.com/minbx/collegent/internal/tools"
 )
+
+// sandboxModules are the agents' computers on fs, as cmd/server registers
+// them (without a host for native mode).
+func sandboxModules(fs *fakeSandbox, st any) []module.Module {
+	archive, _ := st.(sandboxmod.Store)
+	return []module.Module{sandboxmod.New(fs, nil, archive, nil), sandboxmod.NewImages(fs)}
+}
+
+// sandboxTraits is what is known about the computers' tools.
+var sandboxTraits = newTraitTable(module.MustRegistry(sandboxModules(&fakeSandbox{}, nil)...))
+
+// onSandbox is o with computers on fs, and their files.
+func onSandbox(o Options, fs *fakeSandbox) Options {
+	o.Modules = module.MustRegistry(append(slices.Clone(o.Modules.All()), sandboxModules(fs, o.Store)...)...)
+	o.Files = fs
+	return o
+}
+
+// addModules gives a runner made for a test more modules.
+func addModules(r *Runner, ms ...module.Module) {
+	r.mods = module.MustRegistry(append(slices.Clone(r.mods.All()), ms...)...)
+	r.traits, r.computers = newTraitTable(r.mods), computersOf(r.mods)
+}
+
+// withSandbox gives a runner made for a test computers on fs.
+func withSandbox(r *Runner, fs *fakeSandbox) { addModules(r, sandboxModules(fs, r.store)...) }
+
+// sandboxToolsOf are the tools an agent gets for its computer.
+func sandboxToolsOf(r *Runner, rs *runState, agent string) []tools.Tool {
+	role := prompts.Member
+	if agent == "leader" {
+		role = prompts.Leader
+	}
+	m, _ := r.mods.Get("sandbox")
+	return m.(module.ToolProvider).Tools(context.Background(), moduleSeat(rs, role, idSeat(agent)))
+}
+
+func idSeat(agent string) seat { return seat{info: core.TeamAgent{ID: agent}} }
 
 // fakeSandbox records calls and keeps files in memory.
 type fakeSandbox struct {
@@ -149,7 +186,7 @@ func (s sandboxSource) Research() (toolcfg.Kit, error) {
 func TestTeamRunGetsComputersAndNAS(t *testing.T) {
 	st, bus := newMemStore(), eventbus.New()
 	sb := &fakeSandbox{}
-	r := New(Options{Store: st, Bus: bus, Endpoints: testEndpoints, Tools: sandboxSource{webTools(st)}, Sandbox: sb})
+	r := New(onSandbox(Options{Store: st, Bus: bus, Endpoints: testEndpoints, Tools: sandboxSource{webTools(st)}}, sb))
 	run := runTeam(t, r, bus, "固态电池进展", nil)
 	r.Shutdown(5 * time.Second) // waits for the run goroutine: safe to read the fakes
 
@@ -187,7 +224,7 @@ func TestTeamRunGetsComputersAndNAS(t *testing.T) {
 func TestNoSandboxWhenServiceDown(t *testing.T) {
 	st, bus := newMemStore(), eventbus.New()
 	sb := &fakeSandbox{down: true}
-	r := New(Options{Store: st, Bus: bus, Endpoints: testEndpoints, Tools: sandboxSource{webTools(st)}, Sandbox: sb})
+	r := New(onSandbox(Options{Store: st, Bus: bus, Endpoints: testEndpoints, Tools: sandboxSource{webTools(st)}}, sb))
 	run := runTeam(t, r, bus, "固态电池进展", nil)
 	r.Shutdown(5 * time.Second)
 	if run.Tools.SandboxRuntime != "" || len(sb.released) != 0 {
@@ -195,89 +232,5 @@ func TestNoSandboxWhenServiceDown(t *testing.T) {
 	}
 	if st.finished[run.ID].Status != core.RunSucceeded {
 		t.Fatalf("run: %+v", st.finished[run.ID])
-	}
-}
-
-func TestSandboxToolsPassIdentityAndLimits(t *testing.T) {
-	st := newMemStore()
-	sb := &fakeSandbox{}
-	r := New(Options{Store: st, Bus: eventbus.New(), Endpoints: testEndpoints, Sandbox: sb})
-	settings := toolcfg.Defaults()
-	settings.SandboxTimeoutSec = 33
-	rs := &runState{id: "run-9", r: r, sandboxOn: true, kit: toolcfg.Kit{Snapshot: &core.ToolSnapshot{Settings: settings}}}
-	ts := r.sandboxTools(rs, "member-2", sandbox.AccessMember)
-	var run tools.Tool
-	for _, x := range ts {
-		if x.Spec().Name == "sandbox_run" {
-			run = x
-		}
-	}
-	out, err := run.Call(context.Background(), tools.Env{}, json.RawMessage(`{"command":"python3 -c 'print(6*7)'"}`))
-	if err != nil || !strings.Contains(out, "42") {
-		t.Fatalf("%v %s", err, out)
-	}
-	e := sb.execs[0]
-	if e.Run != "run-9" || e.Agent != "member-2" || e.Access != sandbox.AccessMember || e.Limits.TimeoutSec != 33 {
-		t.Fatalf("exec request: %+v", e)
-	}
-}
-
-func TestViewImageShowsPicturesToModelsThatSeeThem(t *testing.T) {
-	fs := &fakeSandbox{files: map[string]string{}}
-	r := newTestRunner(newMemStore(), eventbus.New())
-	r.sandbox = fs
-	rs := &runState{id: "run-img", r: r, sandboxOn: true}
-	var png bytes.Buffer
-	_ = pngEncode(&png)
-	who := sandbox.Who{Run: rs.id, Agent: "member-1", Access: sandbox.AccessMember}
-	fs.files[key(who, "/nas/shot.png")] = png.String()
-	fs.files[key(who, "/nas/notes.txt")] = "not a picture"
-
-	seeing := seat{info: core.TeamAgent{ID: "member-1"}, model: config.Model{ID: "m", Vision: true}}
-	blind := seat{info: core.TeamAgent{ID: "member-1"}, model: config.Model{ID: "m"}}
-	if ts := r.imageTools(rs, blind, sandbox.AccessMember); len(ts) != 0 {
-		t.Fatal("a model that cannot see images should not get view_image")
-	}
-	ts := r.imageTools(rs, seeing, sandbox.AccessMember)
-	if len(ts) != 1 || ts[0].Spec().Name != "view_image" {
-		t.Fatalf("tools: %v", ts)
-	}
-	ctx, meta := tools.WithMeta(context.Background())
-	out, err := ts[0].Call(ctx, tools.Env{RunID: rs.id, AgentID: "member-1"}, json.RawMessage(`{"path":"/nas/shot.png"}`))
-	if err != nil || !strings.Contains(out, "4×3") {
-		t.Fatalf("view_image: %q %v", out, err)
-	}
-	if ims := meta.Images(); len(ims) != 1 || ims[0].MediaType != "image/png" || !bytes.Equal(ims[0].Data, png.Bytes()) {
-		t.Fatalf("the picture should go to the model: %+v", ims)
-	}
-	if _, err := ts[0].Call(context.Background(), tools.Env{}, json.RawMessage(`{"path":"/nas/notes.txt"}`)); err == nil {
-		t.Error("a text file is not a picture")
-	}
-	// A PNG whose header checksum is wrong (a CTF picture) is refused before
-	// it reaches the model: the model's API would refuse every later turn.
-	bad := png.Bytes()
-	bad[29] ^= 0xFF
-	fs.files[key(who, "/nas/cropped.png")] = string(bad)
-	ctx, meta = tools.WithMeta(context.Background())
-	if _, err := ts[0].Call(ctx, tools.Env{RunID: rs.id, AgentID: "member-1"}, json.RawMessage(`{"path":"/nas/cropped.png"}`)); err == nil || !strings.Contains(err.Error(), "damaged") {
-		t.Fatalf("a damaged picture: %v", err)
-	}
-	if len(meta.Images()) != 0 {
-		t.Fatal("a damaged picture must not go to the model")
-	}
-}
-
-func pngEncode(w *bytes.Buffer) error {
-	return png.Encode(w, image.NewRGBA(image.Rect(0, 0, 4, 3)))
-}
-
-// Agents' computers are Linux containers: the sandbox_run description and
-// the prompt describe sh and what is installed, and nothing else.
-func TestSandboxTextIsLinux(t *testing.T) {
-	if d := sandboxRunDesc(""); !strings.Contains(d, "isolated Linux sandbox") || strings.Contains(d, "PowerShell") {
-		t.Fatalf("sandbox_run: %s", d)
-	}
-	if l := computerLine(true, false); !strings.Contains(l, "webshot") || strings.Contains(l, "PowerShell") {
-		t.Fatalf("prompt: %s", l)
 	}
 }

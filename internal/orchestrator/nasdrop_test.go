@@ -21,7 +21,8 @@ func TestFilesRemovedOnTheComputerLeaveThePlatformNAS(t *testing.T) {
 	fs := &fakeSandbox{files: map[string]string{
 		"run-d/nas/contracts/IUniswapV2Pair.sol": "interface IUniswapV2Pair {}", // carried over, seeded to the computer
 	}}
-	r.sandbox, r.files = fs, fs
+	withSandbox(r, fs)
+	r.files = fs
 	fr := newFakeRemote()
 	withRemote(r, fr)
 	rs := &runState{id: "run-d", r: r, sandboxOn: true,

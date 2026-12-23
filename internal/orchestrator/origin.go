@@ -116,3 +116,38 @@ func (r *Runner) guardCommandOutput(ctx context.Context, rs *runState, key strin
 func describeOrigin(o core.FileOrigin, names map[string]string) string {
 	return module.DescribeOrigin(o, names)
 }
+
+// recordCommandOutput marks the shared files a command on the agent's own
+// computer created or changed with how the command made them.
+func (r *Runner) recordCommandOutput(ctx context.Context, rs *runState, agentID string, since time.Time, how string) {
+	if r.files == nil {
+		return
+	}
+	if _, ok := r.store.(originStore); !ok {
+		return
+	}
+	es, err := r.files.Tree(ctx, rs.id)
+	if err != nil {
+		return
+	}
+	known := r.origins(ctx, rs.id)
+	for _, e := range es {
+		if e.Dir || !strings.HasPrefix(e.Path, "nas/") || e.Modified.Before(since) {
+			continue
+		}
+		if commandDidNotWrite(known[e.Path], agentID, since, e.Modified) {
+			continue
+		}
+		r.setOrigin(rs, e.Path, agentID, how, "")
+	}
+}
+
+// commandDidNotWrite: a file changed while a command ran, but someone else
+// recorded writing it during that time and it has not changed since — a
+// teammate wrote it (with a file tool or a command of their own) while
+// this command was running. Run 01a1d4f2…b8e60e9: a reviewer's 22-second
+// screenshot command took over the implementation the coder wrote by hand
+// in the middle of it.
+func commandDidNotWrite(o core.FileOrigin, agentID string, since, modified time.Time) bool {
+	return o.Agent != "" && o.Agent != agentID && !o.At.Before(since) && !modified.After(o.At)
+}

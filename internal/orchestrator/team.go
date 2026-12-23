@@ -12,7 +12,6 @@ import (
 
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/prompts"
-	"github.com/minbx/collegent/internal/sandbox"
 	"github.com/minbx/collegent/internal/tools"
 )
 
@@ -430,14 +429,14 @@ func (r *Runner) runTeamWith(ctx context.Context, rs *runState, leader seat, mem
 		missionTools = func(string) []tools.Tool { return nil }
 	}
 	t.makeMember = func(ctx context.Context, s seat) (*agent, error) {
-		ms := moduleSeat(rs, prompts.Member, s.info.ID)
+		ms := moduleSeat(rs, prompts.Member, s)
 		reg := tools.NewRegistry(r.arrangeTools(ctx, ms, map[string][]tools.Tool{
 			"research": rs.research, "team": t.memberTools(s.info.ID), "own": r.ownTools(rs, s.info.ID),
-			"sandbox": r.sandboxTools(rs, s.info.ID, sandbox.AccessMember), "image": r.imageTools(rs, s, sandbox.AccessMember),
+
 			"mission": missionTools(s.info.ID),
 		})...)
 		notes := r.arrangeLines(ms, map[string]string{
-			"notes": toolNotes(prompts.Member, rs.sandboxOn), "vision": visionLine(rs.sandboxOn, s.model.Vision, prompts.Member),
+			"notes":        toolNotes(prompts.Member),
 			"mission":      missionLine(rs.mission, false),
 			"breakthrough": breakthroughLine(t.sharingOn(), false), "chat": chatLine(t.chatOn()), "private": privateLine(rs.privateBriefs[s.info.Name]),
 		})
@@ -474,9 +473,9 @@ func (r *Runner) runTeamWith(ctx context.Context, rs *runState, leader seat, mem
 		t.members = append(t.members, m)
 		t.byName[s.info.Name] = m
 	}
-	ls := moduleSeat(rs, prompts.Leader, leader.info.ID)
+	ls := moduleSeat(rs, prompts.Leader, leader)
 	leaderNotes := r.arrangeLines(ls, map[string]string{
-		"notes": toolNotes(prompts.Leader, rs.sandboxOn), "vision": visionLine(rs.sandboxOn, leader.model.Vision, prompts.Leader),
+		"notes":   toolNotes(prompts.Leader),
 		"mission": missionLine(rs.mission, true), "ask": askLine(rs),
 		"breakthrough": breakthroughLine(t.sharingOn(), true),
 	})
@@ -489,8 +488,8 @@ func (r *Runner) runTeamWith(ctx context.Context, rs *runState, leader seat, mem
 		// the members' work.
 		tools.NewRegistry(r.arrangeTools(ctx, ls, map[string][]tools.Tool{
 			"team": t.leaderTools(), "ask": optional(t.askTool()), "research": rs.research,
-			"own": r.ownTools(rs, leader.info.ID), "sandbox": r.sandboxTools(rs, leader.info.ID, sandbox.AccessNASRead),
-			"image": r.imageTools(rs, leader, sandbox.AccessNASRead), "mission": missionTools(leader.info.ID),
+			"own":     r.ownTools(rs, leader.info.ID),
+			"mission": missionTools(leader.info.ID),
 		})...))
 	if err != nil {
 		return core.RunFinishedPayload{Status: core.RunFailed, Error: err.Error()}

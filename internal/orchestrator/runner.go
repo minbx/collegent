@@ -18,7 +18,6 @@ import (
 	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/prompts"
 	"github.com/minbx/collegent/internal/provider"
-	"github.com/minbx/collegent/internal/sandbox"
 	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/toolcfg"
 	"github.com/minbx/collegent/internal/tools"
@@ -66,7 +65,6 @@ type Runner struct {
 	endpoints  Endpoints
 	baseTools  []tools.Tool // fixed research tools when no ToolSource is set (tests)
 	toolSource ToolSource
-	sandbox    SandboxService
 	// missionDone is told when every run of a mission has ended.
 	missionDone func(missionID string)
 	// restartPolicy: see Options.RestartPolicy. onHeld is told when a start
@@ -81,10 +79,10 @@ type Runner struct {
 	// conversation one arrived (nil: no Commander to ask).
 	asks       askBoard
 	onAsk      func(convID string)
-	files      RunFileStore // a run's files for people and the Commander; nil without a sandbox service
+	files      RunFileStore // a run's files for people and the Commander; nil: the platform keeps none
 	prompts    PromptSource
-	native     NativeHost
-	approvals  runApprovals // plugin calls waiting for a person
+	computers  module.Computers // the module that gives agents computers; nil: none
+	approvals  runApprovals     // plugin calls waiting for a person
 	mods       *module.Registry
 	traits     traitTable
 	layers     PromptLayers
@@ -138,9 +136,8 @@ type Options struct {
 	Endpoints Endpoints
 	BaseTools []tools.Tool // used when Tools is nil
 	Tools     ToolSource
-	Sandbox   SandboxService // nil: no sandboxes
-	Prompts   PromptSource   // nil: built-in prompts
-	Native    NativeHost     // the host of native sandbox mode (a remote computer); nil: no native mode
+	Files     RunFileStore // the runs' files, for people and the Commander; nil: none kept
+	Prompts   PromptSource // nil: built-in prompts
 	// Modules are the features registered in cmd/server/modules.go.
 	Modules    *module.Registry
 	Layers     PromptLayers  // nil: only the admin's defaults
@@ -164,15 +161,12 @@ type Options struct {
 func New(o Options) *Runner {
 	ctx, stop := context.WithCancelCause(context.Background())
 	r := &Runner{
-		store: o.Store, bus: o.Bus, endpoints: o.Endpoints, baseTools: o.BaseTools, toolSource: o.Tools, sandbox: o.Sandbox, prompts: o.Prompts, native: o.Native, mods: o.Modules, traits: newTraitTable(o.Modules), layers: o.Layers,
+		store: o.Store, bus: o.Bus, endpoints: o.Endpoints, baseTools: o.BaseTools, toolSource: o.Tools, files: o.Files, prompts: o.Prompts, mods: o.Modules, computers: computersOf(o.Modules), traits: newTraitTable(o.Modules), layers: o.Layers,
 		maxTurns: o.MaxTurns, runTimeout: o.RunTimeout, limits: o.Limits, turnsUnlimited: o.TurnsUnlimited, restartPolicy: o.RestartPolicy, newSess: o.Sessions, log: o.Log,
 		baseCtx: ctx, stop: stop, cancels: map[string]context.CancelCauseFunc{}, pauses: map[string]string{}, solos: map[string]*soloInbox{},
 	}
 	if r.newSess == nil {
 		r.newSess = provider.New
-	}
-	if fs, ok := o.Sandbox.(RunFileStore); ok && o.Sandbox != nil {
-		r.files = fs
 	}
 	if r.log == nil {
 		r.log = slog.Default()
@@ -357,7 +351,7 @@ func (r *Runner) Start(ctx context.Context, req StartRequest) (core.Run, error) 
 	if err != nil {
 		return core.Run{}, badRequest("%s", err.Error())
 	}
-	sandboxOn := r.sandboxReady(ctx, kit.Snapshot)
+	sandboxOn := r.computersReady(ctx, kit.Snapshot)
 	nr.Tools = kit.Snapshot
 	if req.ContinueFrom != "" && !sandboxOn {
 		req.Prompt += "\n\n（注意：这次没有电脑和共享文件夹可用，上一次的文件没能带过来。）"
@@ -438,7 +432,7 @@ func (r *Runner) Start(ctx context.Context, req StartRequest) (core.Run, error) 
 		Kind: nr.Kind, Endpoint: nr.Endpoint, Model: nr.Model, Prompt: req.Prompt, TeamName: nr.TeamName, Agents: agents,
 	})
 	if req.ContinueFrom != "" && sandboxOn {
-		if n, err := r.sandbox.CopyNAS(ctx, req.ContinueFrom, run.ID); err != nil {
+		if n, err := r.computers.CopyShared(ctx, req.ContinueFrom, run.ID); err != nil {
 			r.log.Warn("carry over the earlier NAS", "run", run.ID, "from", req.ContinueFrom, "err", err)
 			rs.emit("", 0, core.EvAgentError, core.AgentErrorPayload{Message: "上一次的共享文件夹没能复制过来：" + err.Error()})
 		} else {
@@ -542,7 +536,7 @@ func (r *Runner) finish(ctx context.Context, rs *runState, result core.RunFinish
 		r.wg.Add(1)
 		go func() {
 			defer r.wg.Done()
-			r.reapRun(rs)
+			r.finishModules(rs)
 		}()
 	}
 	// A paused run has not finished: no dossier, no audit and no mission
@@ -554,7 +548,7 @@ func (r *Runner) finish(ctx context.Context, rs *runState, result core.RunFinish
 		rs.hub.leave(rs.id, result)
 	}
 	if rs.sandboxOn {
-		if err := r.sandbox.Release(persistCtx, rs.id); err != nil {
+		if err := r.computers.Release(persistCtx, rs.id); err != nil {
 			r.log.Warn("release sandboxes", "run", rs.id, "err", err)
 		}
 	}
@@ -592,7 +586,7 @@ func (r *Runner) interrupted(rs *runState) {
 	}
 	rs.emit("", 0, core.EvRunInterrupted, core.RunInterruptedPayload{Reason: "服务关闭（部署或重启），任务没有结束，下次启动时恢复", Turns: turns})
 	if rs.sandboxOn {
-		if err := r.sandbox.Release(persistCtx, rs.id); err != nil {
+		if err := r.computers.Release(persistCtx, rs.id); err != nil {
 			r.log.Warn("release sandboxes", "run", rs.id, "err", err)
 		}
 	}
@@ -708,13 +702,13 @@ func (r *Runner) runSolo(ctx context.Context, rs *runState, s seat, prompt strin
 // runSoloWith runs a single agent; with resume it restores what the agent
 // already knew and tells it to carry on instead of starting over.
 func (r *Runner) runSoloWith(ctx context.Context, rs *runState, s seat, prompt string, resume *soloResume) core.RunFinishedPayload {
-	ms := moduleSeat(rs, prompts.Researcher, s.info.ID)
+	ms := moduleSeat(rs, prompts.Researcher, s)
 	notes := r.arrangeLines(ms, map[string]string{
-		"notes": toolNotes(prompts.Researcher, rs.sandboxOn), "vision": visionLine(rs.sandboxOn, s.model.Vision, prompts.Researcher),
+		"notes": toolNotes(prompts.Researcher),
 	})
 	sys := r.system(ctx, rs, prompts.Researcher, s, map[string]string{"tools": notes})
 	a, err := r.newAgent(rs, s, sys, tools.NewRegistry(r.arrangeTools(ctx, ms, map[string][]tools.Tool{
-		"research": rs.research, "own": r.ownTools(rs, s.info.ID), "sandbox": r.sandboxTools(rs, s.info.ID, sandbox.AccessSolo), "image": r.imageTools(rs, s, sandbox.AccessSolo),
+		"research": rs.research, "own": r.ownTools(rs, s.info.ID),
 	})...))
 	if err != nil {
 		return core.RunFinishedPayload{Status: core.RunFailed, Error: err.Error()}

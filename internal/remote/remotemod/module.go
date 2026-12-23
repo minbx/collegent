@@ -4,7 +4,7 @@
 // note in members' and leaders' prompts and the admin page's routes.
 //
 // The host a native-mode sandbox runs on is also a remote computer; that use
-// is the sandbox's and stays in the orchestrator.
+// is the sandbox module's.
 package remotemod
 
 import (

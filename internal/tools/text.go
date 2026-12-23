@@ -39,3 +39,14 @@ func ClipRunes(s string, n int) string {
 	}
 	return s
 }
+
+// SizeText is a file size for people: "3.4 KB".
+func SizeText(n int64) string {
+	switch {
+	case n < 1024:
+		return fmt.Sprintf("%d B", n)
+	case n < 1<<20:
+		return fmt.Sprintf("%.1f KB", float64(n)/1024)
+	}
+	return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
+}

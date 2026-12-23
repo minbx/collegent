@@ -71,6 +71,8 @@ type Seat struct {
 	// Files keeps account of the files the agent reads and writes; nil for
 	// the Commander.
 	Files Files
+	// Vision: the agent's model sees pictures.
+	Vision bool
 }
 
 // ToolProvider gives an agent tools. The platform places them by the

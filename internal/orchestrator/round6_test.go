@@ -65,7 +65,7 @@ func TestReportWithWorkOut(t *testing.T) {
 func TestLongReportIsFiled(t *testing.T) {
 	r := New(Options{Store: newMemStore(), Bus: eventbus.New(), Endpoints: testEndpoints})
 	fs := &fakeSandbox{files: map[string]string{}}
-	r.sandbox = fs
+	withSandbox(r, fs)
 	rs := &runState{id: "run-l", r: r, sandboxOn: true, kit: toolcfg.Kit{Snapshot: &core.ToolSnapshot{}}}
 	m := &member{id: "member-2", name: "逆向手"}
 	short := strings.Repeat("短", 1500)

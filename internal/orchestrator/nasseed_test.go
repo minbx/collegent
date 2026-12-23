@@ -46,7 +46,8 @@ func TestRemoteComputerGetsTheTeamNAS(t *testing.T) {
 		"run-s/nas/report/old.md":                     "# 上一轮",
 		"run-s/member-1/scratch.txt":                  "a member's own computer, not the NAS",
 	}}
-	r.sandbox, r.files = fs, fs
+	withSandbox(r, fs)
+	r.files = fs
 	fr := newFakeRemote()
 	withRemote(r, fr)
 	rs := &runState{id: "run-s", r: r, sandboxOn: true,
@@ -78,7 +79,8 @@ func TestRemoteComputerGetsTheTeamNAS(t *testing.T) {
 func TestRemoteComputerGetsNewNASFiles(t *testing.T) {
 	r := New(Options{Store: newMemStore(), Bus: eventbus.New(), Endpoints: testEndpoints})
 	fs := &fakeSandbox{files: map[string]string{"run-s/nas/TASKLIST.md": "# 100 题"}}
-	r.sandbox, r.files = fs, fs
+	withSandbox(r, fs)
+	r.files = fs
 	fr := newFakeRemote()
 	withRemote(r, fr)
 	rs := &runState{id: "run-s", r: r, sandboxOn: true,

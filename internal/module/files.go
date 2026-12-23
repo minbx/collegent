@@ -50,6 +50,9 @@ type Files interface {
 	Origins(ctx context.Context) map[string]core.FileOrigin
 	// HowMade says how a command made the files it wrote.
 	HowMade(command string) string
+	// CommandRan records how the files a command on the agent's own computer
+	// created or changed in the shared directory since it started were made.
+	CommandRan(ctx context.Context, since time.Time, how string)
 	// OtherRuns is the warning for the agent when a command or path reaches
 	// into another run's directory; "" when it does not.
 	OtherRuns(text string) string

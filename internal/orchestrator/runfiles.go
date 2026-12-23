@@ -256,7 +256,7 @@ func (m *ChatManager) continueNote(ctx context.Context, prev core.Run) string {
 		if es, err := m.r.files.Tree(ctx, prev.ID); err == nil {
 			for _, e := range es {
 				if !e.Dir && strings.HasPrefix(e.Path, "nas/") {
-					files = append(files, fmt.Sprintf("- /%s（%s）", e.Path, sizeText(e.Size)))
+					files = append(files, fmt.Sprintf("- /%s（%s）", e.Path, tools.SizeText(e.Size)))
 				}
 			}
 		}
@@ -293,16 +293,6 @@ func (m *ChatManager) continueNote(ctx context.Context, prev core.Run) string {
 		}
 	}
 	return strings.TrimSpace(b.String())
-}
-
-func sizeText(n int64) string {
-	switch {
-	case n < 1024:
-		return fmt.Sprintf("%d B", n)
-	case n < 1<<20:
-		return fmt.Sprintf("%.1f KB", float64(n)/1024)
-	}
-	return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
 }
 
 // maxRawFile: the most of a run file rawFile reads.

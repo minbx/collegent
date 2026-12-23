@@ -22,11 +22,11 @@ import (
 func newWriteRun(t *testing.T, fs *fakeSandbox, runID string, ms core.Mission) (*Runner, *runState, map[string]tools.Tool) {
 	t.Helper()
 	st := newMemStore()
-	r := New(Options{Store: st, Bus: eventbus.New(), Endpoints: testEndpoints, Sandbox: fs})
+	r := New(onSandbox(Options{Store: st, Bus: eventbus.New(), Endpoints: testEndpoints}, fs))
 	rs := &runState{id: runID, r: r, sandboxOn: true, mission: ms,
 		kit: toolcfg.Kit{Snapshot: &core.ToolSnapshot{Settings: toolcfg.Defaults()}, Downloader: &tools.Downloader{}, Budget: tools.NewBudget(0)}}
 	ts := map[string]tools.Tool{}
-	for _, x := range r.sandboxTools(rs, "member-1", sandbox.AccessMember) {
+	for _, x := range sandboxToolsOf(r, rs, "member-1") {
 		ts[x.Spec().Name] = x
 	}
 	return r, rs, ts
@@ -161,7 +161,7 @@ func TestReadBeforeWriteIsPerRun(t *testing.T) {
 	rs2 := &runState{id: "run-rbw2", r: r, sandboxOn: true,
 		kit: toolcfg.Kit{Snapshot: &core.ToolSnapshot{Settings: toolcfg.Defaults()}, Downloader: &tools.Downloader{}, Budget: tools.NewBudget(0)}}
 	second := map[string]tools.Tool{}
-	for _, x := range r.sandboxTools(rs2, "member-1", sandbox.AccessMember) {
+	for _, x := range sandboxToolsOf(r, rs2, "member-1") {
 		second[x.Spec().Name] = x
 	}
 	fs.files[key(memberWho("run-rbw"), "/workspace/app.py")] = "print(1)\n"
@@ -215,7 +215,7 @@ func TestWriteGateCoversEveryWriteTool(t *testing.T) {
 	// The remote computer: same rule for its write and download tools.
 	fr := newFakeRemote()
 	fr.files = map[string]string{"home/u/a.txt": "old"}
-	rr := New(Options{Store: newMemStore(), Bus: eventbus.New(), Endpoints: testEndpoints, Native: fr, Modules: remoteModules(fr, nil)})
+	rr := New(Options{Store: newMemStore(), Bus: eventbus.New(), Endpoints: testEndpoints, Modules: remoteModules(fr, nil)})
 	rrs := &runState{id: "run-rbw", r: rr,
 		kit: toolcfg.Kit{Snapshot: &core.ToolSnapshot{Settings: toolcfg.Defaults()}, Downloader: &tools.Downloader{}, Budget: tools.NewBudget(0)}}
 	rts := map[string]tools.Tool{}

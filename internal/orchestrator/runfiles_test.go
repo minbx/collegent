@@ -76,7 +76,7 @@ func TestStartRunContinuesFromEarlierRun(t *testing.T) {
 	team := *testTeam(2)
 	cs := newChatStore(team)
 	sb := &fakeSandbox{}
-	r := New(Options{Store: cs, Bus: eventbus.New(), Endpoints: testEndpoints, Tools: sandboxSource{webTools(cs.memStore)}, Sandbox: sb, RunTimeout: time.Minute})
+	r := New(onSandbox(Options{Store: cs, Bus: eventbus.New(), Endpoints: testEndpoints, Tools: sandboxSource{webTools(cs.memStore)}, RunTimeout: time.Minute}, sb))
 	t.Cleanup(func() { r.Shutdown(5 * time.Second) })
 	m := NewChatManager(r, cs, mockCommander)
 	cs.addConv("cc")

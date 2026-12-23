@@ -41,9 +41,8 @@ type pendingOp struct {
 
 // readOnlyTools can be repeated without consequences.
 var readOnlyTools = map[string]bool{
-	"web_search": true, "web_fetch": true, "memo_read": true, "view_image": true,
-	"sandbox_read_file": true, "sandbox_list_files": true,
-	"note_list": true, "nas_list": true, "nas_read": true, "mission_directory": true, "mission_boards": true,
+	"web_search": true, "web_fetch": true, "memo_read": true,
+	"note_list": true, "mission_directory": true, "mission_boards": true,
 	"get_prompt": true, "get_default_prompt": true,
 	"list_models": true, "list_teams": true, "list_runs": true,
 	"get_run": true, "get_whiteboard": true, "list_run_files": true, "read_run_file": true,

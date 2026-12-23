@@ -2,7 +2,6 @@ package orchestrator
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"github.com/minbx/collegent/internal/prompts"
@@ -57,63 +56,23 @@ func (r *Runner) system(ctx context.Context, rs *runState, role prompts.Role, s 
 }
 
 // toolNotes are the {{tools}} notes for a research agent; the modules'
-// notes (the team's remote computers, the knowledge base, …) follow them.
-func toolNotes(role prompts.Role, sandbox bool) string {
-	var b strings.Builder
-	b.WriteString(memoLine)
-	switch role {
-	case prompts.Leader:
-		b.WriteString(backlogLine)
-		b.WriteString(nasLine(sandbox))
-	case prompts.Member:
-		b.WriteString(computerLine(sandbox, true))
-	case prompts.Researcher:
-		b.WriteString(computerLine(sandbox, false))
+// notes (their computers, the team's remote computers, the knowledge base,
+// …) follow them.
+func toolNotes(role prompts.Role) string {
+	if role == prompts.Leader {
+		return memoLine + backlogLine
 	}
-	return b.String()
+	return memoLine
 }
 
 // backlogLine tells the leader how work is handed out (backlog.go).
 const backlogLine = "\n- 工作量是一批互相独立的条目（多道题、多个文件、多个问题）时，用 backlog_add 一次登记进待办清单：平台会在队员一空下来就把下一条派给他（干净对话、带时限、附上之前尝试的结果），不用你逐个派，也不用等你。你负责排优先级、处理受阻的条目（backlog_update）、读每次尝试交回的简短结果。assign_task 只用于给某个队员的单次任务。"
 
-// visionLine tells agents whose model sees images that they can look at
-// screenshots and charts.
-func visionLine(on, vision bool, role prompts.Role) string {
-	if !on || !vision {
-		return ""
-	}
-	if role == prompts.Leader {
-		return "\n- 你能看图片：view_image 可以看队员放在 /nas 上的截图和图表。验收网页、游戏、图表这类成果时，要求队员把运行截图放到 /nas，自己看过再判断。"
-	}
-	return "\n- 你能看图片：view_image 可以看电脑上的截图和图表。网页或游戏用 webshot 截图后自己看一遍，确认画面和操作真的对；交给队长或团队看的截图放到 /nas。"
-}
-
-// computerLine tells members and single researchers about their sandbox.
-func computerLine(on, team bool) string {
-	if !on {
-		return ""
-	}
-	l := "\n- 你有一台自己的电脑（沙箱）：sandbox_run 运行命令（Python、pandas、pdfplumber、matplotlib 等，还有 Node.js 和无头 Chromium + Playwright），sandbox_write_file / sandbox_read_file / sandbox_list_files 管理文件，工作目录 /workspace。它不能联网：需要 PDF、表格、数据文件时用 sandbox_download 下载（下载的文件也是可引用的来源）。用它核对数字、解析文件、做计算，不要凭心算。" +
-		"\n- 写程序、网页或游戏时，写完要真正运行起来检查效果，不能只看代码推断：脚本就运行并看输出；网页和游戏用 webshot 在浏览器里打开、按步骤操作并截图（sandbox_run 里执行 webshot --help 看用法），它会打印页面的报错。只做过静态检查、没有实际运行看过的，汇报时要明确说没验证。"
-	if team {
-		l += "团队共享的 NAS 挂在 /nas：要给队友或队长看的整理结果、表格、图放到 /nas，并在白板或汇报里说明路径。"
-	}
-	l += "改一个已有文件前先用 sandbox_read_file 读过它：工具层强制先读后写，没读过就写会被拒绝；读完之后文件又被别人改过，写入也会被拒绝（重新读再改）。新建文件不需要先读。"
-	return l
-}
-
 const memoLine = "\n- memo_write / memo_read 是只有你自己能看到的私人备忘，可以记下工作中的想法、怀疑和待办。"
-
-func nasLine(on bool) string {
-	if !on {
-		return ""
-	}
-	return "\n- 队员有自己的电脑，团队有共享 NAS。你没有电脑，但可以用 nas_list / nas_read 查看 NAS 上的文件（只读）。"
-}
 
 // PreviewVars are sample values for previewing a role's prompt.
 func (r *Runner) PreviewVars(role prompts.Role) map[string]string {
-	tools := r.previewLines(role, map[string]string{"notes": toolNotes(role, true)})
+	tools := r.previewLines(role, map[string]string{"notes": toolNotes(role)})
 	if role == prompts.Commander {
 		tools = "" // the Commander's tools are described in its prompt
 	}

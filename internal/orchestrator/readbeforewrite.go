@@ -21,23 +21,12 @@ package orchestrator
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"errors"
 	"fmt"
-	"net/http"
 	"sync"
 	"time"
 
 	"github.com/minbx/collegent/internal/module"
-	"github.com/minbx/collegent/internal/remote"
-	"github.com/minbx/collegent/internal/sandbox"
 	"github.com/minbx/collegent/internal/tools"
-)
-
-const (
-	// maxHashBytes: how much of a file the gate reads to hash it (sandbox).
-	maxHashBytes = 64 << 20
 )
 
 // fileReadState is what the gate remembers about one file an agent read: the
@@ -106,23 +95,6 @@ type fileSnapshot = module.FileState
 
 // fileProbe looks at one path the way the tool about to write it would.
 type fileProbe = module.Probe
-
-func hashBytes(b []byte) string {
-	sum := sha256.Sum256(b)
-	return hex.EncodeToString(sum[:])
-}
-
-// fileMissing reports whether a read failed because the file is not there.
-func fileMissing(err error) bool {
-	if err == nil {
-		return false
-	}
-	if errors.Is(err, sandbox.ErrNotFound) || errors.Is(err, remote.ErrNoSuchFile) {
-		return true
-	}
-	var se *sandbox.ServiceError
-	return errors.As(err, &se) && se.Status == http.StatusNotFound
-}
 
 // sameContent compares what the agent read with what is on disk now. A file
 // too large to hash falls back to its size: weaker, but still catches the
@@ -199,26 +171,4 @@ func (r *Runner) recordRead(ctx context.Context, rs *runState, agentID, ns, p st
 // the same agent does not need another read.
 func (r *Runner) recordWritten(ctx context.Context, rs *runState, agentID, ns, p string, probe fileProbe) {
 	r.recordRead(ctx, rs, agentID, ns, p, probe)
-}
-
-// sandboxProbe hashes a file in an agent's sandbox.
-func (r *Runner) sandboxProbe(who sandbox.Who) fileProbe {
-	return func(ctx context.Context, p string) (fileSnapshot, error) {
-		res, err := r.sandbox.Read(ctx, sandbox.ReadRequest{Who: who, Path: p, MaxBytes: maxHashBytes, Raw: true})
-		if err == nil {
-			return fileSnapshot{Path: res.Path, Exists: true, Hash: hashBytes(res.Data), Size: res.Size}, nil
-		}
-		if fileMissing(err) {
-			return fileSnapshot{}, nil
-		}
-		// Too large to read whole: keep the size, give up on the hash.
-		small, err2 := r.sandbox.Read(ctx, sandbox.ReadRequest{Who: who, Path: p, MaxBytes: 1024})
-		if err2 != nil {
-			if fileMissing(err2) {
-				return fileSnapshot{}, nil
-			}
-			return fileSnapshot{}, err
-		}
-		return fileSnapshot{Path: small.Path, Exists: true, Size: small.Size}, nil
-	}
 }

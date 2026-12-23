@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"time"
-
-	"github.com/minbx/collegent/internal/sandbox"
 )
 
 // A member's report goes into the leader's conversation and stays there. Run
@@ -20,15 +18,14 @@ const (
 
 func (r *Runner) fileReport(ctx context.Context, rs *runState, m *member, taskID, text string) string {
 	runes := []rune(text)
-	if len(runes) <= maxReportRunes || !rs.sandboxOn || r.sandbox == nil {
+	if len(runes) <= maxReportRunes || !rs.sandboxOn || r.computers == nil {
 		return text
 	}
 	if taskID == "" {
 		taskID = time.Now().Format("150405")
 	}
 	p := fmt.Sprintf("/nas/reports/%s-%s.md", taskID, safeFileName(m.id, 0))
-	who := sandbox.Who{Run: rs.id, Agent: m.id, Access: sandbox.AccessMember}
-	saved, err := r.sandbox.Write(ctx, sandbox.WriteRequest{Who: who, Limits: limitsOf(rs.kit.Snapshot.Settings), Path: p, Data: []byte(text)})
+	saved, err := r.computers.WriteShared(ctx, runView{rs}, m.id, p, []byte(text))
 	if err != nil {
 		r.log.Warn("save a long report", "run", rs.id, "member", m.id, "err", err)
 		return text

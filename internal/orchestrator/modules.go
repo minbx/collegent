@@ -15,13 +15,13 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/minbx/collegent/internal/config"
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/module"
 	"github.com/minbx/collegent/internal/prompts"
 	"github.com/minbx/collegent/internal/provider"
-	"github.com/minbx/collegent/internal/sandbox"
 	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/tools"
 )
@@ -41,9 +41,9 @@ var toolLayout = map[prompts.Role][]string{
 // lineLayout is the order of the notes in the {{tools}} part of the system
 // prompt, by source, like toolLayout.
 var lineLayout = map[prompts.Role][]string{
-	prompts.Researcher: {"notes", "kb", "vision", "skills"},
-	prompts.Member:     {"notes", "remote", "kb", "vision", "skills", "mission", "vault", "plugins", "breakthrough", "chat", "private"},
-	prompts.Leader:     {"notes", "remote", "kb", "vision", "skills", "mission", "vault", "ask", "plugins", "breakthrough"},
+	prompts.Researcher: {"notes", "sandbox", "kb", "image", "skills"},
+	prompts.Member:     {"notes", "sandbox", "remote", "kb", "image", "skills", "mission", "vault", "plugins", "breakthrough", "chat", "private"},
+	prompts.Leader:     {"notes", "sandbox", "remote", "kb", "image", "skills", "mission", "vault", "ask", "plugins", "breakthrough"},
 }
 
 // arrangeTools puts the platform's own tools (by source) and the modules'
@@ -90,6 +90,19 @@ func arrange[T any](mods *module.Registry, role prompts.Role, layouts map[prompt
 			mod(m)
 		}
 	}
+}
+
+// computersOf is the module that gives agents computers; nil: none.
+func computersOf(mods *module.Registry) module.Computers {
+	for _, c := range module.Each[module.Computers](mods) {
+		return c
+	}
+	return nil
+}
+
+// computersReady reports whether a run gets computers.
+func (r *Runner) computersReady(ctx context.Context, snap *core.ToolSnapshot) bool {
+	return r.computers != nil && r.computers.Ready(ctx, snap)
 }
 
 // runView is a run, or a Commander conversation, as modules see it.
@@ -151,13 +164,13 @@ func (v runView) AskPerson(ctx context.Context, agent string, a module.Action) e
 }
 
 func (v runView) NAS() module.NAS {
-	if !v.rs.sandboxOn || v.rs.r.sandbox == nil {
+	if !v.rs.sandboxOn || v.rs.r.computers == nil {
 		return nil
 	}
 	return nasView{v.rs}
 }
 
-// nasView is the run's team NAS (the sandbox service) for modules.
+// nasView is the run's team NAS (the computers module's) for modules.
 type nasView struct{ rs *runState }
 
 func (n nasView) Tree(ctx context.Context) ([]module.NASFile, error) {
@@ -188,21 +201,15 @@ func (n nasView) Raw(ctx context.Context, p string, max int64) ([]byte, error) {
 }
 
 func (n nasView) Read(ctx context.Context, agent, p string, max int) (string, []byte, error) {
-	res, err := n.rs.r.sandbox.Read(ctx, sandbox.ReadRequest{Who: sandbox.Who{Run: n.rs.id, Agent: agent, Access: sandbox.AccessNASRead},
-		Path: p, MaxBytes: max, Raw: true})
-	return res.Path, res.Data, err
+	return n.rs.r.computers.ReadShared(ctx, runView{n.rs}, agent, p, max)
 }
 
 func (n nasView) Write(ctx context.Context, agent, p string, data []byte) (string, error) {
-	var lim sandbox.Limits
-	if n.rs.kit.Snapshot != nil {
-		lim = limitsOf(n.rs.kit.Snapshot.Settings)
-	}
-	return n.rs.r.sandbox.Write(ctx, sandbox.WriteRequest{Who: sandbox.Who{Run: n.rs.id, Agent: agent, Access: sandbox.AccessMember}, Limits: lim, Path: p, Data: data})
+	return n.rs.r.computers.WriteShared(ctx, runView{n.rs}, agent, p, data)
 }
 
 func (n nasView) Delete(ctx context.Context, agent, p string) error {
-	return n.rs.r.sandbox.Delete(ctx, sandbox.DeleteRequest{Who: sandbox.Who{Run: n.rs.id, Agent: agent, Access: sandbox.AccessMember}, Path: p})
+	return n.rs.r.computers.DeleteShared(ctx, runView{n.rs}, agent, p)
 }
 
 // fileGate is the platform's file account for one agent (module.Files):
@@ -236,6 +243,10 @@ func (g fileGate) SetOrigin(key, how, computer string) {
 
 func (g fileGate) Origins(ctx context.Context) map[string]core.FileOrigin {
 	return g.rs.r.origins(ctx, g.rs.id)
+}
+
+func (g fileGate) CommandRan(ctx context.Context, since time.Time, how string) {
+	g.rs.r.recordCommandOutput(ctx, g.rs, g.agent, since, how)
 }
 
 func (g fileGate) HowMade(command string) string { return howMade(command) }
@@ -317,7 +328,10 @@ func withFacts(v any, facts []teamFact) (json.RawMessage, error) {
 	return buf.Bytes(), nil
 }
 
-// finishModules tells the modules a run has ended for good.
+// finishModules tells the modules a run has ended for good, so they end what
+// it left running (on the host, on remote computers). Not for a run that is
+// paused or cut off by a server shutdown: it carries on, and its background
+// programs with it.
 func (r *Runner) finishModules(rs *runState) {
 	for _, f := range module.Each[module.RunFinisher](r.mods) {
 		f.FinishRun(context.Background(), runView{rs})
@@ -339,8 +353,8 @@ func (r *Runner) loadModules(ctx context.Context, rs *runState) {
 }
 
 // moduleSeat is an agent of a run as modules see it.
-func moduleSeat(rs *runState, role prompts.Role, agentID string) module.Seat {
-	return module.Seat{Role: role, AgentID: agentID, Run: runView{rs}, Files: fileGate{rs, agentID}}
+func moduleSeat(rs *runState, role prompts.Role, s seat) module.Seat {
+	return module.Seat{Role: role, AgentID: s.info.ID, Run: runView{rs}, Files: fileGate{rs, s.info.ID}, Vision: s.model.Vision}
 }
 
 // commanderGate lends the Commander's approvals to modules.
@@ -378,7 +392,7 @@ func (g commanderGate) User() string { return g.cs.userID }
 
 // traitTable holds the traits modules declare for their tools; the
 // platform's own tools keep theirs where they are used (pending.go,
-// progress.go, audit.go, catalog.go).
+// progress.go, catalog.go).
 type traitTable map[string]module.ToolTrait
 
 func newTraitTable(reg *module.Registry) traitTable {
@@ -391,25 +405,12 @@ func newTraitTable(reg *module.Registry) traitTable {
 	return t
 }
 
-// builtinKinds: the platform's own tools that work on computers.
-var builtinKinds = map[string]module.ToolKind{
-	"sandbox_run": module.KindCommand, "sandbox_write_file": module.KindWrite,
-	"sandbox_read_file": module.KindRead, "nas_read": module.KindRead,
-	"sandbox_list_files": module.KindList, "nas_list": module.KindList,
-	"sandbox_download": module.KindDownload,
-}
-
 func (t traitTable) Kind(name string) module.ToolKind { return t.kind(name) }
 func (t traitTable) ReadOnly(name string) bool        { return t.readOnly(name) }
 func (t traitTable) Risky(name string) bool           { return t.risky(name) }
 func (t traitTable) Audit(name string) string         { return t[name].Audit }
 
-func (t traitTable) kind(name string) module.ToolKind {
-	if k, ok := builtinKinds[name]; ok {
-		return k
-	}
-	return t[name].Kind
-}
+func (t traitTable) kind(name string) module.ToolKind { return t[name].Kind }
 
 func (t traitTable) readOnly(name string) bool { return readOnlyTools[name] || t[name].ReadOnly }
 func (t traitTable) risky(name string) bool    { return riskyTools[name] || t[name].Risky }
@@ -431,11 +432,17 @@ func (r *Runner) Catalog() []core.ToolInfo {
 	return byGroup(out)
 }
 
-// byGroup puts the tools of a group (who can use them) together, groups in
-// the order they first appear, tools in their own order within a group: a
+// groupOrder is the order of the groups on the admin tools page; a group
+// not named here comes after them, in the order it first appears.
+var groupOrder = []string{"research", "agent", "computer", "member", "leader", "mission", "commander"}
+
+// byGroup puts the tools of a group (who can use them) together, tools in their own order within a group: a
 // module's Commander tools join the Commander's.
 func byGroup(ts []core.ToolInfo) []core.ToolInfo {
 	rank := map[string]int{}
+	for _, g := range groupOrder {
+		rank[g] = len(rank)
+	}
 	for _, t := range ts {
 		if _, ok := rank[t.Group]; !ok {
 			rank[t.Group] = len(rank)
@@ -535,7 +542,7 @@ func (r *Runner) runEnded(rs *runState, status core.RunStatus) {
 // SearchArchive searches the team NAS files of finished missions.
 func (h hostView) SearchArchive(ctx context.Context, project, q string, limit int) ([]module.ArchivedFile, error) {
 	r := h.r
-	if r.sandbox == nil {
+	if r.computers == nil {
 		return nil, nil
 	}
 	runs, err := r.store.ListArchivedTeamRuns(ctx, project)
@@ -548,16 +555,11 @@ func (h hostView) SearchArchive(ctx context.Context, project, q string, limit in
 		by[a.RunID] = a
 		ids = append(ids, a.RunID)
 	}
-	hits, err := r.sandbox.Search(ctx, sandbox.SearchRequest{Runs: ids, Query: q, Limit: limit})
-	if err != nil {
-		return nil, err
+	out, err := r.computers.SearchShared(ctx, ids, q, limit)
+	for i, f := range out {
+		out[i].Mission, out[i].Team = by[f.Run].MissionTitle, by[f.Run].TeamName
 	}
-	out := make([]module.ArchivedFile, 0, len(hits))
-	for _, h := range hits {
-		a := by[h.Run]
-		out = append(out, module.ArchivedFile{Run: h.Run, Path: h.Path, Excerpt: h.Excerpt, Mission: a.MissionTitle, Team: a.TeamName})
-	}
-	return out, nil
+	return out, err
 }
 
 func (h hostView) RunFiles() module.RunFiles {

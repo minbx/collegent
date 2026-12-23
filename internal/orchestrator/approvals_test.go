@@ -131,7 +131,7 @@ func TestRunPageApproval(t *testing.T) {
 	withPlugins(r, fp)
 	rs := &runState{id: "run-p", r: r, teamID: "t1"}
 	r.loadModules(context.Background(), rs)
-	tool := toolNamed(t, r.arrangeTools(context.Background(), moduleSeat(rs, prompts.Member, "m1"), nil), "ctfd__ctf_submit_last_try")
+	tool := toolNamed(t, r.arrangeTools(context.Background(), moduleSeat(rs, prompts.Member, idSeat("m1")), nil), "ctfd__ctf_submit_last_try")
 	args := json.RawMessage(`{"id":2,"flag":"flag{x}","why":"decoded from the pcap"}`)
 
 	// approved: the call goes through after the decision

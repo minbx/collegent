@@ -215,8 +215,6 @@ func progressPhrase(a progressAction) string {
 		return "下载了一个文件"
 	}
 	switch a.name {
-	case "sandbox_import":
-		return "从知识库导入了一个文件"
 	case "web_search":
 		if q := toolArg(a.input, "query"); q != "" {
 			return "搜索「" + clipLine(q, 60) + "」"

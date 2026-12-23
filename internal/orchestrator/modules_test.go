@@ -89,7 +89,7 @@ func TestModulesJoinRunsAndTheirLayouts(t *testing.T) {
 	if len(p.tasks) != 1 || p.tasks[0] == "" {
 		t.Fatalf("MissionEnded once, for the run's task: %v", p.tasks)
 	}
-	if p.host.Traits().Kind("sandbox_run") != module.KindCommand || !p.host.Traits().Risky("probe_member") {
+	if !p.host.Traits().ReadOnly("web_search") || !p.host.Traits().Risky("probe_member") {
 		t.Error("the host's traits are the platform's and the modules'")
 	}
 

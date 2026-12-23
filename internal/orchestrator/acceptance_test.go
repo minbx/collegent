@@ -114,7 +114,7 @@ func TestCriteriaAreCheckedAgainstEvidence(t *testing.T) {
 
 func TestCommandNumbersSurviveAResume(t *testing.T) {
 	st := eventMemStore{newMemStore()}
-	r := New(Options{Store: st, Bus: eventbus.New(), Endpoints: testEndpoints})
+	r := New(onSandbox(Options{Store: st, Bus: eventbus.New(), Endpoints: testEndpoints}, &fakeSandbox{}))
 	ctx := context.Background()
 	add := func(ev core.Event) int64 {
 		_ = st.AppendEvent(ctx, &ev)

@@ -198,10 +198,10 @@ func TestPromptSnapshots(t *testing.T) {
 	snapFR := snapRemote()
 
 	got["solo"] = snapRun(t, Options{}, StartRequest{Prompt: "固态电池进展", Endpoint: "mock", Model: "mock-researcher"})
-	got["solo-sandbox"] = snapRun(t, Options{Sandbox: &fakeSandbox{}, Tools: sandboxSource{}},
+	got["solo-sandbox"] = snapRun(t, onSandbox(Options{Tools: sandboxSource{}, Modules: module.MustRegistry(snapAudit(), snapKB())}, &fakeSandbox{}),
 		StartRequest{Prompt: "固态电池进展", Endpoint: "mock", Model: "mock-researcher"})
 	got["team"] = snapRun(t, Options{}, StartRequest{Prompt: "固态电池进展", Team: testTeam(1)})
-	got["team-all"] = snapRun(t, Options{Sandbox: &fakeSandbox{}, Tools: sandboxSource{}, Native: snapFR, Modules: snapModules(snapFR, snapPlugins())},
+	got["team-all"] = snapRun(t, onSandbox(Options{Tools: sandboxSource{}, Modules: snapModules(snapFR, snapPlugins())}, &fakeSandbox{}),
 		StartRequest{Prompt: "固态电池进展", Team: testTeam(1)})
 	for _, sc := range []struct {
 		name string
@@ -211,10 +211,10 @@ func TestPromptSnapshots(t *testing.T) {
 		{"team-skills", StartRequest{Prompt: "固态电池进展", Team: &core.Team{ID: "team-1", Name: "红队", ProjectID: "p1", Config: testTeam(1).Config}}},
 	} {
 		sst := &skillMemStore{memStore: newMemStore(), skills: snapSkills()}
-		got[sc.name] = snapRunOn(t, sst.memStore, Options{Store: sst, Modules: module.MustRegistry(skillmod.New(sst, nil, nil), snapAudit(), snapKB()), Sandbox: &fakeSandbox{}, Tools: sandboxSource{}}, sc.req)
+		got[sc.name] = snapRunOn(t, sst.memStore, onSandbox(Options{Store: sst, Modules: module.MustRegistry(skillmod.New(sst, nil, nil), snapAudit(), snapKB()), Tools: sandboxSource{}}, &fakeSandbox{}), sc.req)
 	}
 	got["commander"] = snapCommander(t, Options{Modules: module.MustRegistry(snapSkillMod(), snapDossier(), snapAudit(), snapKB())})
-	got["commander-all"] = snapCommander(t, Options{Native: snapFR, Modules: snapModules(snapFR, snapPlugins())})
+	got["commander-all"] = snapCommander(t, Options{Modules: snapModules(snapFR, snapPlugins())})
 	got["auditor"] = snapAuditor(t)
 
 	dir := filepath.Join("testdata", "prompts")
@@ -248,7 +248,7 @@ func TestPromptSnapshots(t *testing.T) {
 			}
 		}
 	}
-	mods := snapModules(snapFR, snapPlugins())
+	mods := onSandbox(Options{Modules: snapModules(snapFR, snapPlugins())}, &fakeSandbox{}).Modules
 	traits := toolTraits(got, newTraitTable(mods), (&Runner{mods: mods}).Catalog())
 	tpath := filepath.Join(dir, "tool-traits.txt")
 	if *updatePrompts {

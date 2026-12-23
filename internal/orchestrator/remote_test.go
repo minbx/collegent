@@ -36,8 +36,6 @@ type fakeRemote struct {
 	adds   map[string][][]byte // computer → the archives AddNAS got
 	sent   []string            // the files AddNAS brought (on the computer from then on)
 	files  map[string]string   // the computer's files (path → text), nil: no files
-	// natives: ExecIn calls (computer, workspace, nas, command).
-	natives [][4]string
 	// reaped: Reap calls (computer/run).
 	reaped []string
 }
@@ -208,13 +206,8 @@ func remoteModules(fr *fakeRemote, st any) *module.Registry {
 	return module.MustRegistry(remotemod.New(fr, teamsIn(st), nil))
 }
 
-// withRemote gives a runner made for a test the remote computers on fr,
-// as cmd/server does: the module, and fr as the host of native mode.
-func withRemote(r *Runner, fr *fakeRemote) {
-	r.native = fr
-	r.mods = remoteModules(fr, r.store)
-	r.traits = newTraitTable(r.mods)
-}
+// withRemote gives a runner made for a test the remote computers on fr.
+func withRemote(r *Runner, fr *fakeRemote) { addModules(r, remoteModules(fr, r.store).All()...) }
 
 // remoteToolsOf are the tools a run's agent gets from the module: the
 // run's team (team-remote unless set) is authorized to use fr's computers.
@@ -233,7 +226,8 @@ func remoteToolsOf(r *Runner, rs *runState, fr *fakeRemote, agent string) []tool
 	if agent == "leader" {
 		role = prompts.Leader
 	}
-	return r.arrangeTools(ctx, moduleSeat(rs, role, agent), nil)
+	m, _ := r.mods.Get("remote")
+	return m.(module.ToolProvider).Tools(ctx, moduleSeat(rs, role, idSeat(agent)))
 }
 
 // toolNamed finds a tool by name.
@@ -254,7 +248,7 @@ func TestGrantedTeamMembersGetRemoteComputers(t *testing.T) {
 	team := testTeam(2)
 	team.ID = "team-red"
 	_ = fr.Grant(context.Background(), "team-red", "gpu")
-	r := New(Options{Store: st, Bus: bus, Endpoints: testEndpoints, Tools: sandboxSource{webTools(st)}, Native: fr, Modules: remoteModules(fr, st)})
+	r := New(Options{Store: st, Bus: bus, Endpoints: testEndpoints, Tools: sandboxSource{webTools(st)}, Modules: remoteModules(fr, st)})
 	done := make(chan bool)
 	go func() { done <- waitFinished(t, bus) }()
 	time.Sleep(10 * time.Millisecond)
@@ -291,7 +285,7 @@ func TestGrantedTeamMembersGetRemoteComputers(t *testing.T) {
 
 	// Without a grant: nothing.
 	st2, bus2 := newMemStore(), eventbus.New()
-	r2 := New(Options{Store: st2, Bus: bus2, Endpoints: testEndpoints, Tools: sandboxSource{webTools(st2)}, Native: fr, Modules: remoteModules(fr, st2)})
+	r2 := New(Options{Store: st2, Bus: bus2, Endpoints: testEndpoints, Tools: sandboxSource{webTools(st2)}, Modules: remoteModules(fr, st2)})
 	other := testTeam(1)
 	other.ID = "team-blue"
 	go func() { waitFinished(t, bus2) }()
@@ -306,7 +300,7 @@ func TestGrantedTeamMembersGetRemoteComputers(t *testing.T) {
 
 func TestRemoteToolsUseTheRunsDirectories(t *testing.T) {
 	fr := newFakeRemote()
-	r := New(Options{Store: newMemStore(), Bus: eventbus.New(), Endpoints: testEndpoints, Native: fr, Modules: remoteModules(fr, nil)})
+	r := New(Options{Store: newMemStore(), Bus: eventbus.New(), Endpoints: testEndpoints, Modules: remoteModules(fr, nil)})
 	rs := &runState{id: "run-7", r: r}
 	run := toolNamed(t, remoteToolsOf(r, rs, fr, "member-2"), "remote_run")
 	if _, err := run.Call(context.Background(), tools.Env{}, json.RawMessage(`{"command":"nvidia-smi"}`)); err != nil {
@@ -374,7 +368,7 @@ func TestGrantAlwaysNeedsConfirmation(t *testing.T) {
 func TestRemoteTeamDirectoryComesBackToTheNAS(t *testing.T) {
 	r := newTestRunner(newMemStore(), eventbus.New())
 	fs := &fakeSandbox{files: map[string]string{}}
-	r.sandbox = fs
+	withSandbox(r, fs)
 	fr := newFakeRemote()
 	withRemote(r, fr)
 	rs := &runState{id: "run-sync", r: r, sandboxOn: true}

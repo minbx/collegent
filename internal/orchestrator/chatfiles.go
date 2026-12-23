@@ -9,7 +9,6 @@ import (
 
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/provider"
-	"github.com/minbx/collegent/internal/sandbox"
 	"github.com/minbx/collegent/internal/store"
 	"github.com/minbx/collegent/internal/tools"
 )
@@ -148,17 +147,12 @@ func (r *Runner) placeFiles(ctx context.Context, rs *runState, team bool, files 
 	if len(files) == 0 || !rs.sandboxOn {
 		return
 	}
-	who := sandbox.Who{Run: rs.id, Agent: "researcher", Access: sandbox.AccessSolo}
 	dir := "attachments"
 	if team {
-		who, dir = sandbox.Who{Run: rs.id, Agent: "member-1", Access: sandbox.AccessMember}, "/nas/attachments"
-	}
-	lim := limitsOf(rs.kit.Snapshot.Settings)
-	if lim.DiskMB > 0 { // 0: no limit
-		lim.DiskMB = max(lim.DiskMB, 100)
+		dir = "/nas/attachments"
 	}
 	for i, f := range files {
-		if _, err := r.sandbox.Write(ctx, sandbox.WriteRequest{Who: who, Limits: lim, Path: dir + "/" + safeFileName(f.Name, i), Data: f.Data}); err != nil {
+		if err := r.computers.Attach(ctx, runView{rs}, team, dir+"/"+safeFileName(f.Name, i), f.Data); err != nil {
 			r.log.Warn("copy attachment into the run", "run", rs.id, "file", f.Name, "err", err)
 		}
 	}

@@ -455,7 +455,7 @@ func (r *Runner) Resume(ctx context.Context, req ResumeRequest) (core.Run, error
 	run.Status, run.Error, run.FinishedAt = core.RunRunning, "", nil
 	run.PauseReason = "" // ReopenRun clears the column; the resume event keeps the history
 
-	sandboxOn := r.sandboxReady(ctx, kit.Snapshot)
+	sandboxOn := r.computersReady(ctx, kit.Snapshot)
 	rs := &runState{id: run.ID, r: r, research: kit.Tools, kit: kit, sandboxOn: sandboxOn, mission: mission,
 		teamName: run.TeamName, teamID: run.TeamID, stage: run.Stage, project: run.ProjectID, usage: run.Usage, cost: run.CostUSD}
 	r.loadModules(ctx, rs)

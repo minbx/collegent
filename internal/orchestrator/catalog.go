@@ -13,14 +13,6 @@ func Catalog() []core.ToolInfo {
 		{Name: "memo_write", Group: "agent", Description: "写私人备忘，只有自己能看到（网页上的人也能看）。"},
 		{Name: "memo_read", Group: "agent", Description: "读自己的私人备忘。"},
 
-		{Name: "view_image", Group: "computer", Description: "看电脑或 NAS 上的图片（网页截图、图表），只给能看图的模型。"},
-		{Name: "sandbox_run", Group: "computer", Description: "在自己的沙箱里运行命令（Python、数据处理、解析 PDF 等），不能联网。"},
-		{Name: "sandbox_write_file", Group: "computer", Description: "在沙箱里写文件（/workspace 或团队 NAS /nas）。"},
-		{Name: "sandbox_read_file", Group: "computer", Description: "读沙箱里的文件。"},
-		{Name: "sandbox_list_files", Group: "computer", Description: "列出沙箱里的文件。"},
-		{Name: "sandbox_download", Group: "computer", Description: "由平台下载文件（PDF、表格等）放进沙箱，记为来源，计入调用次数。"},
-		{Name: "sandbox_import", Group: "computer", Description: "把知识库里以前团队 NAS 上的文件复制到自己的沙箱。"},
-
 		{Name: "note_add", Group: "member", Description: "往团队白板贴条目：线索（附来源）、推断（注明依据）、疑点。"},
 		{Name: "note_list", Group: "member", Description: "查看团队白板（队长也可用）。"},
 		{Name: "send_message", Group: "member", Description: "给队长发消息，或填队友名字直接发给队友（队长收到抄送）；做不到、缺东西时标成阻碍（平台会记进报告）；多团队任务中也可以填代号发给任何参与者。"},
@@ -32,8 +24,6 @@ func Catalog() []core.ToolInfo {
 		{Name: "mission_boards", Group: "mission", Description: "多团队任务：匿名查看其他团队的白板（挑错任务中按阶段开放）。"},
 		{Name: "message_participant", Group: "mission", Description: "多团队协作/分工任务：队长按代号给任何参与者发消息。"},
 
-		{Name: "nas_list", Group: "leader", Description: "查看团队 NAS 上的文件（只读）。"},
-		{Name: "nas_read", Group: "leader", Description: "读团队 NAS 上的文件（只读）。"},
 		{Name: "plan_milestones", Group: "leader", Description: "把任务拆成里程碑。"},
 		{Name: "note_review", Group: "leader", Description: "审核白板条目：已核实、有争议或已排除。"},
 		{Name: "assign_task", Group: "leader", Description: "给成员分配任务。"},

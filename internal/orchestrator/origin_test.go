@@ -58,7 +58,7 @@ func TestHandWrittenFileCannotReplaceCommandOutput(t *testing.T) {
 	st := newMemStore()
 	r := newTestRunner(st, eventbus.New())
 	fs := &fakeSandbox{files: map[string]string{}}
-	r.sandbox = fs
+	withSandbox(r, fs)
 	fr := newFakeRemote()
 	withRemote(r, fr)
 	rs := &runState{id: "run-o", r: r, sandboxOn: true,
@@ -76,7 +76,7 @@ func TestHandWrittenFileCannotReplaceCommandOutput(t *testing.T) {
 	}
 
 	call := func(agent, name string, in any) (string, error) {
-		for _, tl := range r.sandboxTools(rs, agent, sandbox.AccessMember) {
+		for _, tl := range sandboxToolsOf(r, rs, agent) {
 			if tl.Spec().Name == name {
 				b, _ := json.Marshal(in)
 				return tl.Call(ctx, tools.Env{RunID: rs.id, AgentID: agent}, b)

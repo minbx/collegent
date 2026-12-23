@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/minbx/collegent/internal/auth"
 	"github.com/minbx/collegent/internal/core"
@@ -87,11 +88,12 @@ func (r *Run) NAS() module.NAS {
 // Files records what a module tells the platform about files and lets
 // every write through unless Refuse is set.
 type Files struct {
-	mu     sync.Mutex
-	Refuse error
-	Reads  []string                   // ns:path
-	Writes []string                   // ns:path
-	Made   map[string]core.FileOrigin // origins set, by key
+	Commands int // CommandRan calls
+	mu       sync.Mutex
+	Refuse   error
+	Reads    []string                   // ns:path
+	Writes   []string                   // ns:path
+	Made     map[string]core.FileOrigin // origins set, by key
 }
 
 func (f *Files) Read(_ context.Context, ns, p string, _ module.Probe) {
@@ -137,6 +139,8 @@ func (f *Files) Origins(context.Context) map[string]core.FileOrigin {
 	defer f.mu.Unlock()
 	return f.Made
 }
+
+func (f *Files) CommandRan(context.Context, time.Time, string) { f.Commands++ }
 
 func (f *Files) HowMade(string) string { return module.MadeByCommand }
 

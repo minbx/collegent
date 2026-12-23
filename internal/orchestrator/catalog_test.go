@@ -3,12 +3,8 @@ package orchestrator
 import (
 	"testing"
 
-	"github.com/minbx/collegent/internal/config"
-
 	"github.com/minbx/collegent/internal/core"
 	"github.com/minbx/collegent/internal/eventbus"
-	"github.com/minbx/collegent/internal/sandbox"
-	"github.com/minbx/collegent/internal/toolcfg"
 	"github.com/minbx/collegent/internal/tools"
 )
 
@@ -29,12 +25,6 @@ func TestCatalogCoversAllTools(t *testing.T) {
 	all = append(all, cm.commanderRunTools("conv", &chatState{})...)
 	all = append(all, cm.commanderEndTools("conv", &chatState{})...)
 	all = append(all, r.ownTools(&runState{r: r, mission: core.Mission{UseKB: true}}, "researcher")...)
-	r.sandbox = &fakeSandbox{}
-	sbx := &runState{r: r, sandboxOn: true, mission: core.Mission{UseKB: true},
-		kit: toolcfg.Kit{Snapshot: &core.ToolSnapshot{}, Downloader: &tools.Downloader{}, Budget: tools.NewBudget(0)}}
-	all = append(all, r.sandboxTools(sbx, "member-1", sandbox.AccessMember)...)
-	all = append(all, r.sandboxTools(sbx, "leader", sandbox.AccessNASRead)...)
-	all = append(all, r.imageTools(sbx, seat{info: core.TeamAgent{ID: "member-1"}, model: config.Model{Vision: true}}, sandbox.AccessMember)...)
 	lead := &teamRun{rs: &runState{r: r, id: "run-1"}, leader: seat{info: core.TeamAgent{ID: "leader"}}}
 	h := &hub{r: r, mission: core.Mission{Mode: core.ModeCollab}}
 	all = append(all, h.missionTools(lead, "leader")...)

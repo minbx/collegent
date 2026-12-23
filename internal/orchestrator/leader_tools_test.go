@@ -20,7 +20,8 @@ import (
 func TestLeaderRemoteToolsFull(t *testing.T) {
 	r := New(Options{Store: newMemStore(), Bus: eventbus.New(), Endpoints: testEndpoints})
 	fs := &fakeSandbox{files: map[string]string{"run-l/nas/report.md": "# 报告"}}
-	r.sandbox, r.files = fs, fs
+	withSandbox(r, fs)
+	r.files = fs
 	fr := newFakeRemote()
 	fr.files = map[string]string{"nas/out.log": "ok"}
 	withRemote(r, fr)
@@ -64,14 +65,14 @@ func TestLeaderPromptResearchAndRemote(t *testing.T) {
 	withRemote(r, fr)
 	rs := &runState{r: r, id: "run-n"}
 	remoteToolsOf(r, rs, fr, "leader") // authorizes the team, loads the run
-	own := map[string]string{"notes": toolNotes(prompts.Leader, true)}
-	notes := r.arrangeLines(moduleSeat(rs, prompts.Leader, "leader"), own)
+	own := map[string]string{"notes": toolNotes(prompts.Leader)}
+	notes := r.arrangeLines(moduleSeat(rs, prompts.Leader, idSeat("leader")), own)
 	if !strings.Contains(notes, "remote_run") || !strings.Contains(notes, "和队员有一样的权限") || !strings.Contains(notes, "gpu") {
 		t.Fatalf("the leader's notes do not name the remote computers: %q", notes)
 	}
 	other := &runState{r: r, id: "run-o", teamID: "team-without"}
 	r.loadModules(context.Background(), other)
-	if got := r.arrangeLines(moduleSeat(other, prompts.Leader, "leader"), own); got != own["notes"] {
+	if got := r.arrangeLines(moduleSeat(other, prompts.Leader, idSeat("leader")), own); got != own["notes"] {
 		t.Fatalf("no computers must add nothing: %q", got)
 	}
 }
