@@ -411,6 +411,17 @@ func (m *ChatManager) commanderTools(convID string, cs *chatState) []tools.Tool 
 	}
 }
 
+// lookFirst opens the descriptions of the tools that send people out: the
+// Commander understands a problem before it hands it on, so the team is not
+// left to work out what was meant. It stands here as well as in the built-in
+// prompt because a project or a model may have a prompt of its own.
+const lookFirst = "Use this once the user has asked for someone to be sent (named a team, said to send or start it, gave a written brief) " +
+	"or has agreed to your proposal. When the user brings a problem (帮我处理一下 and the like) or asks you to look into something, " +
+	"do not send anyone yet, even if a suitable team exists: look into it yourself with your own tools, then tell the user what the problem is, " +
+	"what you found and where, what is still uncertain and what you suggest, and wait for the answer. " +
+	"A plain question of fact is no such problem: just answer it. " +
+	"In the task, pass on what you found with its sources, as leads, and mark what is unverified. "
+
 // commanderTeamTools are the Commander's tools for teams and runs, given
 // after the dossier's.
 func (m *ChatManager) commanderTeamTools(convID string, cs *chatState) []tools.Tool {
@@ -441,7 +452,7 @@ func (m *ChatManager) commanderTeamTools(convID string, cs *chatState) []tools.T
 				return "已删除团队「" + t.Name + "」。", nil
 			}),
 		tools.NewFunc("start_run",
-			"Send one team on a task, or several teams in the mode the user chose: contest (same question independently), "+
+			lookFirst+"Send one team on a task, or several teams in the mode the user chose: contest (same question independently), "+
 				"collab (same question together), split (each team a part) or review (teams do the task, reviewers challenge, teams revise). "+
 				"For work that runs (programs, web pages, games), say in the prompt what the result must do and how to check it; "+
 				"when the user reports a problem, describe the symptom, what correct looks like and how to reproduce it, and let the team find the cause, "+
@@ -452,7 +463,7 @@ func (m *ChatManager) commanderTeamTools(convID string, cs *chatState) []tools.T
 			func(ctx context.Context, _ tools.Env, in startRunInput) (string, error) {
 				return m.startRun(ctx, convID, cs, in)
 			}),
-		tools.NewFunc("start_solo_run", "Have a single agent (no team) work on a task with the given model.",
+		tools.NewFunc("start_solo_run", lookFirst+"Have a single agent (no team) work on a task with the given model.",
 			func(ctx context.Context, _ tools.Env, in startSoloInput) (string, error) {
 				seat, err := m.resolveSeat("单智能体", in.Endpoint, in.Model)
 				if err != nil {
